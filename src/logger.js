@@ -36,7 +36,8 @@ function resolveNumericLevel(raw, map, fallback) {
 }
 
 // Current minimum level to output (can be changed at runtime)
-let currentLevel = LOG_LEVEL_TRACE; // default: show everything
+// Default changed from TRACE (verbose) to WARNING to reduce console noise by default.
+let currentLevel = LOG_LEVEL_WARNING; // default: warnings & errors only
 
 function normalizeLevel(lvl) {
     if (typeof lvl !== 'number' || !isFinite(lvl)) return LOG_LEVEL_TRACE;
@@ -94,8 +95,9 @@ export const info = (...a) => log(LOG_LEVEL_INFO, ...a);
 export const warn = (...a) => log(LOG_LEVEL_WARNING, ...a);
 export const error = (...a) => log(LOG_LEVEL_ERROR, ...a);
 
-// Initialize log level synchronously via debugSettings
-const __rawLogLevel = loadDebugSetting('logLevel', 'trace');
+// Initialize log level synchronously via debugSettings.
+// If nothing stored, fall back to 'warning'. Users can override via localStorage.setItem('debug.logLevel', 'trace') etc.
+const __rawLogLevel = loadDebugSetting('logLevel', 'warning');
 const __levelMapping = {
     error: LOG_LEVEL_ERROR,
     warning: LOG_LEVEL_WARNING,
