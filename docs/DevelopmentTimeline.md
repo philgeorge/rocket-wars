@@ -97,3 +97,5 @@ High level tracking of time spent developing this game.
 
 ## 17 August, 2 hours
 - improved base selection scrolling and preview
+
+## 9 October
