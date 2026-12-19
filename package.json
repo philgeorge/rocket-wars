@@ -22,7 +22,7 @@
   "homepage": "https://github.com/philgeorge/rocket-wars#readme",
   "devDependencies": {
     "eslint": "^9.33.0",
-    "phaser": "^3.90.0",
+    "phaser": "^4.3.0",
     "typescript": "^5.8.3"
   },
   "engines": {
