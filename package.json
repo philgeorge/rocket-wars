@@ -6,9 +6,10 @@
   "main": "main.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "lint": "eslint \"src/**/*.{js,mjs,cjs}\"",
-    "lint:fix": "eslint \"src/**/*.{js,mjs,cjs}\" --fix",
-    "update-version": "node update-version"
+    "lint": "eslint \"src/**/*.{js,mjs,cjs}\" eslint.config.cjs update-version.js",
+    "lint:fix": "eslint \"src/**/*.{js,mjs,cjs}\" eslint.config.cjs update-version.js --fix",
+    "update-version": "node update-version",
+    "typecheck": "tsc --noEmit -p jsconfig.json"
   },
   "repository": {
     "type": "git",
@@ -21,11 +22,13 @@
   },
   "homepage": "https://github.com/philgeorge/rocket-wars#readme",
   "devDependencies": {
-    "eslint": "^9.33.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "phaser": "^4.3.0",
-    "typescript": "^5.8.3"
+    "typescript": "^7.1.2"
   },
   "engines": {
-    "node": ">=18.18.0"
+    "node": ">=20.19.0"
   }
 }

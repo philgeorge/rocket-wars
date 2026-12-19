@@ -81,11 +81,10 @@ The live site will update within a few minutes without caching issues.
 - **Pure Functions**: Preferred over classes where possible
 - **Single Responsibility**: Each file handles one main game system
 
-Syntax checks:
+Checks (Node 24 LTS recommended, see `.nvmrc`; Node 20.19 or later required):
 
-- Linting check: `npm run lint`
-
-These commands run a Node parse (`node -c`) to catch syntax errors quickly.
+- Linting: `npm run lint` (ESLint 10, flat config in `eslint.config.cjs`)
+- Type checking: `npm run typecheck` (TypeScript 7 checking the JSDoc types against `jsconfig.json`)
 
 ## Game Design
 

@@ -4,7 +4,6 @@
 /**
  * Input method enumeration
  * @readonly
- * @enum {string}
  */
 export const InputMethod = Object.freeze({
     MOUSE: 'mouse',
@@ -12,16 +11,19 @@ export const InputMethod = Object.freeze({
     HYBRID: 'hybrid'
 });
 
+/** @typedef {typeof InputMethod[keyof typeof InputMethod]} InputMethodValue */
+
 /**
  * Device category enumeration
  * @readonly
- * @enum {string}
  */
 export const DeviceCategory = Object.freeze({
     DESKTOP: 'desktop',
     TABLET: 'tablet',
     MOBILE: 'mobile'
 });
+
+/** @typedef {typeof DeviceCategory[keyof typeof DeviceCategory]} DeviceCategoryValue */
 
 /**
  * Detect if the current device has touch capabilities
@@ -56,7 +58,7 @@ export function hasPhysicalKeyboard() {
 
 /**
  * Detect the primary input method for the device
- * @returns {InputMethod} Primary input method
+ * @returns {InputMethodValue} Primary input method
  */
 export function getPrimaryInputMethod() {
     // Check CSS media queries for pointer precision
@@ -77,7 +79,7 @@ export function getPrimaryInputMethod() {
 
 /**
  * Get device category based on size and capabilities
- * @returns {DeviceCategory} Device category
+ * @returns {DeviceCategoryValue} Device category
  */
 export function getDeviceCategory() {
     const screenWidth = window.innerWidth;
