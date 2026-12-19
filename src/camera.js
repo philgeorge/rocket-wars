@@ -3,6 +3,7 @@
 
 import { setupInputManager } from './input/inputManager.js';
 import { info } from './logger.js';
+import { scaleLerp } from './frameTime.js';
 
 /**
  * Camera controls object with methods and state
@@ -53,69 +54,51 @@ export function setupCameraAndInput(scene, onShoot) {
 }
 
 /**
- * Update camera to follow projectile with optimized lerping
+ * Update camera to follow the active projectile smoothly.
+ * The camera eases towards a point slightly ahead of the projectile. Easing is scaled by
+ * elapsed time so it feels the same at 30fps, 60fps or 120Hz.
  * @param {Phaser.Scene & {cameraControls?: any}} scene - The Phaser scene
  * @param {Array} projectiles - Array of active projectiles
  */
 export function updateProjectileCamera(scene, projectiles) {
-    // Camera follows the projectile (smooth following for better mobile experience)
-    if (projectiles.length > 0) {
-        // Get the first (newest) projectile to follow
-        const activeProjectile = projectiles[0];
-        
-        // Performance optimization: Only update camera if projectile is moving fast enough
-        const body = activeProjectile.body;
-        if (!body || !body.velocity) {
-            return; // Skip if no physics body or velocity
-        }
-        
-        const velocityMagnitude = Math.sqrt(body.velocity.x * body.velocity.x + body.velocity.y * body.velocity.y);
-        const minFollowSpeed = 100; // Minimum speed to trigger camera following (pixels/second)
-        
-        // Skip camera updates for slow-moving projectiles (reduces jerkiness at arc peaks)
-        if (velocityMagnitude < minFollowSpeed) {
-            return;
-        }
-        
-        const camera = scene.cameras.main;
-        const lerpFactor = 0.08; // Adjust for smoothness (0.05-0.15 works well)
-        
-        // Calculate target position (slightly ahead of projectile based on velocity direction)
-        const leadDistance = 100; // How far ahead to look
-        let targetX = activeProjectile.x;
-        let targetY = activeProjectile.y;
-        
-        // Add leading prediction based on velocity (only for fast-moving projectiles)
-        if (velocityMagnitude > 50) { // Only lead if moving fast enough
-            const normalizedVelX = body.velocity.x / velocityMagnitude;
-            const normalizedVelY = body.velocity.y / velocityMagnitude;
-            targetX += normalizedVelX * leadDistance;
-            targetY += normalizedVelY * leadDistance;
-        }
-        
-        // Calculate current camera center
-        const currentX = camera.scrollX + camera.width / 2;
-        const currentY = camera.scrollY + camera.height / 2;
-        
-        // Performance optimization: Only move camera if the distance is significant
-        const distanceToTarget = Math.sqrt((targetX - currentX) ** 2 + (targetY - currentY) ** 2);
-        const minMoveDistance = 20; // Minimum distance to trigger camera movement (pixels)
-        
-        // Skip tiny camera adjustments that cause jerkiness
-        if (distanceToTarget < minMoveDistance) {
-            return;
-        }
-        
-        // Smoothly move camera towards target
-        const newX = currentX + (targetX - currentX) * lerpFactor;
-        const newY = currentY + (targetY - currentY) * lerpFactor;
-        
-        camera.centerOn(newX, newY);
-        
-        // Enable following mode
-        if (scene.cameraControls) {
-            scene.cameraControls.followingProjectile = true;
-        }
+    if (projectiles.length === 0) {
+        return;
+    }
+
+    // Follow the first projectile in the list
+    const activeProjectile = projectiles[0];
+    const body = activeProjectile.body;
+    if (!body || !body.velocity) {
+        return;
+    }
+
+    const camera = scene.cameras.main;
+
+    // A turn-start pan may still be running if the player fired quickly: it would fight the follow
+    if (camera.panEffect && camera.panEffect.isRunning) {
+        camera.panEffect.reset();
+    }
+
+    const vx = body.velocity.x;
+    const vy = body.velocity.y;
+    const speed = Math.sqrt(vx * vx + vy * vy);
+
+    // Look ahead in the direction of travel. The lead shrinks smoothly as the projectile slows
+    // (for example at the top of its arc) instead of switching on and off at a speed threshold.
+    const maxLead = 100;
+    const leadAmount = speed > 0 ? Math.min(1, speed / 400) * maxLead / speed : 0;
+    const targetX = activeProjectile.x + vx * leadAmount;
+    const targetY = activeProjectile.y + vy * leadAmount;
+
+    const currentX = camera.scrollX + camera.width / 2;
+    const currentY = camera.scrollY + camera.height / 2;
+
+    // 0.08 of the remaining distance per 60fps frame, adjusted for the actual frame time
+    const lerp = scaleLerp(0.08);
+    camera.centerOn(currentX + (targetX - currentX) * lerp, currentY + (targetY - currentY) * lerp);
+
+    if (scene.cameraControls) {
+        scene.cameraControls.followingProjectile = true;
     }
 }
 

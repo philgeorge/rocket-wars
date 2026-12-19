@@ -3,6 +3,7 @@
 
 import { getCurrentPlayer } from '../turnManager.js';
 import { info } from '../logger.js';
+import { getFrameScale, scaleFactor } from '../frameTime.js';
 
 /**
  * Mouse input handler object
@@ -301,12 +302,16 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
     });
     
     // Handle window losing focus (Alt+Tab, etc.)
-    window.addEventListener('blur', () => {
+    const handleWindowBlur = () => {
         cancelAiming(); // Interrupted = cancel, don't shoot
         stopDragging();
         stopPanning(); // Also stop panning on focus loss
         activePointers.clear(); // Clear all active pointers
-    });
+    };
+    window.addEventListener('blur', handleWindowBlur);
+    // Remove the window listener with the scene, otherwise every finished game stays in memory
+    scene.events.once('shutdown', () => window.removeEventListener('blur', handleWindowBlur));
+    scene.events.once('destroy', () => window.removeEventListener('blur', handleWindowBlur));
     
     // Handle mouse leaving the canvas entirely
     scene.game.canvas.addEventListener('mouseleave', () => {
@@ -319,13 +324,15 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
     // Momentum update function (called from main update loop)
     const updateMomentum = () => {
         if (momentumActive && !isDragging && !isPanning && !scene.cameraControls?.followingProjectile) {
-            // Apply momentum velocity to camera
-            scene.cameras.main.scrollX += momentumVelocityX;
-            scene.cameras.main.scrollY += momentumVelocityY;
+            // Apply momentum velocity to camera (velocity is in pixels per 60fps frame)
+            const frameScale = getFrameScale();
+            scene.cameras.main.scrollX += momentumVelocityX * frameScale;
+            scene.cameras.main.scrollY += momentumVelocityY * frameScale;
             
-            // Decay momentum
-            momentumVelocityX *= momentumDecay;
-            momentumVelocityY *= momentumDecay;
+            // Decay momentum, scaled to elapsed time
+            const decay = scaleFactor(momentumDecay);
+            momentumVelocityX *= decay;
+            momentumVelocityY *= decay;
             
             // Stop momentum if velocity becomes too small
             if (Math.abs(momentumVelocityX) < momentumThreshold && Math.abs(momentumVelocityY) < momentumThreshold) {

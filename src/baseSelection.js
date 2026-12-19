@@ -197,6 +197,8 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
         function updateHighlightToIndex(idx) {
             if (!isSelectionActive) return;
             if (idx === -1 || !availableSet.has(idx)) { clearHighlight(); return; }
+            // Pointer moves fire constantly: only rebuild the preview when the chunk actually changes
+            if (idx === highlightedChunkIndex && previewTurret) return;
             highlightedChunkIndex = idx;
             // update preview turret only
             clearPreview();

@@ -230,8 +230,6 @@ input, select {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
   box-sizing: border-box;
-  /* Debug border to visualize container bounds */
-  border: 2px solid rgba(255, 0, 0, 0.3);
 }
 
 canvas {

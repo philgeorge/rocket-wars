@@ -5,6 +5,8 @@ import { checkChunkedTerrainCollision } from './chunkedLandscape.js';
 import { info, trace } from './logger.js';
 import { getTeamColorHex } from './constants.js';
 
+const TRAIL_DURATION_MS = 250; // How much recent flight path the trail shows
+
 /**
  * Create a projectile with physics and visual trail
  * @param {Phaser.Scene} scene - The Phaser scene
@@ -68,7 +70,7 @@ export function createProjectile(scene, startX, startY, angle, power, team) {
     
     // Add trail effect
     projectile.trail = [];
-    projectile.maxTrailLength = 15;
+    projectile.maxTrailLength = 60; // Cap only: trail length is set by TRAIL_DURATION_MS
     
     // Store projectile data
     projectile.isProjectile = true;
@@ -84,14 +86,17 @@ export function createProjectile(scene, startX, startY, angle, power, team) {
  */
 export function updateProjectileTrail(projectile) {
     // Add current position to trail
+    const now = Date.now();
     projectile.trail.push({
         x: projectile.x,
         y: projectile.y,
-        time: Date.now()
+        time: now
     });
     
-    // Remove old trail points
-    while (projectile.trail.length > projectile.maxTrailLength) {
+    // Keep a fixed duration of trail (15 frames at 60fps) so it looks the same at any refresh rate,
+    // with maxTrailLength as a safety cap
+    const cutoff = now - TRAIL_DURATION_MS;
+    while (projectile.trail.length > 2 && (projectile.trail[0].time < cutoff || projectile.trail.length > projectile.maxTrailLength)) {
         projectile.trail.shift();
     }
 }

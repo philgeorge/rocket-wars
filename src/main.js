@@ -16,6 +16,7 @@ import { setupCameraAndInput, updateKeyboardCamera, setupWorldBounds } from './c
 import { updateProjectiles } from './projectileManager.js';
 import { logDeviceInfo } from './deviceDetection.js';
 import { info, trace, warn, error } from './logger.js';
+import { setFrameDelta } from './frameTime.js';
 
 // Game configuration and world dimensions will be set from form
 let gameConfig = null;
@@ -35,6 +36,7 @@ initializeGameSetup().then((config) => {
         info('🔄 Restart requested: tearing down game and showing setup form');
         try {
             if (gameInstance) {
+                releaseGraphicsContextOnDestroy(gameInstance);
                 gameInstance.destroy(true);
                 gameInstance = null;
             }
@@ -62,17 +64,60 @@ initializeGameSetup().then((config) => {
 });
 
 /**
+ * The drawable area for the game: the game container's size inside its safe-area padding.
+ * Sizing the canvas to this (rather than the whole window) avoids the browser scaling it to fit.
+ * Falls back to the window size if the container is hidden or not yet laid out.
+ * @returns {{width: number, height: number}}
+ */
+function getGameViewportSize() {
+    const container = document.getElementById('game-container');
+    if (container && container.clientWidth > 0 && container.clientHeight > 0) {
+        const style = window.getComputedStyle(container);
+        const width = container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const height = container.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        return { width: Math.floor(width), height: Math.floor(height) };
+    }
+    return { width: window.innerWidth, height: window.innerHeight };
+}
+
+/**
+ * Once a game has finished tearing down, release its WebGL context straight away.
+ * Browsers limit how many contexts a page can hold (mobile Safari especially), and
+ * Phaser does not release it on destroy, so repeated restarts would otherwise pile them up.
+ * @param {Phaser.Game} game - The game being destroyed
+ */
+function releaseGraphicsContextOnDestroy(game) {
+    const renderer = /** @type {any} */ (game.renderer);
+    const gl = renderer && renderer.gl;
+    if (!gl) {
+        return; // Canvas renderer: nothing to release
+    }
+    game.events.once('destroy', () => {
+        // Defer until Phaser has finished its own renderer cleanup
+        setTimeout(() => {
+            const loseContext = gl.getExtension('WEBGL_lose_context');
+            if (loseContext) {
+                loseContext.loseContext();
+            }
+        }, 0);
+    });
+}
+
+/**
  * Start the Phaser game with the configured parameters
  */
 function startGame() {
     // Log device detection info for debugging and optimization
     logDeviceInfo();
     
+    // Size the game to the space actually available inside the container
+    const initialSize = getGameViewportSize();
+
     // Create Phaser game config with form parameters
     const config = {
         type: Phaser.AUTO,
-        width: window.innerWidth,
-        height: window.innerHeight, // Use full viewport height
+        width: initialSize.width,
+        height: initialSize.height,
         backgroundColor: '#222',
         parent: 'game-container',
         scene: {
@@ -83,6 +128,9 @@ function startGame() {
         physics: {
             default: 'arcade',
             arcade: {
+                // Step physics once per rendered frame using the real elapsed time.
+                // The default fixed 60Hz step makes projectiles judder on 90/120Hz screens.
+                fixedStep: false,
                 gravity: { x: 0, y: gameConfig.gravity * 5 }, // Scale gravity (20-100 -> 100-500)
                 debug: false
             }
@@ -178,8 +226,7 @@ function create() {
     const handleResize = () => {
         clearTimeout(resizeTimeout);
         resizeTimeout = setTimeout(() => {
-            const newWidth = window.innerWidth;
-            const newHeight = window.innerHeight; // Use full viewport height
+            const { width: newWidth, height: newHeight } = getGameViewportSize();
 
             // Resize the game renderer
             this.scale.resize(newWidth, newHeight);
@@ -324,9 +371,14 @@ function create() {
 
 /**
  * Update the game scene
+ * @param {number} time - Current game time in ms
+ * @param {number} delta - Milliseconds since the previous frame
  * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, projectiles: any[], landscapeData: any, landscapeGraphics: any, gameState: any, environmentPanel: any, playerStatsPanel: any, cameraControls: any, resultsPanel?: any, gameEnded?: boolean}}
  */
-function update() {
+function update(time, delta) {
+    // Record frame timing so per-frame tuning behaves the same at any refresh rate
+    setFrameDelta(delta);
+
     // Update projectiles (now handled by projectile manager)
     if (this.projectiles) {
         updateProjectiles(this, this.projectiles, this.gameState, 

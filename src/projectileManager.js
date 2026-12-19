@@ -7,6 +7,7 @@ import { updateGameUI } from './ui/updateUI.js';
 import { updateProjectileCamera } from './camera.js';
 import { createTerrainDestruction, updateChunkAnimations, handleTurretFalling } from './chunkedLandscape.js';
 import { info, trace, warn } from './logger.js';
+import { scaleFactor } from './frameTime.js';
 
 /**
  * Update all projectiles in the scene
@@ -92,8 +93,9 @@ export function applyProjectilePhysics(projectile, gameState, currentTime) {
     // Apply wind as horizontal acceleration (accumulated over time)
     projectile.body.acceleration.x = windAcceleration;
 
-    // Optional: Add slight air resistance for more realistic physics
-    const airResistance = 0.99; // Slight velocity reduction each frame
+    // Slight air resistance: 0.99 per 60fps frame, scaled to elapsed time so the
+    // same shot lands in the same place at any refresh rate
+    const airResistance = scaleFactor(0.99);
     projectile.body.velocity.x *= airResistance;
     projectile.body.velocity.y *= airResistance;
 
