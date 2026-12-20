@@ -74,18 +74,19 @@ export function createChunks(points, worldWidth, worldHeight, chunkWidth = CHUNK
 /**
  * Index of the chunk at a horizontal position, or -1 if outside the terrain.
  * The right edge of the last chunk counts as inside it.
+ * Chunks are equal-width and side by side (as createChunks makes them), so this is a direct
+ * calculation rather than a search.
  * @param {TerrainChunk[]} chunks
  * @param {number} x
  * @returns {number}
  */
 export function findChunkIndexAtX(chunks, x) {
-    for (let i = 0; i < chunks.length; i++) {
-        const left = chunks[i].x;
-        const right = left + chunks[i].width;
-        const isLast = i === chunks.length - 1;
-        if (x >= left && (x < right || (isLast && x <= right + 0.5))) return i;
-    }
-    return -1;
+    if (chunks.length === 0) return -1;
+    const left = chunks[0].x;
+    const width = chunks[0].width;
+    const right = left + width * chunks.length;
+    if (x < left || x > right + 0.5) return -1;
+    return Math.min(Math.floor((x - left) / width), chunks.length - 1);
 }
 
 /**
@@ -125,7 +126,8 @@ export function listSelectableChunkIndices(chunks, occupiedIndices = []) {
 }
 
 /**
- * Whether a circle (such as a projectile) touches any standing chunk.
+ * Whether a circle (such as a projectile) touches any standing chunk. Only checks the chunks
+ * under the circle, so it stays fast however wide the world is (it runs on every flight step).
  * @param {TerrainChunk[]} chunks
  * @param {number} x - Circle centre
  * @param {number} y
@@ -133,9 +135,15 @@ export function listSelectableChunkIndices(chunks, occupiedIndices = []) {
  * @returns {boolean}
  */
 export function circleHitsTerrain(chunks, x, y, radius) {
-    for (const chunk of chunks) {
-        if (chunk.destroyed) continue;
-        if (distanceToChunk(chunk, x, y) <= radius) return true;
+    if (chunks.length === 0) return false;
+    // Only the chunks within the circle's width can touch it
+    const left = chunks[0].x;
+    const width = chunks[0].width;
+    const first = Math.max(0, Math.floor((x - radius - left) / width));
+    const last = Math.min(chunks.length - 1, Math.floor((x + radius - left) / width));
+    for (let i = first; i <= last; i++) {
+        const chunk = chunks[i];
+        if (!chunk.destroyed && distanceToChunk(chunk, x, y) <= radius) return true;
     }
     return false;
 }

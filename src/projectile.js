@@ -1,10 +1,10 @@
 // projectile.js
 // Projectile physics and graphics for Rocket Wars
 
-import { checkChunkedTerrainCollision } from './chunkedLandscape.js';
 import { info, trace } from './logger.js';
 import { getTeamColorHex } from './constants.js';
-import { blastDamage, directHitDamage, findDirectHit, velocityFactor } from './core/damage.js';
+import { blastDamage, directHitDamage, velocityFactor } from './core/damage.js';
+import { launch, PROJECTILE_RADIUS } from './core/trajectory.js';
 
 const TRAIL_DURATION_MS = 250; // How much recent flight path the trail shows
 
@@ -16,11 +16,11 @@ const TRAIL_DURATION_MS = 250; // How much recent flight path the trail shows
  * @param {number} angle - Launch angle in radians
  * @param {number} power - Launch power (0.1 to 1.0)
  * @param {string} [team] - Team key of firing turret so projectile/trail use player colour
- * @returns {Phaser.GameObjects.Graphics & {trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, maxFlightTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number}}
+ * @returns {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number}}
  */
 export function createProjectile(scene, startX, startY, angle, power, team) {
     // Create projectile graphics (small rocket/bullet)
-    const projectile = /** @type {Phaser.GameObjects.Graphics & {trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, maxFlightTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number}} */ (scene.add.graphics());
+    const projectile = /** @type {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number}} */ (scene.add.graphics());
 
     // Resolve team colour (fallback to existing red if not supplied)
     const baseColor = team ? getTeamColorHex(team) : 0xff6b6b;
@@ -41,34 +41,17 @@ export function createProjectile(scene, startX, startY, angle, power, team) {
 
     // Draw projectile using team colour theme
     projectile.fillStyle(lighter, 1);
-    projectile.fillCircle(0, 0, 3); // 3px radius circle
+    projectile.fillCircle(0, 0, PROJECTILE_RADIUS);
     projectile.lineStyle(1, darker, 1);
-    projectile.strokeCircle(0, 0, 3);
+    projectile.strokeCircle(0, 0, PROJECTILE_RADIUS);
     
     // Position at start location
     projectile.x = startX;
     projectile.y = startY;
     
-    // Enable physics on the projectile
-    scene.physics.add.existing(projectile);
-    /** @type {Phaser.Physics.Arcade.Body} */ (projectile.body).setCircle(3); // Set physics body to match visual circle
-    
-    // Calculate initial velocity based on angle and power
-    // Power ranges from 0.1 to 1.0, let's scale it to reasonable velocity
-    const baseVelocity = 100; // Base velocity (pixels per second)
-    const maxVelocity = 2000; // Maximum velocity at full power
-    const velocity = baseVelocity + (maxVelocity - baseVelocity) * power;
-    
-    // Convert angle and power to velocity components
-    const velocityX = Math.cos(angle) * velocity;
-    const velocityY = Math.sin(angle) * velocity;
-    
-    // Set initial velocity
-    /** @type {Phaser.Physics.Arcade.Body} */ (projectile.body).setVelocity(velocityX, velocityY);
-    
-    // Add some bounce (optional - projectiles can bounce off terrain)
-    /** @type {Phaser.Physics.Arcade.Body} */ (projectile.body).setBounce(0.3, 0.3);
-    
+    // Flight is simulated in core/trajectory.js; this object only draws it
+    projectile.flight = launch(startX, startY, angle, power);
+
     // Add trail effect
     projectile.trail = [];
     projectile.maxTrailLength = 60; // Cap only: trail length is set by TRAIL_DURATION_MS
@@ -76,7 +59,6 @@ export function createProjectile(scene, startX, startY, angle, power, team) {
     // Store projectile data
     projectile.isProjectile = true;
     projectile.startTime = scene.time.now;
-    projectile.maxFlightTime = 10000; // 10 seconds max flight time
     
     return projectile;
 }
@@ -288,93 +270,13 @@ export function calculateAOEDamage(explosionX, explosionY, explosionRadius, turr
 }
 
 /**
- * Check if projectile collides with terrain, turrets, or world bounds
- * @param {Phaser.Scene} scene - The Phaser scene
- * @param {Phaser.GameObjects.Graphics} projectile - The projectile object
- * @param {{points: Array<{x: number, y: number}>, flatBases: Array, chunks?: Array}} landscapeData - Landscape collision data
- * @param {Array<any>} turrets - Array of turret objects to check collision against
- * @returns {{terrain: boolean, turret: any|null, turretDistance?: number, worldBounds: boolean}} Collision results
- */
-export function checkProjectileCollisions(scene, projectile, landscapeData, turrets) {
-    const collisions = {
-        terrain: false,
-        turret: null,
-        worldBounds: false
-    };
-
-    // Check world bounds (allow projectiles to fly above the top of the world)
-    const worldBounds = scene.physics.world.bounds;
-    if (projectile.x < 0 || projectile.x > worldBounds.width || 
-        projectile.y > worldBounds.height) {
-        collisions.worldBounds = true;
-        return collisions;
-    }
-
-    // Check turret collisions
-    const hit = findDirectHit(projectile.x, projectile.y, turrets);
-    if (hit) {
-        collisions.turret = hit.turret;
-        collisions.turretDistance = hit.distance; // Store distance for damage calculation
-    }
-
-    // Terrain collision check - support both chunked and point-based systems
-    if (landscapeData) {
-        // Check for chunked terrain first (if available)
-        if (landscapeData.chunks) {
-            collisions.terrain = checkChunkedTerrainCollision(projectile, landscapeData.chunks);
-        } 
-        // Fallback to point-based terrain collision
-        else if (landscapeData.points) {
-            trace(`🔍 Using point-based terrain collision (no chunks available)`);
-            const points = landscapeData.points;
-            const projectileX = projectile.x;
-            const projectileY = projectile.y;
-            
-            // Find the two closest landscape points to interpolate between
-            let leftPoint = null;
-            let rightPoint = null;
-            
-            for (let i = 0; i < points.length - 1; i++) {
-                if (points[i].x <= projectileX && points[i + 1].x >= projectileX) {
-                    leftPoint = points[i];
-                    rightPoint = points[i + 1];
-                    break;
-                }
-            }
-            
-            if (leftPoint && rightPoint) {
-                // Linear interpolation to find ground height at projectile X position
-                const t = (projectileX - leftPoint.x) / (rightPoint.x - leftPoint.x);
-                const groundY = leftPoint.y + t * (rightPoint.y - leftPoint.y);
-                
-                // Check if projectile is below ground level (with small tolerance)
-                if (projectileY >= groundY - 3) {
-                    collisions.terrain = true;
-                }
-            } else {
-                // Fallback to simple ground level check if points not found
-                const fallbackGroundLevel = worldBounds.height - 100;
-                if (projectileY > fallbackGroundLevel) {
-                    collisions.terrain = true;
-                }
-            }
-        }
-    }
-    
-    return collisions;
-}
-
-/**
  * Clean up projectile and its associated graphics objects
- * @param {Phaser.GameObjects.Graphics & {trail?: Array, trailGraphics?: Phaser.GameObjects.Graphics, body?: Phaser.Physics.Arcade.Body}} projectile - The projectile to clean up
+ * @param {Phaser.GameObjects.Graphics & {trail?: Array, trailGraphics?: Phaser.GameObjects.Graphics}} projectile - The projectile to clean up
  * @returns {void}
  */
 export function cleanupProjectile(projectile) {
     if (projectile.trailGraphics) {
         projectile.trailGraphics.destroy();
-    }
-    if (projectile.body) {
-        projectile.body.destroy();
     }
     projectile.destroy();
 }
@@ -399,6 +301,6 @@ export function calculateDamage(projectile, turret, distance) {
  * @returns {number} Velocity factor (0.0-1.0)
  */
 export function calculateVelocityFactor(projectile) {
-    const velocity = projectile.body?.velocity;
-    return velocity ? velocityFactor(Math.hypot(velocity.x, velocity.y)) : 0;
+    const flight = /** @type {any} */ (projectile).flight;
+    return flight ? velocityFactor(Math.hypot(flight.vx, flight.vy)) : 0;
 }

@@ -129,10 +129,9 @@ function startGame() {
         physics: {
             default: 'arcade',
             arcade: {
-                // Step physics once per rendered frame using the real elapsed time.
-                // The default fixed 60Hz step makes projectiles judder on 90/120Hz screens.
+                // Only used for the world bounds: projectiles fly with core/trajectory.js,
+                // which steps at a fixed rate so shots land the same at any frame rate.
                 fixedStep: false,
-                gravity: { x: 0, y: gameConfig.gravity * 5 }, // Scale gravity (20-100 -> 100-500)
                 debug: false
             }
         },

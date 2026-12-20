@@ -35,7 +35,7 @@ A browser-based artillery game where players fire rockets at each other's bases.
 - [`index.html`](./index.html) – Entry point served by GitHub Pages / local server
 - [`AGENTS.md`](./AGENTS.md) – Instructions for AI coding agents (Copilot and Claude Code read it automatically)
 - [`src/`](./src) – All game source (scenes, systems, UI, input, physics)
-- [`src/core/`](./src/core) – Game rules with no Phaser or browser code (damage, terrain, landscape, game state), so they can be unit tested and later run on a server. ESLint stops anything in here importing from outside it.
+- [`src/core/`](./src/core) – Game rules with no Phaser or browser code (projectile flight, damage, terrain, landscape, game state), so they can be unit tested and later run on a server. ESLint stops anything in here importing from outside it.
 - [`tests/`](./tests) – Unit tests for `src/core`
 - [`docs/`](./docs) – General documentation (design, refactors, syntax notes)
 - [`docs/features/`](./docs/features) – Feature design & implementation notes

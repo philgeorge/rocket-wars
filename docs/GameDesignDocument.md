@@ -51,7 +51,7 @@
   - **Coordinate Systems**: Use Phaser's world coordinates (pointer.worldX/worldY) for game logic, screen coordinates only for UI
   - **Scene Management**: Structure code using Phaser's scene lifecycle (preload, create, update) rather than ad-hoc initialization
   - **Input Handling**: Use Phaser's input events and pointer system rather than DOM event listeners where possible  
-  - **Physics Integration**: Projectiles currently use Phaser's Arcade physics. Game rules (damage, terrain, landscape) live in Phaser-free code in `src/core` so they can be unit tested and later run on a server; moving trajectory maths there too, so CPU players can simulate shots, is planned
+  - **Physics Integration**: Projectile flight and the other game rules (damage, terrain, landscape) live in Phaser-free code in `src/core`, so they can be unit tested, simulated in advance by CPU players, and later run on a server. Flight steps at a fixed rate so shots land the same at any frame rate. Phaser's Arcade physics is only used for the world bounds
   - **Scaling Strategy**: Use appropriate Phaser scale modes (NONE, FIT, etc.) based on responsive requirements
   - **Asset Management**: Use Phaser's loader and asset cache systems for consistent resource handling
   - **Graphics Rendering**: Prefer Phaser's Graphics API and sprite systems over direct canvas manipulation

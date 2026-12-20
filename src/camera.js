@@ -67,8 +67,8 @@ export function updateProjectileCamera(scene, projectiles) {
 
     // Follow the first projectile in the list
     const activeProjectile = projectiles[0];
-    const body = activeProjectile.body;
-    if (!body || !body.velocity) {
+    const flight = activeProjectile.flight;
+    if (!flight) {
         return;
     }
 
@@ -79,8 +79,8 @@ export function updateProjectileCamera(scene, projectiles) {
         camera.panEffect.reset();
     }
 
-    const vx = body.velocity.x;
-    const vy = body.velocity.y;
+    const vx = flight.vx;
+    const vy = flight.vy;
     const speed = Math.sqrt(vx * vx + vy * vy);
 
     // Look ahead in the direction of travel. The lead shrinks smoothly as the projectile slows

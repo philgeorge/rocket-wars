@@ -9,6 +9,7 @@ const BASELINE_FRAME_MS = 1000 / 60;
 const MAX_FRAME_MS = 100; // Ignore long stalls (tab switches, GC pauses) so things don't jump
 
 let frameScale = 1;
+let frameSeconds = BASELINE_FRAME_MS / 1000;
 
 /**
  * Record the elapsed time of the current frame. Call once at the start of the scene update.
@@ -17,6 +18,15 @@ let frameScale = 1;
 export function setFrameDelta(deltaMs) {
     const clamped = Math.min(Math.max(deltaMs || 0, 0), MAX_FRAME_MS);
     frameScale = clamped / BASELINE_FRAME_MS;
+    frameSeconds = clamped / 1000;
+}
+
+/**
+ * Elapsed time of the current frame in seconds, with long stalls clamped like getFrameScale.
+ * @returns {number}
+ */
+export function getFrameSeconds() {
+    return frameSeconds;
 }
 
 /**

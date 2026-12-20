@@ -1,14 +1,15 @@
 // projectileManager.js
 // Projectile update and management system for Rocket Wars
 
-import { updateProjectileTrail, drawProjectileTrail, checkProjectileCollisions, cleanupProjectile, calculateDamage, calculateAOEDamage, calculateVelocityFactor, createExplosion } from './projectile.js';
+import { updateProjectileTrail, drawProjectileTrail, cleanupProjectile, calculateDamage, calculateAOEDamage, calculateVelocityFactor, createExplosion } from './projectile.js';
 import { getCurrentPlayer } from './turnManager.js';
 import { applyDamage, explosionRadius } from './core/damage.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { updateProjectileCamera } from './camera.js';
 import { createTerrainDestruction, updateChunkAnimations, handleTurretFalling } from './chunkedLandscape.js';
 import { info, trace, warn } from './logger.js';
-import { scaleFactor } from './frameTime.js';
+import { getFrameSeconds } from './frameTime.js';
+import { advanceFlight, flightConditions, flightDrawPosition } from './core/trajectory.js';
 
 /**
  * Update all projectiles in the scene
@@ -49,22 +50,29 @@ export function updateProjectiles(scene, projectiles, gameState, landscapeData, 
         sceneAny.chunksWereAnimating = stillAnimating;
     }
 
+    // Forces and obstacles for this frame's flight steps
+    const conditions = gameState ? flightConditions(gameState.gravity, gameState.wind.current) : null;
+    const bounds = scene.physics.world.bounds;
+    const world = { chunks: landscapeData?.chunks || [], turrets, width: bounds.width, height: bounds.height };
+    const elapsedSeconds = getFrameSeconds();
+
     // Update each projectile
     for (let i = projectiles.length - 1; i >= 0; i--) {
         const projectile = projectiles[i];
+        if (!conditions) continue;
 
-        // Apply projectile physics
-        applyProjectilePhysics(projectile, gameState, scene.time.now);
+        // Fly it forward in fixed steps (core/trajectory.js), then draw it
+        const outcome = advanceFlight(projectile.flight, conditions, world, elapsedSeconds);
+        const position = outcome ? outcome : flightDrawPosition(projectile.flight);
+        projectile.x = position.x;
+        projectile.y = position.y;
 
         // Update trail effect
         updateProjectileTrail(projectile);
         drawProjectileTrail(scene, projectile);
 
-        // Check for collisions
-        const collisions = checkProjectileCollisions(scene, projectile, landscapeData, turrets);
-
-        // Handle collisions and determine if projectile should be removed
-        const shouldRemove = handleProjectileCollisions(scene, projectile, collisions, gameState, turrets);
+        // Handle how the flight ended, if it did
+        const shouldRemove = outcome ? handleFlightOutcome(scene, projectile, outcome, gameState, turrets) : false;
 
         // Remove projectile if needed
         if (shouldRemove) {
@@ -80,59 +88,30 @@ export function updateProjectiles(scene, projectiles, gameState, landscapeData, 
 }
 
 /**
- * Apply physics effects to a projectile (wind, air resistance)
- * @param {any} projectile - The projectile to update
- * @param {any} gameState - Current game state
- * @param {number} currentTime - Current game time
- */
-export function applyProjectilePhysics(projectile, gameState, currentTime) {
-    if (!gameState || !projectile.body) return;
-
-    const windForce = gameState.wind.current / 100; // Normalize to -1 to +1
-    const windAcceleration = windForce * 220; // Wind acceleration (pixels/sec²)
-
-    // Apply wind as horizontal acceleration (accumulated over time)
-    projectile.body.acceleration.x = windAcceleration;
-
-    // Slight air resistance: 0.99 per 60fps frame, scaled to elapsed time so the
-    // same shot lands in the same place at any refresh rate
-    const airResistance = scaleFactor(0.99);
-    projectile.body.velocity.x *= airResistance;
-    projectile.body.velocity.y *= airResistance;
-
-    // Debug: Log wind effect periodically (every 30 frames ≈ 0.5 seconds)
-    if (Math.floor(currentTime / 500) > Math.floor((currentTime - 16) / 500)) {
-        trace(`Wind effect: ${gameState.wind.current} units, acceleration: ${windAcceleration.toFixed(1)} px/s²`);
-    }
-}
-
-/**
- * Handle projectile collisions and return whether projectile should be removed
+ * Handle how a projectile's flight ended
  * @param {Phaser.Scene} scene - The Phaser scene
  * @param {any} projectile - The projectile
- * @param {any} collisions - Collision detection results
+ * @param {import('./core/trajectory.js').FlightOutcome} outcome - How the flight ended
  * @param {any} gameState - Current game state
  * @param {any[]} turrets - Array of turrets
- * @returns {boolean} True if projectile should be removed
+ * @returns {boolean} True (the projectile should be removed)
  */
-export function handleProjectileCollisions(scene, projectile, collisions, gameState, turrets) {
-    // Get UI panels for updates
+export function handleFlightOutcome(scene, projectile, outcome, gameState, turrets) {
     const environmentPanel = /** @type {any} */ (scene).environmentPanel;
     const playerStatsPanel = /** @type {any} */ (scene).playerStatsPanel;
 
-    if (collisions.terrain) {
-        return handleTerrainCollision(scene, projectile, gameState, turrets, environmentPanel, playerStatsPanel);
-    } else if (collisions.turret) {
-        return handleTurretCollision(scene, projectile, collisions, gameState, turrets, environmentPanel, playerStatsPanel);
-    } else if (collisions.worldBounds) {
-        info('Projectile left world bounds');
-        return true;
-    } else if (scene.time.now - projectile.startTime > projectile.maxFlightTime) {
-        info('Projectile timed out');
-        return true;
+    switch (outcome.type) {
+        case 'terrain':
+            return handleTerrainCollision(scene, projectile, gameState, turrets, environmentPanel, playerStatsPanel);
+        case 'turret':
+            return handleTurretCollision(scene, projectile, { turret: outcome.turret, turretDistance: outcome.distance }, gameState, turrets, environmentPanel, playerStatsPanel);
+        case 'out-of-bounds':
+            info('Projectile left world bounds');
+            return true;
+        default:
+            info('Projectile timed out');
+            return true;
     }
-
-    return false;
 }
 
 /**

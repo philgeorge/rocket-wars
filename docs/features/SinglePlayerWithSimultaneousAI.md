@@ -23,8 +23,8 @@ Planning in parallel keeps the game moving (no waiting for other players' turns)
 - CPU players teleporting or passing (v1 CPU players always fire once per round).
 - A mini-map or off-screen projectile indicators: nothing flies during planning, and the resolution camera follows each shot. Revisit after play-testing if aiming at distant opponents is hard on phones.
 
-## Prerequisite: Trajectory Simulation in `src/core`
-Resolution replays locked-in shots in order, CPU players aim by simulating candidate shots, and a server would need to compute the same results. All of this needs deterministic flight outside Phaser's Arcade physics. Before this feature:
+## Prerequisite: Trajectory Simulation in `src/core` (done)
+Resolution replays locked-in shots in order, CPU players aim by simulating candidate shots, and a server would need to compute the same results. All of this needs deterministic flight outside Phaser's Arcade physics. Done in `src/core/trajectory.js` (`simulateShot` for whole shots in advance, `advanceFlight` for live projectiles), landing within about 0.4% of the old Arcade flight:
 - Add a core function that steps a projectile through gravity, wind and air resistance and reports where it lands (terrain, turret or out of bounds), using the existing `src/core/terrain.js` and `src/core/damage.js` collision rules.
 - Fly every projectile with it, so what a CPU simulates, what the resolution shows and what a server would compute all match.
 - Tune it to match how shots feel today, and compare side by side with the Arcade version before switching over.
@@ -161,13 +161,13 @@ Computing the whole round in core and playing back its timeline keeps the rules 
 
 ## Changes by File
 1. **`src/core/`** (new, with tests):
-   - `trajectory.js`: the prerequisite above.
+   - `trajectory.js`: done (the prerequisite above).
    - `rounds.js`: `startRound`, `canPlayerAct`, `lockInAction`, `shouldStartResolution`, `planningTimeRemaining`, `resolveRound`.
    - `cpu.js`: `chooseTarget`, `chooseShot` (ideal shot, aim error and wobble), `chooseBaseChunk`, `chooseCpuNames`.
    - `cpuNames.js`: the curated name list.
    - `gameState.js`: create the round and player fields above; drop the turn fields.
 2. **`turnManager.js` and `turnFlow.js`**: replace them with a round flow that calls core, schedules CPU lock-ins on Phaser's clock and plays back the resolution timeline. Move the teleport handling across.
-3. **`projectileManager.js`**: fly projectiles from the resolution timeline rather than live Arcade bodies, and stop moving to the next turn when a projectile is cleaned up.
+3. **`projectileManager.js`**: fly projectiles from the resolution timeline rather than flying them live, and stop moving to the next turn when a projectile is cleaned up.
 4. **Input**: firing and teleporting lock in an action instead of happening immediately; replace the current-player checks with `canPlayerAct`.
 5. **UI**:
    - Replace the "current player" highlight with "Round N", the planning countdown and each player's status (Planning, Locked in, Destroyed).
@@ -177,7 +177,7 @@ Computing the whole round in core and playing back its timeline keeps the rules 
 7. **Base selection**: the human places, then CPUs place automatically.
 
 ## Migration Plan
-1. Trajectory simulation in core, matched to today's shots (prerequisite).
+1. ~~Trajectory simulation in core, matched to today's shots (prerequisite).~~ Done.
 2. Core round rules (`resolveRound` and its timeline) and CPU decision rules, with unit tests, before any scene changes.
 3. Setup forms and saved settings for one human and CPU difficulties.
 4. CPU base placement.

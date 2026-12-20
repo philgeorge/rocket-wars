@@ -5,6 +5,7 @@ import {
     getTurretPositionForChunk, isChunkSelectable, listSelectableChunkIndices, resolveTurretSupport,
     startChunkDamage, CHUNK_DAMAGE_DURATION_MS, COLLAPSE_DAMAGE, MAX_FALL_DAMAGE
 } from '../../src/core/terrain.js';
+import { createSeededRandom } from '../../src/core/random.js';
 
 const WORLD_HEIGHT = 800;
 
@@ -160,5 +161,40 @@ describe('resolveTurretSupport', () => {
     });
     it('reports a turret off the edge of the terrain as unsupported', () => {
         assert.deepEqual(resolveTurretSupport({ x: 500, y: 675 }, makeChunks(700)), { kind: 'unsupported', chunkIndex: -1, damage: 0 });
+    });
+});
+
+describe('fast lookups agree with checking every chunk', () => {
+    // 112 chunks of about 40.18px (a world width that doesn't divide evenly), with uneven
+    // heights and some destroyed chunks
+    const random = createSeededRandom(99);
+    const points = Array.from({ length: 112 }, (_, i) => ({ x: i * 40, y: 500 + Math.floor(random() * 250) }));
+    const chunks = createChunks(points, 4500, WORLD_HEIGHT, 40);
+    chunks.forEach((chunk, i) => { if (i % 9 === 4) chunk.destroyed = true; });
+
+    function slowHitsTerrain(x, y, radius) {
+        return chunks.some(c => !c.destroyed && Math.hypot(x - Math.max(c.x, Math.min(x, c.x + c.width)), y - Math.max(c.y, Math.min(y, c.y + c.height))) <= radius);
+    }
+    function slowChunkIndexAtX(x) {
+        return chunks.findIndex((c, i) => x >= c.x && (x < c.x + c.width || (i === chunks.length - 1 && x <= c.x + c.width + 0.5)));
+    }
+
+    it('circleHitsTerrain', () => {
+        for (let i = 0; i < 20000; i++) {
+            const x = random() * 4600 - 50;
+            const y = 450 + random() * 350;
+            const radius = [3, 10, 60][i % 3];
+            assert.equal(circleHitsTerrain(chunks, x, y, radius), slowHitsTerrain(x, y, radius), `x=${x} y=${y} r=${radius}`);
+        }
+    });
+
+    it('findChunkIndexAtX, away from exact chunk edges', () => {
+        for (let i = 0; i < 20000; i++) {
+            const x = random() * 4600 - 50;
+            const nearEdge = chunks.some(c => Math.abs(x - c.x) < 1e-6);
+            if (!nearEdge) assert.equal(findChunkIndexAtX(chunks, x), slowChunkIndexAtX(x), `x=${x}`);
+        }
+        assert.equal(findChunkIndexAtX([], 10), -1);
+        assert.equal(circleHitsTerrain([], 10, 10, 3), false);
     });
 });

@@ -13,7 +13,7 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 
 ## Code layout and rules
 
-- `src/core/`: game rules (damage, terrain, landscape, game state, seeded random) with **no Phaser, DOM or browser globals**, so they can run in Node for tests and, later, on a server. Only import from within `src/core`; ESLint enforces this. New rules and logic belong here, with tests.
+- `src/core/`: game rules (projectile flight, damage, terrain, landscape, game state, seeded random) with **no Phaser, DOM or browser globals**, so they can run in Node for tests and, later, on a server. Only import from within `src/core`; ESLint enforces this. New rules and logic belong here, with tests.
 - `tests/core/`: unit tests using Node's built-in runner (`node:test`, `node:assert/strict`). No test framework dependency.
 - The rest of `src/`: Phaser scene, drawing, input, UI and turn flow. Calls `src/core` for the rules. Follow Phaser conventions here: the camera for scrolling the world, world coordinates (`pointer.worldX`) for game logic, Phaser input events rather than DOM listeners, Phaser's clock and tweens.
 - Make gameplay frame-rate independent: scale per-frame changes with `src/frameTime.js` rather than assuming 60fps.
@@ -33,6 +33,6 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 ## Direction
 
 - Next feature: one human player against CPU players in plan-then-resolve rounds (everyone locks in an action at the same time, then the actions play out in order). See [docs/features/SinglePlayerWithSimultaneousAI.md](docs/features/SinglePlayerWithSimultaneousAI.md). The current sequential turn code (`turnManager.js`, `turnFlow.js`) will be replaced by it, so avoid investing in that code.
-- Projectiles currently fly with Arcade physics. Moving trajectory maths into `src/core` is the next step and a prerequisite for that feature (resolution playback and CPU aiming both depend on it): discuss it before changing how shots behave.
+- Projectiles fly with `src/core/trajectory.js`, in fixed steps, so a shot lands in the same place at any frame rate and can be simulated in advance (CPU aiming, resolution playback, a future server). Arcade physics is only used for the world bounds. Don't move flight back into Phaser, and treat changes to the flight constants as gameplay changes.
 - Long term the game needs a server, so GitHub Pages hosting is temporary.
 - Other design notes: [docs/GameDesignDocument.md](docs/GameDesignDocument.md) and [docs/features/](docs/features).

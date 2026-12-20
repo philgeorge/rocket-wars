@@ -5,7 +5,7 @@ import { generateLandscapePoints } from './core/landscape.js';
 import { loadDebugSetting } from './debugSettings.js';
 import { applyDamage } from './core/damage.js';
 import { info, trace, warn } from './logger.js';
-import { advanceChunkDamage, circleHitsTerrain, createChunks, findImpactChunkIndex, resolveTurretSupport, startChunkDamage, CHUNK_WIDTH } from './core/terrain.js';
+import { advanceChunkDamage, createChunks, findImpactChunkIndex, resolveTurretSupport, startChunkDamage, CHUNK_WIDTH } from './core/terrain.js';
 
 /** @typedef {import('./core/terrain.js').TerrainChunk} TerrainChunk */
 
@@ -247,16 +247,6 @@ export function updateChunkAnimations(scene, chunks, graphics) {
         drawChunkedLandscape(graphics, chunks);
     }
     return anyChunkAnimating;
-}
-
-/**
- * Check if projectile collides with chunked terrain
- * @param {Phaser.GameObjects.Graphics} projectile - The projectile
- * @param {TerrainChunk[]} chunks - Array of terrain chunks
- * @returns {boolean} True if collision detected
- */
-export function checkChunkedTerrainCollision(projectile, chunks) {
-    return circleHitsTerrain(chunks, projectile.x, projectile.y, 3); // 3 = projectile radius
 }
 
 /**
