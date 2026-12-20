@@ -7,6 +7,7 @@
 import {
     endRound, lockInAction, lockInDueCpus, planningTimeRemaining, resolveRound, roundSummary, shouldStartResolution, startRound
 } from './core/rounds.js';
+import { setSky } from './sky.js';
 import { getRankedPlayers, shouldGameEnd } from './core/gameState.js';
 import { alivePlayerKeys, humanPlayerKey, isCpuPlayer, placeTurret } from './core/players.js';
 import { getTurretPositionForChunk } from './core/terrain.js';
@@ -97,6 +98,7 @@ function beginPlanning(scene) {
         trace(`🤖 ${nameOf(gameState, key)} plans to lock in at ${(plan.lockAt / 1000).toFixed(1)}s`);
     }
     updateGameUI(scene, gameState);
+    setSky(scene, 'planning');
     panCameraToTurret(scene, humanTurret(scene));
 }
 
@@ -251,6 +253,7 @@ function stopHumanPlanning(scene) {
 function beginResolution(scene, reason) {
     const gameState = scene.gameState;
     stopHumanPlanning(scene);
+    setSky(scene, 'playback');
     const resolveTime = planningSeconds(scene);
     const roundStart = gameState.planningStartTime;
 
@@ -339,6 +342,7 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
             : gameState.playersAlive.length <= 1 ? 'last_player' : 'max_rounds';
         const winner = getRankedPlayers(gameState, scene.playerData)[0];
         info(`TLM GAME_END reason=${reason} winner=player${winner?.number} rounds=${round}`);
+        setSky(scene, 'planning');
         handleGameEnd(scene, reason);
         return;
     }

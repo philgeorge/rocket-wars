@@ -8,6 +8,7 @@ import { createGameState } from './core/gameState.js';
 import { startRounds, updateRoundFlow, lockInHumanShot, enterTeleportMode, exitTeleportMode, isTeleportMode } from './roundFlow.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { initializeGameSetup, showFormHideGame } from './gameSetup.js';
+import { setSky } from './sky.js';
 import { initializeBaseSelection } from './baseSelection.js';
 import { WORLD_HEIGHT } from './constants.js';
 import { worldWidthFor } from './core/worldSize.js';
@@ -229,6 +230,7 @@ function create() {
 
     // Start base selection stage instead of immediately placing turrets
     info('🎮 Starting base selection stage...');
+    setSky(this, 'placement', 0);
     initializeBaseSelection(this, gameConfig).then((setupResult) => {
         info('✅ Base selection complete, starting combat phase...');
 

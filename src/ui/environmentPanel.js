@@ -141,8 +141,8 @@ export function createEnvironmentPanel(scene, gameState) {
     };
 
     /**
-     * Show the planning countdown: green, then yellow, then red as time runs out. Between
-     * planning phases it shows dashes.
+     * Show the planning countdown: green, then yellow, then red as time runs out. While the
+     * round plays back it shows "Firing!", and dashes otherwise.
      * @param {any} gameState
      * @param {number} [now] - Phaser clock time in milliseconds
      */
@@ -150,9 +150,10 @@ export function createEnvironmentPanel(scene, gameState) {
         const self = /** @type {any} */ (this);
         const timer = self.textElements.timer;
         if (gameState.phase !== 'planning' || now === undefined) {
-            if (timer.text !== 'Time: --') {
-                timer.setText('Time: --');
-                timer.setColor('#888888');
+            const [text, colour] = gameState.phase === 'resolving' ? ['Firing!', '#ff5555'] : ['Time: --', '#888888'];
+            if (timer.text !== text) {
+                timer.setText(text);
+                timer.setColor(colour);
             }
             self.lastValues.lastTimerValue = null;
             return;
