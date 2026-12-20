@@ -119,9 +119,22 @@ input, select {
   box-shadow: 0 0 5px rgba(0, 122, 204, 0.5);
 }
 
+/* Slider rows: label on top, then the slider filling the row and its value at the end,
+   so every row lines up with the full-width buttons */
+.form-group:has(input[type="range"]) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.form-group:has(input[type="range"]) label {
+  grid-column: 1 / -1;
+}
+
 .form-group input[type="range"] {
-  width: 70%;
-  margin-right: 10px;
+  width: 100%;
+  margin: 0;
   accent-color: #007acc;
 }
 
@@ -129,8 +142,14 @@ input, select {
   font-size: 1rem;
   color: #fff;
   font-weight: bold;
-  min-width: 50px;
-  display: inline-block;
+  /* Same width on every row, so the sliders all end at the same place */
+  min-width: 4ch;
+  text-align: right;
+}
+
+/* Room for the widest difficulty, e.g. "3 (Medium)" */
+#player-names-form .form-group span {
+  min-width: 10ch;
 }
 
 /* Game version info in config form */

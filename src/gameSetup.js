@@ -4,7 +4,7 @@
 import { loadGameConfig, saveGameConfig } from './storage.js';
 import { info, error } from './logger.js';
 import { GAME_VERSION } from './constants.js';
-import { buildGameConfig } from './core/settings.js';
+import { buildGameConfig, MAX_CPUS } from './core/settings.js';
 
 /** Words shown beside each game difficulty. */
 const DIFFICULTY_NAMES = { 1: 'Easy', 2: 'Fair', 3: 'Medium', 4: 'Hard', 5: 'Brutal' };
@@ -159,11 +159,12 @@ function showPlayerNamesForm(settings, onGameStart) {
     const playerNamesFormContainer = document.getElementById('player-names-form-container');
     const playerNamesForm = document.getElementById('player-names-form');
     const nameInput = /** @type {HTMLInputElement} */ (document.getElementById('player-name'));
-    const numCpusSelect = /** @type {HTMLSelectElement} */ (document.getElementById('num-cpus'));
+    const numCpusSlider = /** @type {HTMLInputElement} */ (document.getElementById('num-cpus'));
+    const numCpusValue = document.getElementById('num-cpus-value');
     const difficultySlider = /** @type {HTMLInputElement} */ (document.getElementById('difficulty'));
     const difficultyValue = document.getElementById('difficulty-value');
 
-    if (!configFormContainer || !playerNamesFormContainer || !playerNamesForm || !nameInput || !numCpusSelect || !difficultySlider || !difficultyValue) {
+    if (!configFormContainer || !playerNamesFormContainer || !playerNamesForm || !nameInput || !numCpusSlider || !numCpusValue || !difficultySlider || !difficultyValue) {
         error('Could not find required players form elements');
         return;
     }
@@ -172,13 +173,18 @@ function showPlayerNamesForm(settings, onGameStart) {
     playerNamesFormContainer.style.display = 'flex';
 
     nameInput.value = settings.playerName;
-    numCpusSelect.value = settings.numCpus.toString();
+    numCpusSlider.max = MAX_CPUS.toString();
+    numCpusSlider.value = settings.numCpus.toString();
+    numCpusValue.textContent = numCpusSlider.value;
     difficultySlider.value = settings.difficulty.toString();
     difficultyValue.textContent = difficultyText(settings.difficulty);
 
     // Handlers are assigned as properties (not addEventListener) because this form is shown again
     // on every restart: assigning replaces the previous handler, which would otherwise still fire
     // first with the old game's settings.
+    numCpusSlider.oninput = () => {
+        numCpusValue.textContent = numCpusSlider.value;
+    };
     difficultySlider.oninput = () => {
         difficultyValue.textContent = difficultyText(difficultySlider.value);
     };
@@ -197,7 +203,7 @@ function showPlayerNamesForm(settings, onGameStart) {
         const finalSettings = {
             ...settings,
             playerName: nameInput.value.trim(),
-            numCpus: parseInt(numCpusSelect.value),
+            numCpus: parseInt(numCpusSlider.value),
             difficulty: parseInt(difficultySlider.value)
         };
         saveGameConfig(finalSettings);

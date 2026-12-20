@@ -15,7 +15,7 @@
   <title>Rocket Wars</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='7' y='4' width='2' height='8' fill='%23cccccc'/%3E%3Cpath d='M8 2 L6 4 L10 4 Z' fill='%23ff4444'/%3E%3Crect x='6' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='9' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='7.5' y='6' width='1' height='1' fill='%2366ccff'/%3E%3Cpath d='M7.5 12 L8 14 L8.5 12 Z' fill='%23ff8800'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/style.css?v=20261220-2305">
+  <link rel="stylesheet" href="src/style.css?v=20261220-2311">
   <!-- Phaser.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js"></script>
   <style>
@@ -73,14 +73,9 @@
       </div>
 
       <div class="form-group">
-        <label for="num-cpus">CPU Opponents:</label>
-        <select id="num-cpus" name="numCpus" required>
-          <option value="1">1 CPU opponent</option>
-          <option value="2">2 CPU opponents</option>
-          <option value="3">3 CPU opponents</option>
-          <option value="4">4 CPU opponents</option>
-          <option value="5">5 CPU opponents</option>
-        </select>
+        <label for="num-cpus">CPU Opponents (1-5):</label>
+        <input type="range" id="num-cpus" name="numCpus" min="1" max="5" step="1" value="1">
+        <span id="num-cpus-value">1</span>
       </div>
 
       <div class="form-group">
@@ -106,7 +101,7 @@
       "./src/baseSelection.js": "./src/baseSelection.js?v=0ad37e2a",
       "./src/camera.js": "./src/camera.js?v=1a9700a0",
       "./src/chunkedLandscape.js": "./src/chunkedLandscape.js?v=32f20a0a",
-      "./src/constants.js": "./src/constants.js?v=1d84099c",
+      "./src/constants.js": "./src/constants.js?v=2dc24612",
       "./src/core/cpu.js": "./src/core/cpu.js?v=9409e0f2",
       "./src/core/cpuNames.js": "./src/core/cpuNames.js?v=818afb05",
       "./src/core/damage.js": "./src/core/damage.js?v=0995ac08",
@@ -124,7 +119,7 @@
       "./src/deviceDetectionTest.js": "./src/deviceDetectionTest.js?v=bdadf42c",
       "./src/frameTime.js": "./src/frameTime.js?v=70378cdf",
       "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=81099d59",
-      "./src/gameSetup.js": "./src/gameSetup.js?v=4b47d282",
+      "./src/gameSetup.js": "./src/gameSetup.js?v=d67d0eaa",
       "./src/humanPlayer.js": "./src/humanPlayer.js?v=269bcee7",
       "./src/input/inputManager.js": "./src/input/inputManager.js?v=73988f7d",
       "./src/input/keyboardInput.js": "./src/input/keyboardInput.js?v=b87a093d",
@@ -146,6 +141,6 @@
     }
   }
   </script>
-  <script type="module" src="src/main.js?v=20261220-2305"></script>
+  <script type="module" src="src/main.js?v=20261220-2311"></script>
 </body>
 </html>
