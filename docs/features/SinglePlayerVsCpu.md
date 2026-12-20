@@ -96,7 +96,7 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 
   Even a level 5 CPU never decides instantly, so the human always has time to aim. A quick human beats the weaker CPUs to the first shot, but can't count on firing before a strong one. CPU players don't see what anyone else has locked in.
 - While the human is still planning, each CPU shows as **Locked in** when its planned time arrives (on Phaser's clock).
-- The player panel shows each player's status: **Planning**, **Locked in** or **Destroyed**.
+- The player panel shows each player's status after their health bar: **…** while planning, a green **✓** once locked in, and the row dimmed when destroyed. Marks rather than words keep each player to one short row on a phone.
 - **Planning ends as soon as the human locks in**, or when the planning timer runs out. CPUs still thinking at that moment lock in straight away, at every level, so the human never waits for them. A human who hasn't locked in by the time limit does nothing that round.
 - **Firing order still uses each CPU's planned time, not the moment it was cut short.** If the human locks in at 10 seconds and a CPU was planned for 18 seconds, the human fires first; a CPU planned for 7 seconds fires before the human. So ending planning early never changes who fires first, it only removes the wait. Online, the same works if each CPU's planned time is decided when the round starts.
 

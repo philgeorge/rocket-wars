@@ -44,7 +44,7 @@ describe('buildGameConfig', () => {
     it('adds the human and CPU players, plus the fields the scene still reads', () => {
         const config = buildGameConfig({ ...DEFAULT_SETTINGS, numCpus: 3, planningTime: 25, playerName: 'Pat', difficulty: 2 }, createSeededRandom(1));
         assert.equal(config.numPlayers, 4);
-        assert.equal(config.turnTime, 25);
+        assert.equal(config.planningTime, 25);
         assert.deepEqual(config.players[0], { kind: 'human', name: 'Pat' });
         const cpus = config.players.slice(1);
         assert.ok(cpus.every(cpu => cpu.kind === 'cpu' && cpu.name.endsWith('🤖')));

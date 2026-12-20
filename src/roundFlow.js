@@ -1,0 +1,351 @@
+// roundFlow.js
+// Plan-then-resolve rounds in the scene. Each round starts with planning: the human aims and
+// locks in a shot or a teleport while the CPUs lock in on Phaser's clock. Planning ends when the
+// human locks in or time runs out; core/rounds.js then works out the whole round, the scene
+// plays it back, and the next round starts. The rules are all in core/rounds.js.
+
+import {
+    endRound, lockInAction, lockInDueCpus, planningTimeRemaining, resolveRound, shouldStartResolution, startRound
+} from './core/rounds.js';
+import { getRankedPlayers, shouldGameEnd } from './core/gameState.js';
+import { alivePlayerKeys, humanPlayerKey, isCpuPlayer, placeTurret } from './core/players.js';
+import { getTurretPositionForChunk } from './core/terrain.js';
+import { createGunTurret } from './turret.js';
+import { initializeTeleportBaseSelection } from './baseSelection.js';
+import { playResolution } from './resolutionPlayback.js';
+import { handleGameEnd } from './gameLifecycle.js';
+import { drawChunkedLandscape } from './chunkedLandscape.js';
+import { canHumanAct, humanTurret } from './humanPlayer.js';
+import { updateGameUI } from './ui/updateUI.js';
+import { info, trace, warn } from './logger.js';
+
+/** Pause after planning ends, so the last lock-in is seen before the shots start. */
+const RESOLUTION_START_DELAY_MS = 600;
+
+/** Pause after the last shot of a round before the next round's planning starts. */
+const NEXT_ROUND_DELAY_MS = 800;
+
+/** How faded the marker for a locked-in teleport destination is. */
+const TELEPORT_MARKER_ALPHA = 0.35;
+
+/**
+ * The terrain the round is played on, as core/rounds.js expects it.
+ * @param {any} scene
+ * @returns {import('./core/players.js').RoundTerrain}
+ */
+function roundTerrain(scene) {
+    const bounds = scene.physics.world.bounds;
+    return { chunks: scene.landscapeData.chunks, width: bounds.width, height: bounds.height };
+}
+
+/**
+ * A player's display name.
+ * @param {any} gameState
+ * @param {string} playerKey
+ * @returns {string}
+ */
+function nameOf(gameState, playerKey) {
+    return gameState.players?.[playerKey]?.name ?? playerKey;
+}
+
+/**
+ * Seconds since planning started, for telemetry.
+ * @param {any} scene
+ * @returns {string}
+ */
+function planningSeconds(scene) {
+    const start = scene.gameState.planningStartTime ?? scene.time.now;
+    return ((scene.time.now - start) / 1000).toFixed(2);
+}
+
+/**
+ * Pan the camera to a turret.
+ * @param {any} scene
+ * @param {any} turret
+ * @param {number} [durationMs]
+ */
+export function panCameraToTurret(scene, turret, durationMs = 1200) {
+    if (!turret) return;
+    scene.cameras.main.pan(turret.x, turret.y, durationMs, 'Power2');
+}
+
+/**
+ * Start the first round, once bases have been placed.
+ * @param {any} scene
+ */
+export function startRounds(scene) {
+    const gameState = scene.gameState;
+    for (const key of alivePlayerKeys(gameState)) {
+        const chunkIndex = gameState[key].chunkIndex;
+        if (chunkIndex !== null && chunkIndex !== undefined) {
+            placeTurret(gameState, key, scene.landscapeData.chunks, chunkIndex);
+        }
+    }
+    beginPlanning(scene);
+}
+
+/**
+ * Start a round's planning phase.
+ * @param {any} scene
+ */
+function beginPlanning(scene) {
+    const gameState = scene.gameState;
+    startRound(gameState, scene.time.now, Math.random, roundTerrain(scene));
+    info(`TLM ROUND_START r=${gameState.currentRound} wind=${gameState.wind.current} limit=${gameState.planningTimeLimit}s alive=${gameState.playersAlive.length}`);
+    for (const [key, plan] of Object.entries(gameState.cpuPlans)) {
+        trace(`🤖 ${nameOf(gameState, key)} plans to lock in at ${(plan.lockAt / 1000).toFixed(1)}s`);
+    }
+    updateGameUI(scene, gameState);
+    panCameraToTurret(scene, humanTurret(scene));
+}
+
+/**
+ * Called every frame: lock in CPUs whose time has come, and start the resolution when planning
+ * is over.
+ * @param {any} scene
+ */
+export function updateRoundFlow(scene) {
+    const gameState = scene.gameState;
+    if (!gameState || scene.gameEnded || gameState.phase !== 'planning') return;
+
+    const now = scene.time.now;
+    const lockedCpus = lockInDueCpus(gameState, now);
+    for (const key of lockedCpus) logLockIn(scene, key);
+    if (lockedCpus.length > 0) scene.playerStatsPanel?.updateDisplay?.(gameState);
+
+    const reason = shouldStartResolution(gameState, now);
+    if (reason) beginResolution(scene, reason);
+}
+
+/**
+ * Log a lock-in for telemetry.
+ * @param {any} scene
+ * @param {string} playerKey
+ */
+function logLockIn(scene, playerKey) {
+    const gameState = scene.gameState;
+    const action = gameState.lockedActions[playerKey];
+    const t = (action.lockedAt / 1000).toFixed(2);
+    if (action.type === 'teleport') {
+        info(`TLM LOCK player=${playerKey} type=teleport t=${t} chunk=${action.chunkIndex}`);
+        return;
+    }
+    const angle = Math.round(-action.angle * 180 / Math.PI);
+    const power = Math.round(action.power * 100);
+    const cpu = isCpuPlayer(gameState, playerKey)
+        ? ` target=${action.targetKey} level=${gameState.players[playerKey].level}`
+        : '';
+    info(`TLM LOCK player=${playerKey} type=fire t=${t} angle=${angle} power=${power}${cpu}`);
+}
+
+/**
+ * The human fired: lock in the shot. Nothing launches until the resolution.
+ * @param {any} scene
+ * @param {{angle: number, power: number}} shootData
+ * @returns {boolean} True if the shot was locked in
+ */
+export function lockInHumanShot(scene, shootData) {
+    const gameState = scene.gameState;
+    const key = humanPlayerKey(gameState);
+    if (!key || !lockInAction(gameState, key, { type: 'fire', angle: shootData.angle, power: shootData.power }, scene.time.now)) {
+        warn('🚫 Shot not locked in: the human cannot act now');
+        return false;
+    }
+    logLockIn(scene, key);
+    updateGameUI(scene, gameState);
+    return true;
+}
+
+/**
+ * Enter teleport mode: the human chooses a destination, which locks in a teleport.
+ * @param {any} scene
+ * @returns {boolean} True if teleport mode started
+ */
+export function enterTeleportMode(scene) {
+    const gameState = scene.gameState;
+    if (gameState.teleportMode || scene.currentPlayerTurret || !canHumanAct(scene)) {
+        warn('🚫 Cannot enter teleport mode now');
+        return false;
+    }
+    gameState.teleportMode = true;
+    updateGameUI(scene, gameState, { updateEnvironment: false, updatePlayers: false });
+    info('🔄 Choosing a teleport destination');
+
+    initializeTeleportBaseSelection(scene, gameState)
+        .then((selection) => lockInHumanTeleport(scene, selection.chunkIndex))
+        .catch((err) => {
+            info(`🚫 Teleport cancelled: ${err.message}`);
+            exitTeleportMode(scene);
+        });
+    return true;
+}
+
+/**
+ * Leave teleport mode without locking anything in.
+ * @param {any} scene
+ * @returns {boolean} True if teleport mode was on
+ */
+export function exitTeleportMode(scene) {
+    const gameState = scene.gameState;
+    if (!gameState?.teleportMode) return false;
+    gameState.teleportMode = false;
+    scene.activeBaseSelectionCleanup?.();
+    updateGameUI(scene, gameState, { updateEnvironment: false, updatePlayers: false });
+    return true;
+}
+
+/**
+ * Whether the human is choosing a teleport destination.
+ * @param {any} scene
+ * @returns {boolean}
+ */
+export function isTeleportMode(scene) {
+    return scene.gameState?.teleportMode === true;
+}
+
+/**
+ * Lock in a teleport to the chosen chunk, and mark the destination.
+ * @param {any} scene
+ * @param {number} chunkIndex
+ */
+function lockInHumanTeleport(scene, chunkIndex) {
+    const gameState = scene.gameState;
+    gameState.teleportMode = false;
+    const key = humanPlayerKey(gameState);
+    if (!key || !lockInAction(gameState, key, { type: 'teleport', chunkIndex }, scene.time.now)) {
+        warn('🚫 Teleport not locked in: the human cannot act now');
+        updateGameUI(scene, gameState);
+        return;
+    }
+    logLockIn(scene, key);
+    const chunk = scene.landscapeData.chunks[chunkIndex];
+    if (chunk) {
+        const { x, y } = getTurretPositionForChunk(chunk);
+        scene.teleportMarker = createGunTurret(scene, x, y, key);
+        scene.teleportMarker.setAlpha(TELEPORT_MARKER_ALPHA);
+        scene.teleportMarker.disableInteractive();
+    }
+    updateGameUI(scene, gameState);
+}
+
+/**
+ * Stop whatever the human was doing when planning ends: aiming or choosing a teleport.
+ * @param {any} scene
+ */
+function stopHumanPlanning(scene) {
+    exitTeleportMode(scene);
+    const turret = scene.currentPlayerTurret;
+    if (turret) {
+        if (turret.isAiming) turret.stopAiming();
+        turret.hideTooltip?.();
+        scene.currentPlayerTurret = null;
+    }
+}
+
+/**
+ * Planning is over: work out the round and play it back.
+ * @param {any} scene
+ * @param {'human_locked'|'timeout'} reason
+ */
+function beginResolution(scene, reason) {
+    const gameState = scene.gameState;
+    stopHumanPlanning(scene);
+    const resolveTime = planningSeconds(scene);
+    const roundStart = gameState.planningStartTime;
+
+    // Health as shown on screen: it changes as the playback reaches each hit
+    scene.shownHealth = Object.fromEntries(alivePlayerKeys(gameState).map(key => [key, gameState[key].health]));
+
+    // Resolve on a copy of the terrain: the real one changes as the playback reaches each impact
+    const terrain = roundTerrain(scene);
+    const plannedTerrain = { ...terrain, chunks: terrain.chunks.map(chunk => ({ ...chunk })) };
+    const lockedBefore = new Set(Object.keys(gameState.lockedActions));
+    const events = resolveRound(gameState, plannedTerrain);
+    // CPUs still thinking were locked in by resolveRound, with their planned times
+    for (const key of Object.keys(gameState.lockedActions)) {
+        if (!lockedBefore.has(key)) logLockIn(scene, key);
+    }
+
+    const order = Object.entries(gameState.lockedActions)
+        .sort(([, a], [, b]) => a.lockedAt - b.lockedAt)
+        .map(([key]) => key);
+    info(`TLM RESOLVE r=${gameState.currentRound} reason=${reason} t=${resolveTime} order=${order.join(',')}`);
+    logImpacts(events);
+
+    updateGameUI(scene, gameState);
+    scene.time.delayedCall(RESOLUTION_START_DELAY_MS, () => {
+        playResolution(scene, events).then(() => finishRound(scene, plannedTerrain, roundStart));
+    });
+}
+
+/**
+ * Log each impact and elimination of a round for telemetry.
+ * @param {import('./core/rounds.js').RoundEvent[]} events
+ */
+function logImpacts(events) {
+    for (let i = 0; i < events.length; i++) {
+        const event = events[i];
+        if (event.type === 'explosion') {
+            const damages = [];
+            for (let j = i + 1; j < events.length && events[j].type !== 'shot'; j++) {
+                const next = events[j];
+                if (next.type === 'damage') damages.push(`${next.playerKey}:${next.amount}`);
+            }
+            info(`TLM IMPACT type=${event.kind} player=${event.playerKey} x=${Math.round(event.x)} y=${Math.round(event.y)} aoe=${Math.round(event.radius)} damaged=${damages.join(',') || 'none'}`);
+        } else if (event.type === 'eliminated') {
+            info(`TLM ELIM player=${event.playerKey} killers=${event.killerKey ?? 'none'}`);
+        }
+    }
+}
+
+/**
+ * After the playback: make the terrain match the resolved round, remove destroyed players and
+ * start the next round or end the game.
+ * @param {any} scene
+ * @param {import('./core/players.js').RoundTerrain} plannedTerrain
+ * @param {number} roundStart - Clock time planning started
+ */
+function finishRound(scene, plannedTerrain, roundStart) {
+    const gameState = scene.gameState;
+
+    // The playback animated the same changes, but copy them to be sure the two never drift apart
+    scene.landscapeData.chunks.forEach((chunk, i) => Object.assign(chunk, plannedTerrain.chunks[i], { animating: false }));
+    drawChunkedLandscape(scene.landscapeGraphics, scene.landscapeData.chunks);
+
+    scene.shownHealth = null;
+    scene.teleportMarker?.destroy();
+    scene.teleportMarker = null;
+    const round = gameState.currentRound;
+    const removed = endRound(gameState);
+    for (const key of removed) {
+        const index = scene.turrets.findIndex(turret => turret.team === key);
+        if (index !== -1) {
+            scene.turrets[index].destroy();
+            scene.turrets.splice(index, 1);
+        }
+    }
+    info(`TLM ROUND_END r=${round} duration=${((scene.time.now - roundStart) / 1000).toFixed(1)}`);
+    updateGameUI(scene, gameState);
+
+    if (shouldGameEnd(gameState)) {
+        const human = humanPlayerKey(gameState);
+        const reason = human && !(gameState[human].health > 0) ? 'human_destroyed'
+            : gameState.playersAlive.length <= 1 ? 'last_player' : 'max_rounds';
+        const winner = getRankedPlayers(gameState, scene.playerData)[0];
+        info(`TLM GAME_END reason=${reason} winner=player${winner?.number} rounds=${round}`);
+        handleGameEnd(scene, reason);
+        return;
+    }
+    scene.time.delayedCall(NEXT_ROUND_DELAY_MS, () => {
+        if (!scene.gameEnded) beginPlanning(scene);
+    });
+}
+
+/**
+ * Seconds of planning left, for the countdown.
+ * @param {any} scene
+ * @returns {number}
+ */
+export function planningSecondsLeft(scene) {
+    return planningTimeRemaining(scene.gameState, scene.time.now);
+}

@@ -15,7 +15,7 @@
   <title>Rocket Wars</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='7' y='4' width='2' height='8' fill='%23cccccc'/%3E%3Cpath d='M8 2 L6 4 L10 4 Z' fill='%23ff4444'/%3E%3Crect x='6' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='9' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='7.5' y='6' width='1' height='1' fill='%2366ccff'/%3E%3Cpath d='M7.5 12 L8 14 L8.5 12 Z' fill='%23ff8800'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/style.css?v=20261220-2241">
+  <link rel="stylesheet" href="src/style.css?v=20261220-2254">
   <!-- Phaser.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js"></script>
   <style>
@@ -103,19 +103,19 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/baseSelection.js": "./src/baseSelection.js?v=dbd188eb",
+      "./src/baseSelection.js": "./src/baseSelection.js?v=0ad37e2a",
       "./src/camera.js": "./src/camera.js?v=1a9700a0",
-      "./src/chunkedLandscape.js": "./src/chunkedLandscape.js?v=9eef9ea5",
-      "./src/constants.js": "./src/constants.js?v=fbc1c9e1",
+      "./src/chunkedLandscape.js": "./src/chunkedLandscape.js?v=32f20a0a",
+      "./src/constants.js": "./src/constants.js?v=d2d87c78",
       "./src/core/cpu.js": "./src/core/cpu.js?v=7e74f116",
       "./src/core/cpuNames.js": "./src/core/cpuNames.js?v=818afb05",
       "./src/core/damage.js": "./src/core/damage.js?v=0995ac08",
-      "./src/core/gameState.js": "./src/core/gameState.js?v=baa06cce",
+      "./src/core/gameState.js": "./src/core/gameState.js?v=e805169d",
       "./src/core/landscape.js": "./src/core/landscape.js?v=72b2fefd",
       "./src/core/players.js": "./src/core/players.js?v=bbfe28a7",
       "./src/core/random.js": "./src/core/random.js?v=edc00e77",
       "./src/core/rounds.js": "./src/core/rounds.js?v=b34623a2",
-      "./src/core/settings.js": "./src/core/settings.js?v=8c480e71",
+      "./src/core/settings.js": "./src/core/settings.js?v=281a6b15",
       "./src/core/terrain.js": "./src/core/terrain.js?v=6e68c90a",
       "./src/core/trajectory.js": "./src/core/trajectory.js?v=7bcdf162",
       "./src/core/worldSize.js": "./src/core/worldSize.js?v=60f79fa2",
@@ -123,29 +123,29 @@
       "./src/deviceDetection.js": "./src/deviceDetection.js?v=42a0b460",
       "./src/deviceDetectionTest.js": "./src/deviceDetectionTest.js?v=bdadf42c",
       "./src/frameTime.js": "./src/frameTime.js?v=70378cdf",
-      "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=1e794c32",
+      "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=81099d59",
       "./src/gameSetup.js": "./src/gameSetup.js?v=4b47d282",
-      "./src/input/inputManager.js": "./src/input/inputManager.js?v=77da472d",
-      "./src/input/keyboardInput.js": "./src/input/keyboardInput.js?v=ed74203c",
-      "./src/input/mouseInput.js": "./src/input/mouseInput.js?v=4fdf09ae",
+      "./src/humanPlayer.js": "./src/humanPlayer.js?v=269bcee7",
+      "./src/input/inputManager.js": "./src/input/inputManager.js?v=73988f7d",
+      "./src/input/keyboardInput.js": "./src/input/keyboardInput.js?v=b87a093d",
+      "./src/input/mouseInput.js": "./src/input/mouseInput.js?v=3a26c218",
       "./src/logger.js": "./src/logger.js?v=5ab9cc3b",
       "./src/projectile.js": "./src/projectile.js?v=ce7615f6",
-      "./src/projectileManager.js": "./src/projectileManager.js?v=c15baaec",
+      "./src/resolutionPlayback.js": "./src/resolutionPlayback.js?v=7db4510d",
+      "./src/roundFlow.js": "./src/roundFlow.js?v=cd8ccae3",
       "./src/storage.js": "./src/storage.js?v=ced33242",
-      "./src/turnFlow.js": "./src/turnFlow.js?v=8cd87e13",
-      "./src/turnManager.js": "./src/turnManager.js?v=ba407bf0",
       "./src/turret.js": "./src/turret.js?v=c3178e24",
       "./src/ui/aimingInstructionsPanel.js": "./src/ui/aimingInstructionsPanel.js?v=0e4661ad",
       "./src/ui/baseSelectionPanel.js": "./src/ui/baseSelectionPanel.js?v=5f705865",
-      "./src/ui/environmentPanel.js": "./src/ui/environmentPanel.js?v=0e7c75cb",
+      "./src/ui/environmentPanel.js": "./src/ui/environmentPanel.js?v=be8fcfd7",
       "./src/ui/index.js": "./src/ui/index.js?v=a4cbe771",
       "./src/ui/panelFactory.js": "./src/ui/panelFactory.js?v=bd373449",
-      "./src/ui/playerStatsPanel.js": "./src/ui/playerStatsPanel.js?v=1d53f767",
+      "./src/ui/playerStatsPanel.js": "./src/ui/playerStatsPanel.js?v=39978684",
       "./src/ui/resultsPanel.js": "./src/ui/resultsPanel.js?v=67770e96",
-      "./src/ui/updateUI.js": "./src/ui/updateUI.js?v=4c354d79"
+      "./src/ui/updateUI.js": "./src/ui/updateUI.js?v=a698fae4"
     }
   }
   </script>
-  <script type="module" src="src/main.js?v=20261220-2241"></script>
+  <script type="module" src="src/main.js?v=20261220-2254"></script>
 </body>
 </html>

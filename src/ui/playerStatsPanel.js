@@ -11,9 +11,16 @@ const HEALTH_BAR_HEIGHT = 10;
 /** Height of each player's row, in pixels. */
 const ROW_HEIGHT = 22;
 
+/** Room after the health bar for the planning status mark, in pixels. */
+const STATUS_WIDTH = 16;
+
+/** Status marks: still planning, or locked in for this round. */
+const STATUS_PLANNING = '…';
+const STATUS_LOCKED_IN = '✓';
+
 /**
- * Create a floating player stats panel: one row per player, with the name in the team colour
- * and a health bar beside it.
+ * Create a floating player stats panel: one row per player, with the name in the team colour,
+ * a health bar, and a mark for whether they're still planning (…) or have locked in (✓).
  * @param {Phaser.Scene} scene - The Phaser scene
  * @param {Object} gameState - Game state object containing player data
  * @param {Array} [playerData] - Optional player data with names
@@ -38,12 +45,14 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null) {
             fontStyle: 'bold'
         });
         const bar = scene.add.graphics();
-        playerElements.push({ playerKey, title, bar });
-        panel.add([title, bar]);
+        const status = scene.add.text(0, title.y, '', { fontSize: '1rem', color: '#ffffff', fontStyle: 'bold' });
+        playerElements.push({ playerKey, title, bar, status });
+        panel.add([title, bar, status]);
     }
 
     const barX = padding + Math.max(...playerElements.map(element => element.title.width)) + gap;
-    panelAny.updateSize(barX + HEALTH_BAR_WIDTH + padding, numPlayers * ROW_HEIGHT + padding * 2 - 4);
+    playerElements.forEach(element => element.status.setX(barX + HEALTH_BAR_WIDTH + 4));
+    panelAny.updateSize(barX + HEALTH_BAR_WIDTH + STATUS_WIDTH + padding, numPlayers * ROW_HEIGHT + padding * 2 - 4);
     panelAny.playerElements = playerElements;
 
     /**
@@ -66,16 +75,26 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null) {
         element.bar.strokeRect(barX, y, HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT);
     }
 
-    // Method to update the display with current game state
-    panelAny.updateDisplay = function(gameState) {
+    /**
+     * Update the rows from the game state.
+     * @param {any} gameState
+     * @param {Record<string, number>|null} [shownHealth] - Health to show instead of the game
+     *   state's, while a round plays back
+     */
+    panelAny.updateDisplay = function(gameState, shownHealth = null) {
         const self = /** @type {any} */ (this);
 
         self.playerElements.forEach(element => {
             const player = gameState[element.playerKey];
             if (!player) return;
-            drawHealthBar(element, player.health);
-            // Everyone plays at once, so all living players show the same; destroyed ones are dimmed
-            const alpha = player.health <= 0 ? 0.35 : 1.0;
+            const health = shownHealth?.[element.playerKey] ?? player.health;
+            drawHealthBar(element, health);
+            const locked = !!gameState.lockedActions?.[element.playerKey];
+            const status = health <= 0 ? '' : locked ? STATUS_LOCKED_IN : gameState.phase === 'planning' ? STATUS_PLANNING : '';
+            element.status.setText(status);
+            element.status.setColor(locked ? '#00ff00' : '#aaaaaa');
+            // Destroyed players are dimmed
+            const alpha = health <= 0 ? 0.35 : 1.0;
             element.title.setAlpha(alpha);
             element.bar.setAlpha(alpha);
         });

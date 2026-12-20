@@ -3,7 +3,7 @@
 
 import { createGunTurret } from './turret.js';
 import { createBaseSelectionPanel, hideBaseSelectionPanel, positionBaseSelectionPanel } from './ui/index.js';
-import { getCurrentPlayer } from './turnManager.js';
+import { humanPlayerKey } from './core/players.js';
 import { info, trace, warn, error as logError } from './logger.js';
 import { findChunkIndexAtX as findChunkIndexInChunks, getTurretPositionForChunk, listSelectableChunkIndices } from './core/terrain.js';
 import { chooseBaseChunk } from './core/cpu.js';
@@ -532,8 +532,8 @@ export function initializeTeleportBaseSelection(scene, gameState) {
             logError('❌ No chunks available in scene');
             return reject(new Error('No chunks available'));
         }
-        const currentPlayerNum = getCurrentPlayer(gameState);
-        const currentPlayerKey = `player${currentPlayerNum}`;
+        const currentPlayerKey = humanPlayerKey(gameState);
+        const currentPlayerNum = Number(currentPlayerKey.replace('player', ''));
         const playerName = scene.playerData?.[currentPlayerNum - 1]?.name || `Player ${currentPlayerNum}`;
         /** @type {PlayerData} */
         const mockPlayer = { id: currentPlayerKey, name: playerName, team: currentPlayerKey, chunkIndex: null, health: 100, turret: null };

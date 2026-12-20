@@ -75,12 +75,11 @@ export function normaliseSettings(saved) {
 
 /**
  * The configuration a game starts with: the settings, the chosen CPU players, and the older
- * fields the scene still reads (numPlayers, playerNames, turnTime).
+ * fields the scene still reads (numPlayers, playerNames).
  * @param {GameSettings} settings
  * @param {import('./random.js').RandomSource} [random=Math.random]
  * @returns {GameSettings & {
  *   numPlayers: number,
- *   turnTime: number,
  *   players: Array<{kind: 'human'|'cpu', name: string, level?: number}>,
  *   playerNames: Record<string, string>
  * }}
@@ -99,7 +98,6 @@ export function buildGameConfig(settings, random = Math.random) {
     return {
         ...settings,
         numPlayers: players.length,
-        turnTime: settings.planningTime,
         players,
         playerNames
     };

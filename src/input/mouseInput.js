@@ -1,7 +1,7 @@
 // mouseInput.js
 // Mouse and touch input handling for Rocket Wars
 
-import { getCurrentPlayer } from '../turnManager.js';
+import { humanPlayerKey } from '../core/players.js';
 import { info } from '../logger.js';
 import { getFrameScale, scaleFactor } from '../frameTime.js';
 
@@ -113,14 +113,11 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
         
         if (clickedTurret) {
             // Check if this turret belongs to the current active player
-            if (scene.gameState && scene.gameState.playersAlive) {
-                // Only allow interaction if this turret belongs to the current active player
-                const currentPlayerNum = getCurrentPlayer(scene.gameState);
-                const currentPlayerKey = `player${currentPlayerNum}`;
-                
-                if (clickedTurret.team !== currentPlayerKey) {
-                    info(`🚫 Can't use ${clickedTurret.team} turret - it's Player ${currentPlayerNum}'s turn (${currentPlayerKey})`);
-                    return; // Exit early - not the active player's turret
+            if (scene.gameState) {
+                // Only the human's own turret can be aimed
+                if (clickedTurret.team !== humanPlayerKey(scene.gameState)) {
+                    info(`🚫 Can't use ${clickedTurret.team} turret - it isn't yours`);
+                    return;
                 }
             }
             

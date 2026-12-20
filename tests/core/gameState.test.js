@@ -33,7 +33,7 @@ describe('createGameState', () => {
         const state = createGameState({}, fixed(0.5));
         assert.equal(state.numPlayers, 2);
         assert.equal(state.maxRounds, 10);
-        assert.equal(state.turnTimeLimit, 30);
+        assert.equal(state.planningTimeLimit, 30);
         assert.equal(state.gravity, 60);
         assert.deepEqual(state.wind, { current: 0, variation: 50 });
         assert.deepEqual(state.playersAlive, [1, 2]);
@@ -48,12 +48,11 @@ describe('createGameState', () => {
     });
     it('records who plays, the difficulty and the planning time', () => {
         const players = [{ kind: 'human', name: 'Pat' }, { kind: 'cpu', name: 'Hal', level: 4 }];
-        const state = createGameState({ players, difficulty: 4, turnTime: 25 });
+        const state = createGameState({ players, difficulty: 4, planningTime: 25 });
         assert.equal(state.numPlayers, 2);
         assert.deepEqual(state.players, { player1: players[0], player2: players[1] });
         assert.equal(state.difficulty, 4);
-        assert.equal(state.planningTimeLimit, 25, 'reads the old turn time setting');
-        assert.equal(createGameState({ planningTime: 40, turnTime: 25 }).planningTimeLimit, 40);
+        assert.equal(state.planningTimeLimit, 25);
         assert.equal(state.phase, null);
         assert.deepEqual(state.lockedActions, {});
     });

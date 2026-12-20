@@ -3,7 +3,7 @@
 
 import { setupMouseInput } from './mouseInput.js';
 import { setupKeyboardInput } from './keyboardInput.js';
-import { getCurrentPlayer } from '../turnManager.js';
+import { canHumanAct, humanTurret } from '../humanPlayer.js';
 import { updateGameUI } from '../ui/updateUI.js';
 import { info, warn } from '../logger.js';
 
@@ -40,22 +40,18 @@ export function setupInputManager(scene, onShoot) {
             return false;
         }
         
-        const currentPlayerNum = getCurrentPlayer(scene.gameState);
-        const currentPlayerKey = `player${currentPlayerNum}`;
-        
-        // Check if this player has already fired this turn
-        if (scene.gameState.hasPlayerFiredThisTurn) {
-            info(`🚫 Player ${currentPlayerNum} has already fired this turn`);
+        // Only while planning, and only once a round
+        if (!canHumanAct(scene)) {
+            info('🚫 Cannot start aiming - not planning, or already locked in');
             return false;
         }
-        
-        // Find the active player's turret
-        const activeTurret = scene.turrets.find(turret => turret.team === currentPlayerKey);
-        
+
+        const activeTurret = humanTurret(scene);
         if (!activeTurret) {
-            warn(`⚠️ Could not find turret for active player ${currentPlayerKey}`);
+            warn('⚠️ Could not find the human player\'s turret');
             return false;
         }
+        const currentPlayerKey = activeTurret.team;
         
         // Start aiming
         info(`${isKeyboardMode ? '⌨️' : '🖱️'} Starting ${isKeyboardMode ? 'keyboard' : 'mouse'} aiming for ${currentPlayerKey}`);

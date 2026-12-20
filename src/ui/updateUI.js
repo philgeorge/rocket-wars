@@ -12,10 +12,11 @@ export function updateGameUI(scene, gameState, opts = {}) {
     if (!gameState || !scene) return;
     const { updateEnvironment = true, updatePlayers = true, updateTeleport = true } = opts;
     if (updateEnvironment) {
-        scene.environmentPanel?.updateDisplay?.(gameState);
+        scene.environmentPanel?.updateDisplay?.(gameState, scene.time?.now);
     }
     if (updatePlayers) {
-        scene.playerStatsPanel?.updateDisplay?.(gameState);
+        // During a round's playback, health shows as each hit lands rather than the final result
+        scene.playerStatsPanel?.updateDisplay?.(gameState, scene.shownHealth);
     }
     if (updateTeleport) {
         scene.environmentPanel?.updateTeleportButton?.(gameState, scene);
