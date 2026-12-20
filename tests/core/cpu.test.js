@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    chooseBaseChunk, chooseCpuAction, chooseCpuPlayers, chooseShot, chooseTarget, cpuDisplayName, findIdealShot,
+    BASE_SPREAD_SHARE, chooseBaseChunk, chooseCpuAction, chooseCpuPlayers, chooseShot, chooseTarget, cpuDisplayName, findIdealShot,
     levelCombinations, plannedLockInTime, targetWeights, updateAimError, CPU_SKILL, LOCK_IN_WINDOWS
 } from '../../src/core/cpu.js';
 import { CPU_NAMES } from '../../src/core/cpuNames.js';
@@ -90,8 +90,20 @@ describe('chooseBaseChunk', () => {
         const { chunks } = flatTerrain();
         const random = createSeededRandom(5);
         for (let i = 0; i < 20; i++) {
+            // The farthest free chunk is 97 (edges kept clear), 87 chunks from the base at 10
             const index = chooseBaseChunk(chunks, [10], random);
-            assert.ok(index >= 90, `chose ${index}`);
+            assert.ok(index - 10 >= 87 * BASE_SPREAD_SHARE && index <= 97, `chose ${index}`);
+        }
+    });
+    it('spreads many bases across the map, never bunched together', () => {
+        for (let seed = 1; seed <= 10; seed++) {
+            const random = createSeededRandom(seed);
+            const { chunks } = flatTerrain(() => 700 - Math.round(random() * 200));
+            const occupied = [30];
+            for (let i = 1; i < 10; i++) occupied.push(chooseBaseChunk(chunks, occupied, random));
+            const xs = occupied.map(i => i * 40).sort((a, b) => a - b);
+            const closest = Math.min(...xs.slice(1).map((x, i) => x - xs[i]));
+            assert.ok(closest >= 200, `seed ${seed}: bases ${closest}px apart`);
         }
     });
     it('prefers low ground when distance is equal', () => {

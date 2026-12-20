@@ -2,6 +2,7 @@
 // Chunked terrain system for destructible landscape in Rocket Wars
 
 import { generateLandscapePoints } from './core/landscape.js';
+import { landscapeSectionCount } from './core/worldSize.js';
 import { loadDebugSetting } from './debugSettings.js';
 import { applyDamage } from './core/damage.js';
 import { info, trace, warn } from './logger.js';
@@ -264,8 +265,9 @@ export function setupChunkedLandscape(scene, worldWidth, worldHeight, gameConfig
     const baseY = worldHeight - 100;
     const chunkWidth = CHUNK_WIDTH;
     const numPoints = Math.floor(worldWidth / chunkWidth);
-    const points = generateLandscapePoints({ width: worldWidth, worldHeight, baseY, numPoints, numPlayers: gameConfig.numPlayers });
-    info(`📊 Generated ${points.length} landscape points across ${2 * gameConfig.numPlayers} sections`);
+    const numSections = landscapeSectionCount(worldWidth);
+    const points = generateLandscapePoints({ width: worldWidth, worldHeight, baseY, numPoints, numSections });
+    info(`📊 Generated ${points.length} landscape points across ${numSections} sections`);
     
     // Convert to chunks with perfect 1:1 alignment
     const { chunks, graphics } = createChunkedLandscape(scene, points, worldWidth, worldHeight, chunkWidth);

@@ -12,7 +12,8 @@ import { updateGameUI } from './ui/updateUI.js';
 import { focusCameraOnActivePlayer } from './projectileManager.js';
 import { initializeGameSetup, showFormHideGame } from './gameSetup.js';
 import { initializeBaseSelection } from './baseSelection.js';
-import { WORLD_HEIGHT, calculateWorldWidth } from './constants.js';
+import { WORLD_HEIGHT } from './constants.js';
+import { worldWidthFor } from './core/worldSize.js';
 import { setupCameraAndInput, updateKeyboardCamera, setupWorldBounds } from './camera.js';
 import { updateProjectiles } from './projectileManager.js';
 import { logDeviceInfo } from './deviceDetection.js';
@@ -27,7 +28,7 @@ let gameInstance = null; // Track the Phaser.Game instance for teardown on resta
 // Initialize game setup and wait for form submission
 initializeGameSetup().then((config) => {
     gameConfig = config;
-    WORLD_WIDTH = calculateWorldWidth(gameConfig.numPlayers);
+    WORLD_WIDTH = worldWidthFor(gameConfig.numPlayers, gameConfig.gravity);
     info(`World width calculated: ${WORLD_WIDTH} pixels for ${gameConfig.numPlayers} players`);
     info(`Gravity set to: ${gameConfig.gravity} (effective: ${gameConfig.gravity * 5} pixels/sec²)`);
     startGame();
@@ -56,7 +57,7 @@ initializeGameSetup().then((config) => {
         const detail = /** @type {CustomEvent} */ (ev).detail || {};
         if (detail && typeof detail === 'object') {
             gameConfig = detail;
-            WORLD_WIDTH = calculateWorldWidth(gameConfig.numPlayers);
+            WORLD_WIDTH = worldWidthFor(gameConfig.numPlayers, gameConfig.gravity);
             info(`World width recalculated: ${WORLD_WIDTH} pixels for ${gameConfig.numPlayers} players`);
             info(`Gravity set to: ${gameConfig.gravity} (effective: ${gameConfig.gravity * 5} pixels/sec²)`);
             startGame();

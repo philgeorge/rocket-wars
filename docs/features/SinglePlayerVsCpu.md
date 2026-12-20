@@ -60,11 +60,24 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
   - Keep names to about 10 characters so the panels stay tidy. The emoji is drawn with each system's emoji font and is wider than a letter in the panels' monospace font, so allow a little extra width for CPU rows.
 - Saved settings (`storage.js`) store the human's name and the game difficulty. Older saved settings with several player names still load: keep player 1's name and default the difficulty to 3.
 
+## World Size
+The world is sized by how far a shot can reach, not by a fixed amount per player (`src/core/worldSize.js`), so players stay in range of each other:
+- **Shot reach**: how far a full-power shot travels across flat ground with no wind, at the best angle. It depends on the gravity setting: about 2,770px at the default gravity of 60, more in low gravity and less in high gravity.
+- **Width**: one reach for 2 players, so they can always hit each other, growing evenly to two reaches for 10 players (and no wider beyond that), where a shot covers about half the world. A player in the middle can always reach both edges, while a player at an edge can't expect to shoot right across. Teleporting moves players into or out of range.
+- **Landscape**: alternating flat stretches and mountains about 550px wide each, always an odd number so the world starts and ends flat. The count depends on the width, not the number of players, so mountains keep their shape as players are added.
+
+| Players | Width at gravity 60 | Sections |
+|---------|---------------------|----------|
+| 2 | 2,760px | 5 |
+| 4 | 3,480px | 7 |
+| 6 | 4,160px | 7 |
+| 10 | 5,560px | 11 |
+
 ## Base Placement
 - The human places their base first, as today.
-- Each CPU then places automatically, with a short pause so the player can see each base appear. A CPU prefers spots that are:
-  1. **Far from other bases**: weighted strongly, so bases spread across the map.
-  2. **Low and flat**: favour lower chunks whose neighbours are a similar height, as the design document suggests.
+- Each CPU then places automatically: the camera pans to its spot and a panel says it is choosing, with a short pause so the player can see each base appear. A CPU prefers spots that are:
+  1. **Far from other bases**: it only considers spots at least 75% as far from the nearest base as the farthest free spot, so bases spread across the map.
+  2. **Low and flat**: among those, it favours lower chunks whose neighbours are a similar height, as the design document suggests.
 - Pick randomly among the best few candidates rather than always the single best, so games vary.
 
 ## Planning Phase

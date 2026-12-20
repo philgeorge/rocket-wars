@@ -139,9 +139,14 @@ export function plannedLockInTime(level, planningTimeLimit, random = Math.random
     return (from + (to - from) * random()) * planningTimeLimit * 1000;
 }
 
+/** A CPU only considers base spots at least this share as far from other bases as the farthest spot. */
+export const BASE_SPREAD_SHARE = 0.75;
+
 /**
- * Choose where a CPU puts its base. Prefers chunks far from the other bases (weighted
- * strongly), then low ones, then flat ones, and picks at random among the best few.
+ * Choose where a CPU puts its base. Bases spread across the map first: only chunks at least
+ * BASE_SPREAD_SHARE as far from the nearest other base as the farthest free chunk are
+ * considered. Among those it prefers low chunks with neighbours of a similar height, and
+ * picks at random among the best few.
  * @param {import('./terrain.js').TerrainChunk[]} chunks
  * @param {number[]} occupiedIndices - Chunks with a base on already
  * @param {import('./random.js').RandomSource} [random=Math.random]
@@ -156,20 +161,20 @@ export function chooseBaseChunk(chunks, occupiedIndices, random = Math.random, b
     if (candidates.length === 0) return -1;
 
     const centre = i => chunks[i].x + chunks[i].width / 2;
-    const worldWidth = chunks.length * chunks[0].width;
-    const ys = candidates.map(i => chunks[i].y);
+    const nearestBase = i => (occupiedIndices.length === 0 ? Infinity
+        : Math.min(...occupiedIndices.map(o => Math.abs(centre(i) - centre(o)))));
+    const farthest = Math.max(...candidates.map(nearestBase));
+    const spread = candidates.filter(i => nearestBase(i) >= farthest * BASE_SPREAD_SHARE);
+
+    const ys = spread.map(i => chunks[i].y);
     const highest = Math.min(...ys);
     const lowest = Math.max(...ys);
-
-    const scored = candidates.map(i => {
-        const nearestBase = occupiedIndices.length === 0 ? worldWidth
-            : Math.min(...occupiedIndices.map(o => Math.abs(centre(i) - centre(o))));
-        const far = nearestBase / worldWidth;
+    const scored = spread.map(i => {
         const low = lowest > highest ? (chunks[i].y - highest) / (lowest - highest) : 1;
         const neighbours = [chunks[i - 1], chunks[i + 1]].filter(Boolean);
         const bump = Math.max(0, ...neighbours.map(n => Math.abs(n.y - chunks[i].y)));
         const flat = 1 / (1 + bump / 10);
-        return { i, score: 4 * far + low + flat };
+        return { i, score: low + flat };
     });
     scored.sort((a, b) => b.score - a.score);
     return pickOne(scored.slice(0, bestFew), random).i;

@@ -48,6 +48,7 @@ declare global {
   interface PlayerData {
     id?: string; // Player identifier (player1, player2, etc.)
     name: string; // User-entered name
+    kind?: 'human' | 'cpu'; // Who controls this player
     color?: string; // Player color
     team?: string; // Team identifier for colors
     chunkIndex?: number | null; // Chosen chunk index for base

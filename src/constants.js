@@ -4,7 +4,7 @@
 /**
  * Game version - updated automatically by update-version.js
  */
-export const GAME_VERSION = '20261220-2207';
+export const GAME_VERSION = '20261220-2225';
 
 /**
  * Team/Player color definitions (up to 6 players: the human and 5 CPU players)
@@ -80,11 +80,3 @@ export function getTeamColorName(team) {
  */
 export const WORLD_HEIGHT = 800;
 
-/**
- * Calculate world width based on number of players
- * @param {number} numPlayers - Number of players in the game
- * @returns {number} World width in pixels
- */
-export function calculateWorldWidth(numPlayers) {
-    return 2000 + (numPlayers * 500);
-}
