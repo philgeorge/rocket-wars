@@ -7,7 +7,7 @@ Browser artillery game for 2 to 4 local players, built with Phaser 4 in plain Ja
 - `npm run serve`: play locally at http://127.0.0.1:8123/ (static server with caching off)
 - `npm run check`: lint, type check and unit tests. Run it before saying a change is done.
 - `npm test`, `npm run lint`, `npm run lint:fix`, `npm run typecheck`: the individual checks
-- `npm run update-version`: cache-busting stamp for `index.html`, needed before every deployment
+- `npm run update-version`: cache-busting stamps and the content-hashed import map in `index.html`, needed before every deployment, and after adding or removing a module (`npm run check` fails until you do)
 
 Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interactive shell, run `source ~/.zshrc` first.
 
@@ -22,7 +22,7 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 
 ## Gotchas
 
-- Only `main.js` and `style.css` carry the `?v=` cache-busting stamp, so the modules `main.js` imports can be served stale after a deployment.
+- Modules are cache-busted by the import map in `index.html`, so keep imports as plain relative paths (no `?v=` in import lines) and let `npm run update-version` maintain the map.
 - Base selection destroys its keyboard `Key` objects when it finishes, and Phaser shares those objects, so listen for presses with `scene.input.keyboard.on('keydown')` rather than `key.on('down')`.
 
 ## Working agreements
