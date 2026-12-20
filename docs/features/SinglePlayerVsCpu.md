@@ -50,7 +50,7 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
 - **Configuration form**: rounds, planning time (the current turn time setting, renamed), wind variation, gravity.
 - **Players form**: the human's name, the number of CPU opponents (1 to 5), and one **game difficulty from 1 to 5** (default 3). Keeping who plays on one form should carry over naturally to online multiplayer later.
 - **Team colours**: blue, yellow, orange, green, purple and pink, for up to 6 players.
-- **CPU names and skill**: the robot emoji, a space, then a name from a fixed list, for example "🤖 Hal" or "🤖 Vader". Each name in the list has its own **skill level** from 1 to 5, judged by how menacing the character is: a toaster or a friendly droid is a 1, Palpatine is a 5. A CPU plays at its name's level, so its name tells the human what they're up against. Each CPU's level is shown alongside its name in the panels.
+- **CPU names and skill**: a name from a fixed list followed straight away by the robot emoji, for example "Hal🤖" or "Vader🤖". Each name in the list has its own **skill level** from 1 to 5, judged by how menacing the character is: a toaster or a friendly droid is a 1, Palpatine is a 5. A CPU plays at its name's level, so its name tells the human what they're up against. Each CPU's level is shown alongside its name in the panels.
   - Terms: **difficulty** is the human's game setting; **level** is a CPU's skill. They use the same 1 to 5 scale.
   - The CPUs for a game are chosen so that **the average of their levels equals the game difficulty exactly**. With 3 CPUs at game difficulty 3, that might be levels 3, 3 and 3, or 1, 3 and 5, or 2, 3 and 4. With one CPU, it is always a name whose level equals the game difficulty.
   - How to choose (`chooseCpuPlayers` in core): list every combination of levels, one per CPU, whose total is the number of CPUs times the game difficulty; pick one combination at random; then pick a random unused name at each level. There are at most 3,125 combinations (5 levels for 5 CPUs), so listing them all is simple and every valid mix has a fair chance.
@@ -107,7 +107,7 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 4. **Floating damage numbers** (such as "−24") appear over turrets as they're hit.
 5. Turret falls and collapses are applied after each impact, as today.
 6. **Every locked-in shot fires**, even if its player is destroyed by an earlier shot in the same resolution. Everyone committed at the same time, so it's fairest, and it allows dramatic last shots.
-7. At the end, an optional one-line summary of the round, for example "🤖 Hal destroyed 🤖 Ava".
+7. At the end, an optional one-line summary of the round, for example "Hal🤖 destroyed Ava🤖".
 
 Presentation:
 - The whole resolution is simulated up front when it starts, which is deterministic, so the game knows which shots miss. Misses can play faster (for example at 3× speed) and hits at normal speed.

@@ -10,7 +10,7 @@ import { alivePlayerKeys, gunTipPosition, roundWorld } from './players.js';
 import { flightConditions, simulateShot } from './trajectory.js';
 import { listSelectableChunkIndices } from './terrain.js';
 
-/** Shown before every CPU name, e.g. "🤖 Hal". */
+/** Shown straight after every CPU name, e.g. "Hal🤖". */
 export const CPU_EMOJI = '🤖';
 
 /** @typedef {1 | 2 | 3 | 4 | 5} Level */
@@ -78,12 +78,12 @@ function pickOne(items, random) {
 }
 
 /**
- * Display name for a CPU, e.g. "🤖 Hal".
+ * Display name for a CPU, e.g. "Hal🤖".
  * @param {string} name
  * @returns {string}
  */
 export function cpuDisplayName(name) {
-    return `${CPU_EMOJI} ${name}`;
+    return `${name}${CPU_EMOJI}`;
 }
 
 /**

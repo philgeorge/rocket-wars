@@ -24,8 +24,8 @@ describe('CPU names', () => {
         const names = CPU_NAMES.map(entry => entry.name.toLowerCase());
         assert.equal(new Set(names).size, names.length);
     });
-    it('shows the robot emoji before the name', () => {
-        assert.equal(cpuDisplayName('Hal'), '🤖 Hal');
+    it('shows the robot emoji straight after the name', () => {
+        assert.equal(cpuDisplayName('Hal'), 'Hal🤖');
     });
 });
 

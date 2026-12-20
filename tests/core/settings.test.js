@@ -47,7 +47,7 @@ describe('buildGameConfig', () => {
         assert.equal(config.turnTime, 25);
         assert.deepEqual(config.players[0], { kind: 'human', name: 'Pat' });
         const cpus = config.players.slice(1);
-        assert.ok(cpus.every(cpu => cpu.kind === 'cpu' && cpu.name.startsWith('🤖 ')));
+        assert.ok(cpus.every(cpu => cpu.kind === 'cpu' && cpu.name.endsWith('🤖')));
         assert.equal(cpus.reduce((sum, cpu) => sum + cpu.level, 0), 6);
         assert.deepEqual(Object.keys(config.playerNames), ['player1', 'player2', 'player3', 'player4']);
         assert.equal(config.playerNames.player2, cpus[0].name);
