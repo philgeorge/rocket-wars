@@ -240,7 +240,7 @@ function create() {
                 positionEnvironmentPanel(this.environmentPanel, newWidth, newHeight);
             }
             if (this.playerStatsPanel) {
-                positionPlayerStatsPanel(this.playerStatsPanel, newWidth, newHeight);
+                positionPlayerStatsPanel(this.playerStatsPanel, newWidth, newHeight, this.environmentPanel);
             }
             if (this.aimingInstructionsPanel) {
                 // Re-center the aiming instructions panel using the utility function
@@ -328,7 +328,7 @@ function create() {
 
         // Position panels at fixed screen locations
         positionEnvironmentPanel(this.environmentPanel, this.cameras.main.width, this.cameras.main.height);
-        positionPlayerStatsPanel(this.playerStatsPanel, this.cameras.main.width, this.cameras.main.height);
+        positionPlayerStatsPanel(this.playerStatsPanel, this.cameras.main.width, this.cameras.main.height, this.environmentPanel);
 
         // Initialize panel displays (single centralized call)
         updateGameUI(this, this.gameState, { updateEnvironment: true, updatePlayers: true, updateTeleport: true });
