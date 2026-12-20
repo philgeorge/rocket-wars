@@ -28,7 +28,7 @@ Resolution replays locked-in shots in order, CPU players aim by simulating candi
 - Add a core function that steps a projectile through gravity, wind and air resistance and reports where it lands (terrain, turret or out of bounds), using the existing `src/core/terrain.js` and `src/core/damage.js` collision rules.
 - Fly every projectile with it, so what a CPU simulates, what the resolution shows and what a server would compute all match.
 - Tune it to match how shots feel today, and compare side by side with the Arcade version before switching over.
-- Performance: a CPU trying about 200 candidate shots of about 300 steps each is roughly 60,000 cheap steps, a few milliseconds per round. Spread the work across frames if it ever shows up.
+- Performance: a CPU trying 200 candidate shots (about 79,000 steps) takes about 13ms on a 2019 Intel Mac, because terrain checks only look at the chunks under the projectile. CPUs have most of the planning time to think, so spread the search across frames if it ever shows on slower devices.
 
 ## Current State
 - Sequential turns driven by `turnManager.js` and `turnFlow.js` (`currentPlayerIndex`, `startPlayerTurn`, `advanceToNextPlayer`, `progressTurn`).
@@ -70,17 +70,18 @@ Resolution replays locked-in shots in order, CPU players aim by simulating candi
 - Starts with the new wind shown and the camera centred on the human's turret. The human can then scroll freely.
 - The human aims as today (mouse, touch or keyboard). **Firing locks in the shot**: the angle and power are recorded, but nothing launches yet. Choosing a teleport destination locks in a teleport instead.
 - Each player gets **one** action per round. Once locked in, it can't be changed.
-- CPU players lock in after a random 0.5 to 2 second "thinking" delay (on Phaser's clock). They don't see what anyone else has locked in.
+- CPU players lock in after a random "thinking" delay of **50% to 95% of the planning time** (on Phaser's clock), at every difficulty: with a 30 second limit, between 15 and 28.5 seconds. Even a Hard CPU never fires instantly, so the human always has time to aim, and a decisive human who locks in within the first half of the time fires before every CPU. CPU players don't see what anyone else has locked in.
 - The player panel shows each player's status: **Planning**, **Locked in** or **Destroyed**.
 - Planning ends as soon as every living player has locked in, or when the planning timer runs out. A human who hasn't locked in by then does nothing that round.
 
 ## Resolution Phase
 1. **Teleports first**: every locked-in teleport happens before any shot, so a teleport works as a dodge against shots aimed at your old position.
-2. **Then shots, one at a time, in resolution order** (see Open Questions). Each shot flies from its turret with the locked-in angle and power, the round's wind, and the terrain as earlier shots in the order have left it.
+2. **Then shots, one at a time, in lock-in order**: whoever locked in first fires first, which rewards decisiveness and adds tension to planning (ties, which are unlikely, go in player order). Each shot flies from its turret with the locked-in angle and power, the round's wind, and the terrain as earlier shots in the order have left it.
 3. The camera follows each shot, then pauses briefly on the impact.
 4. **Floating damage numbers** (such as "−24") appear over turrets as they're hit.
 5. Turret falls and collapses are applied after each impact, as today.
-6. At the end, an optional one-line summary of the round, for example "🤖 Hal destroyed 🤖 Ava".
+6. **Every locked-in shot fires**, even if its player is destroyed by an earlier shot in the same resolution. Everyone committed at the same time, so it's fairest, and it allows dramatic last shots.
+7. At the end, an optional one-line summary of the round, for example "🤖 Hal destroyed 🤖 Ava".
 
 Presentation:
 - The whole resolution is simulated up front when it starts, which is deterministic, so the game knows which shots miss. Misses can play faster (for example at 3× speed) and hits at normal speed.
@@ -148,9 +149,9 @@ The core functions take a random source, so these behaviours can be unit tested 
 1. **Start round** (`startRound(gameState, now, random)` in core): increase `currentRound`, change the wind once with `updateWind`, clear `lockedActions`, set `phase = 'planning'` and `planningStartTime = now`. Schedule each CPU's thinking delay and lock-in.
 2. **Lock in** (`lockInAction(gameState, playerKey, action, now)`): check the player is alive, still planning and hasn't locked in (`canPlayerAct`).
 3. **End of planning** (`shouldStartResolution(gameState, now)`): every living player has locked in, or the planning time has run out.
-4. **Resolve** (`resolveRound(gameState, terrain, random)` in core): apply teleports, then simulate each shot in resolution order with its damage, kills and terrain changes. Returns a timeline of events (teleports, flights, impacts, damage, falls, eliminations) for the scene to play back.
+4. **Resolve** (`resolveRound(gameState, terrain)` in core): apply teleports, then simulate each shot in lock-in order (including shots from players destroyed earlier in the round) with its damage, kills and terrain changes. Returns a timeline of events (teleports, flights, impacts, damage, falls, eliminations) for the scene to play back.
 5. **Play back** the timeline in the scene, as described in Resolution Phase.
-6. **After the round**: remove players destroyed during the round, then check for the end of the game (`shouldGameEnd`), otherwise start the next round.
+6. **After the round**: remove players destroyed during the round, then check for the end of the game, otherwise start the next round. The game ends when the human has been destroyed, when one player is left, or after the last round (`shouldGameEnd`, extended for the human). The results table ranks players by their remaining health, as today, so when the human is destroyed the CPUs still standing are ranked by the health they have left.
 
 Computing the whole round in core and playing back its timeline keeps the rules and the presentation separate. It's also exactly what a server would do online: compute the timeline once and send it to every player.
 
@@ -183,19 +184,13 @@ Computing the whole round in core and playing back its timeline keeps the rules 
 4. CPU base placement.
 5. Planning phase in the scene: lock-in for the human and CPUs, countdown, status panel. Remove the sequential turn code and its state.
 6. Resolution playback: camera, faster misses, skip, damage numbers, round summary.
-7. Play-test and tune the CPU weights, errors and thinking delays, and settle the open questions.
+7. Play-test and tune the CPU weights, aim errors and thinking delays.
 
-## Open Questions
-To settle during play-testing. The suggested default comes first.
-1. **Resolution order**:
-   - Lock-in order: whoever locks in first fires first, which rewards decisiveness and adds tension to planning. For CPU players this is set by their thinking delay.
-   - Random each round: luck evens out over a game.
-2. **Shots from players destroyed earlier in the same resolution**:
-   - Still fire: everyone committed at the same time, so it's fairest and gives dramatic last shots.
-   - Cancelled: makes resolution order matter more.
-3. **When the human is destroyed**:
-   - The game ends and shows the results.
-   - The human watches the CPUs finish the game, with the option to skip to the results.
+## Decisions
+Settled before building (previously open questions):
+1. **Resolution order**: lock-in order. CPU players take 50% to 95% of the planning time, at every difficulty.
+2. **Shots from players destroyed earlier in the same resolution**: still fire.
+3. **When the human is destroyed**: the game ends after that round, and the results table ranks everyone by their remaining health.
 
 ## Risks
 | Risk | Impact | Mitigation |
