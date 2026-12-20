@@ -425,6 +425,7 @@ function finalPause(flights) {
 /**
  * Zoom the camera, keeping the fixed panels (scroll factor 0) the same size and in the same
  * place on screen: Phaser zooms them with the camera, so they are scaled and moved the other way.
+ * A separate UI scene would make this unnecessary: see docs/features/UiScene.md.
  * @param {any} scene
  * @param {number} zoom
  */

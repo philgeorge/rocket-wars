@@ -35,4 +35,5 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 - Next feature: one human player against CPU players in plan-then-resolve rounds (everyone locks in an action at the same time, then the actions play out in order). See [docs/features/SinglePlayerVsCpu.md](docs/features/SinglePlayerVsCpu.md). The current sequential turn code (`turnManager.js`, `turnFlow.js`) will be replaced by it, so avoid investing in that code.
 - Projectiles fly with `src/core/trajectory.js`, in fixed steps, so a shot lands in the same place at any frame rate and can be simulated in advance (CPU aiming, resolution playback, a future server). Arcade physics is only used for the world bounds. Don't move flight back into Phaser, and treat changes to the flight constants as gameplay changes.
 - Long term the game needs a server, so GitHub Pages hosting is temporary.
+- The panels should move to their own Phaser scene so they don't zoom with the camera: see [docs/features/UiScene.md](docs/features/UiScene.md).
 - Other design notes: [docs/GameDesignDocument.md](docs/GameDesignDocument.md) and [docs/features/](docs/features).
