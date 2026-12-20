@@ -8,7 +8,7 @@
 import { STEP_SECONDS } from './core/trajectory.js';
 import { startChunkDamage, CHUNK_DAMAGE_DURATION_MS } from './core/terrain.js';
 import { createProjectile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
-import { updateProjectileCamera } from './camera.js';
+import { scaleLerp } from './frameTime.js';
 import { showBanner } from './ui/banner.js';
 import { isTouchDevice } from './deviceDetection.js';
 import { info, trace } from './logger.js';
@@ -29,7 +29,26 @@ const FALL_MS = 400;
 const DESTROYED_ALPHA = 0.35;
 
 /** Shots that hurt nobody play this many times faster. */
-const MISS_SPEED = 3;
+const MISS_SPEED = 2;
+
+/** Each shot launches when the one before is this far through its flight... */
+const LAUNCH_OVERLAP = 0.5;
+/** ...but never sooner than this after it (at normal speed). */
+const MIN_LAUNCH_GAP_MS = 700;
+
+/** Camera zoom at launch and impact, and at the middle of a flight. */
+const ZOOM_NEAR = 1;
+const ZOOM_FAR = 0.6;
+
+/** Share of the remaining zoom and distance the camera covers per 60fps frame. */
+const ZOOM_LERP = 0.06;
+const CAMERA_LERP = 0.08;
+
+/** How far ahead of a fast projectile the camera looks, in pixels. */
+const CAMERA_LEAD = 100;
+
+/** The camera stays on each impact this long before following the next shot. */
+const IMPACT_HOLD_MS = 700;
 
 /** Floating damage numbers: how far they rise and how long they last. */
 const DAMAGE_NUMBER_RISE = 40;
@@ -147,16 +166,9 @@ export async function playResolution(scene, events) {
 
     try {
         for (const event of teleports) await playTeleport(playback, event);
-        for (const { shot, effects } of shots) {
-            if (scene.gameEnded) return;
-            // A shot that hurts nobody plays faster
-            const speed = effects.some(e => e.type === 'damage') ? 1 : MISS_SPEED;
-            await playShot(playback, shot, speed);
-            playEffects(playback, effects);
-            const settle = effects.some(e => e.type === 'terrain') ? CHUNK_DAMAGE_DURATION_MS : 0;
-            await wait(playback, (IMPACT_PAUSE_MS + settle) / speed);
-        }
+        if (shots.length > 0 && !scene.gameEnded) await playShots(playback, shots);
     } finally {
+        setZoom(scene, 1);
         scene.input.keyboard?.off('keydown', onSkip);
         scene.input.off('pointerdown', onSkip);
         hint.destroy();
@@ -214,60 +226,227 @@ function fade(playback, turret, alpha) {
 }
 
 /**
- * Fly a shot along its recorded path, with the camera following.
+ * One shot in the playback.
+ * @typedef {Object} ShotPlayback
+ * @property {any} shot - The shot event
+ * @property {any[]} effects - What follows from it, up to the next shot
+ * @property {number} speed - Playback speed: 1 for hits, faster for misses
+ * @property {number} launchAt - Playback time it launches, in milliseconds
+ * @property {number} duration - How long its flight plays, in milliseconds
+ * @property {any} [projectile] - Drawn while in flight
+ * @property {'waiting'|'flying'|'landed'} state
+ * @property {number} [landedAt] - Playback time it landed
+ */
+
+/**
+ * Fly every shot along its recorded path. Launches overlap: each shot leaves when the one
+ * before is part way through its flight. The camera follows the shot that lands next, zooms out
+ * mid-flight and back in for the impact, and holds briefly on each impact so every hit is seen.
  * @param {Playback} playback
- * @param {any} shot
- * @param {number} speed - Playback speed, 1 = real time
+ * @param {Array<{shot: any, effects: any[]}>} shots
  * @returns {Promise<void>}
  */
-async function playShot(playback, shot, speed) {
+async function playShots(playback, shots) {
     const scene = playback.scene;
-    const turret = turretOf(scene, shot.playerKey);
-    if (turret) turret.barrel.rotation = shot.angle;
-    if (playback.skipped) return;
+    const camera = scene.cameras.main;
 
-    scene.cameras.main.pan(shot.x, shot.y, SHOOTER_PAN_MS / speed, 'Power2');
-    await wait(playback, SHOOTER_PAN_MS / speed);
-    if (playback.skipped) return;
+    /** @type {ShotPlayback[]} */
+    const flights = [];
+    let launchAt = 0;
+    for (const { shot, effects } of shots) {
+        // A shot that hurts nobody plays faster
+        const speed = effects.some(e => e.type === 'damage') ? 1 : MISS_SPEED;
+        const duration = (shot.path.length - 1) * STEP_SECONDS * 1000 / speed;
+        flights.push({ shot, effects, speed, launchAt, duration, state: 'waiting' });
+        launchAt += Math.max(MIN_LAUNCH_GAP_MS / speed, duration * LAUNCH_OVERLAP);
+    }
 
-    const projectile = createProjectile(scene, shot.x, shot.y, shot.angle, shot.power, shot.playerKey);
-    const path = shot.path;
-    let elapsed = 0;
+    // Start on the first shooter
+    camera.pan(flights[0].shot.x, flights[0].shot.y, SHOOTER_PAN_MS, 'Power2');
+    await wait(playback, SHOOTER_PAN_MS);
+    camera.panEffect.reset();
 
+    let clock = 0;
+    let zoom = camera.zoom;
+    /** @type {{flight: ShotPlayback|null}} The shot the camera is following */
+    const followed = { flight: null };
     await /** @type {Promise<void>} */ (new Promise(resolve => {
         const finish = () => {
             scene.events.off('update', onUpdate);
             playback.waiting.delete(finish);
-            cleanupProjectile(projectile);
+            // On a skip, everything still to come happens at once
+            for (const flight of flights) {
+                if (flight.projectile) cleanupProjectile(flight.projectile);
+                flight.projectile = undefined;
+                if (flight.state !== 'landed') {
+                    aimBarrel(scene, flight.shot);
+                    playEffects(playback, flight.effects);
+                    flight.state = 'landed';
+                }
+            }
             if (scene.cameraControls) scene.cameraControls.followingProjectile = false;
             resolve();
         };
+
         /**
          * @param {number} _time
          * @param {number} delta - Milliseconds since the last frame
          */
         const onUpdate = (_time, delta) => {
-            elapsed += (delta / 1000) * speed;
-            const position = elapsed / STEP_SECONDS;
-            const i = Math.min(Math.floor(position), path.length - 1);
-            const next = path[Math.min(i + 1, path.length - 1)];
-            const t = Math.min(1, position - i);
-            projectile.x = path[i].x + (next.x - path[i].x) * t;
-            projectile.y = path[i].y + (next.y - path[i].y) * t;
-            // The camera leads in the direction of travel
-            projectile.flight.vx = (next.x - path[i].x) / STEP_SECONDS;
-            projectile.flight.vy = (next.y - path[i].y) / STEP_SECONDS;
-            updateProjectileTrail(projectile);
-            drawProjectileTrail(scene, projectile);
-            updateProjectileCamera(scene, [projectile]);
-            if (i >= path.length - 1) finish();
+            clock += delta;
+            for (const flight of flights) {
+                if (flight.state === 'waiting' && clock >= flight.launchAt) {
+                    aimBarrel(scene, flight.shot);
+                    flight.projectile = createProjectile(scene, flight.shot.x, flight.shot.y, flight.shot.angle, flight.shot.power, flight.shot.playerKey);
+                    flight.state = 'flying';
+                }
+                if (flight.state === 'flying') moveProjectile(playback, flight, clock);
+            }
+
+            // The camera: what to look at, and how far out
+            const focus = cameraFocus(flights, clock, followed);
+            const targetZoom = focus.flight
+                ? ZOOM_NEAR - (ZOOM_NEAR - ZOOM_FAR) * Math.sin(Math.PI * flightProgress(focus.flight, clock))
+                : ZOOM_NEAR;
+            zoom += (targetZoom - zoom) * scaleLerp(ZOOM_LERP);
+            setZoom(scene, zoom);
+            const centreX = camera.scrollX + camera.width / 2;
+            const centreY = camera.scrollY + camera.height / 2;
+            const lerp = scaleLerp(CAMERA_LERP);
+            camera.centerOn(centreX + (focus.x - centreX) * lerp, centreY + (focus.y - centreY) * lerp);
+            if (scene.cameraControls) scene.cameraControls.followingProjectile = true;
+
+            // Done once the last shot has landed and the camera has held on it
+            if (flights.every(f => f.state === 'landed')
+                && clock >= Math.max(...flights.map(f => f.landedAt ?? 0)) + finalPause(flights)) {
+                finish();
+            }
         };
         scene.events.on('update', onUpdate);
-        // A skip ends the flight straight away
+        // A skip ends the flights straight away
         playback.waiting.add(finish);
     }));
 
-    if (turret?.aimTooltip?.visible) turret.hideTooltip(500, 1500);
+    for (const flight of flights) {
+        const turret = turretOf(scene, flight.shot.playerKey);
+        if (turret?.aimTooltip?.visible) turret.hideTooltip(500, 1500);
+    }
+}
+
+/**
+ * Point a shooter's gun the way its shot leaves.
+ * @param {any} scene
+ * @param {any} shot
+ */
+function aimBarrel(scene, shot) {
+    const turret = turretOf(scene, shot.playerKey);
+    if (turret) turret.barrel.rotation = shot.angle;
+}
+
+/**
+ * How far through its flight a shot is, from 0 to 1.
+ * @param {ShotPlayback} flight
+ * @param {number} clock
+ * @returns {number}
+ */
+function flightProgress(flight, clock) {
+    return Math.max(0, Math.min(1, (clock - flight.launchAt) / Math.max(1, flight.duration)));
+}
+
+/**
+ * Move a projectile along its recorded path, and land it at the end.
+ * @param {Playback} playback
+ * @param {ShotPlayback} flight
+ * @param {number} clock
+ */
+function moveProjectile(playback, flight, clock) {
+    const scene = playback.scene;
+    const path = flight.shot.path;
+    const position = ((clock - flight.launchAt) * flight.speed / 1000) / STEP_SECONDS;
+    const i = Math.min(Math.floor(position), path.length - 1);
+    const next = path[Math.min(i + 1, path.length - 1)];
+    const t = Math.min(1, position - i);
+    const projectile = flight.projectile;
+    projectile.x = path[i].x + (next.x - path[i].x) * t;
+    projectile.y = path[i].y + (next.y - path[i].y) * t;
+    projectile.flight.vx = (next.x - path[i].x) / STEP_SECONDS;
+    projectile.flight.vy = (next.y - path[i].y) / STEP_SECONDS;
+    updateProjectileTrail(projectile);
+    drawProjectileTrail(scene, projectile);
+
+    if (i >= path.length - 1) {
+        cleanupProjectile(projectile);
+        flight.projectile = undefined;
+        flight.state = 'landed';
+        flight.landedAt = clock;
+        playEffects(playback, flight.effects);
+    }
+}
+
+/**
+ * Where the camera should look: the shot it is following until that lands, then its impact for
+ * a moment, then the flying shot that lands next, else the next shooter. Staying with one shot
+ * until it lands keeps the camera from swinging about as other shots launch.
+ * @param {ShotPlayback[]} flights
+ * @param {number} clock
+ * @param {{flight: ShotPlayback|null}} followed - Updated with the shot being followed
+ * @returns {{x: number, y: number, flight: ShotPlayback|null}}
+ */
+function cameraFocus(flights, clock, followed) {
+    const current = followed.flight;
+    if (current?.state === 'landed' && clock < (current.landedAt ?? 0) + IMPACT_HOLD_MS / current.speed) {
+        return { x: current.shot.endX, y: current.shot.endY, flight: null };
+    }
+    if (current?.state !== 'flying') {
+        followed.flight = flights
+            .filter(f => f.state === 'flying')
+            .sort((a, b) => (a.launchAt + a.duration) - (b.launchAt + b.duration))[0] ?? null;
+    }
+
+    const flying = followed.flight;
+    if (flying?.projectile) {
+        const { x, y, flight } = flying.projectile;
+        const speed = Math.hypot(flight.vx, flight.vy);
+        const lead = speed > 0 ? Math.min(1, speed / 400) * CAMERA_LEAD / speed : 0;
+        return { x: x + flight.vx * lead, y: y + flight.vy * lead, flight: flying };
+    }
+
+    const nextUp = flights.find(f => f.state === 'waiting');
+    if (nextUp) return { x: nextUp.shot.x, y: nextUp.shot.y, flight: null };
+    const last = flights.reduce((a, b) => ((b.landedAt ?? 0) > (a.landedAt ?? 0) ? b : a));
+    return { x: last.shot.endX, y: last.shot.endY, flight: null };
+}
+
+/**
+ * How long to stay on the last impact before the round ends.
+ * @param {ShotPlayback[]} flights
+ * @returns {number}
+ */
+function finalPause(flights) {
+    const last = flights.reduce((a, b) => ((b.landedAt ?? 0) > (a.landedAt ?? 0) ? b : a));
+    const settle = last.effects.some(e => e.type === 'terrain') ? CHUNK_DAMAGE_DURATION_MS : 0;
+    return (IMPACT_PAUSE_MS + settle) / last.speed;
+}
+
+/**
+ * Zoom the camera, keeping the fixed panels (scroll factor 0) the same size and in the same
+ * place on screen: Phaser zooms them with the camera, so they are scaled and moved the other way.
+ * @param {any} scene
+ * @param {number} zoom
+ */
+function setZoom(scene, zoom) {
+    const camera = scene.cameras.main;
+    camera.setZoom(zoom);
+    const centreX = camera.width / 2;
+    const centreY = camera.height / 2;
+    for (const object of scene.children.list) {
+        if (object.scrollFactorX !== 0) continue;
+        if (!object.unzoomed) object.unzoomed = { x: object.x, y: object.y, scaleX: object.scaleX, scaleY: object.scaleY };
+        const base = object.unzoomed;
+        object.setPosition(centreX + (base.x - centreX) / zoom, centreY + (base.y - centreY) / zoom);
+        object.setScale(base.scaleX / zoom, base.scaleY / zoom);
+        if (zoom === 1) delete object.unzoomed;
+    }
 }
 
 /**

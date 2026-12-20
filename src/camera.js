@@ -3,7 +3,6 @@
 
 import { setupInputManager } from './input/inputManager.js';
 import { info } from './logger.js';
-import { scaleLerp } from './frameTime.js';
 
 /**
  * Camera controls object with methods and state
@@ -51,55 +50,6 @@ export function setupCameraAndInput(scene, onShoot) {
             };
         }
     };
-}
-
-/**
- * Update camera to follow the active projectile smoothly.
- * The camera eases towards a point slightly ahead of the projectile. Easing is scaled by
- * elapsed time so it feels the same at 30fps, 60fps or 120Hz.
- * @param {Phaser.Scene & {cameraControls?: any}} scene - The Phaser scene
- * @param {Array} projectiles - Array of active projectiles
- */
-export function updateProjectileCamera(scene, projectiles) {
-    if (projectiles.length === 0) {
-        return;
-    }
-
-    // Follow the first projectile in the list
-    const activeProjectile = projectiles[0];
-    const flight = activeProjectile.flight;
-    if (!flight) {
-        return;
-    }
-
-    const camera = scene.cameras.main;
-
-    // A turn-start pan may still be running if the player fired quickly: it would fight the follow
-    if (camera.panEffect && camera.panEffect.isRunning) {
-        camera.panEffect.reset();
-    }
-
-    const vx = flight.vx;
-    const vy = flight.vy;
-    const speed = Math.sqrt(vx * vx + vy * vy);
-
-    // Look ahead in the direction of travel. The lead shrinks smoothly as the projectile slows
-    // (for example at the top of its arc) instead of switching on and off at a speed threshold.
-    const maxLead = 100;
-    const leadAmount = speed > 0 ? Math.min(1, speed / 400) * maxLead / speed : 0;
-    const targetX = activeProjectile.x + vx * leadAmount;
-    const targetY = activeProjectile.y + vy * leadAmount;
-
-    const currentX = camera.scrollX + camera.width / 2;
-    const currentY = camera.scrollY + camera.height / 2;
-
-    // 0.08 of the remaining distance per 60fps frame, adjusted for the actual frame time
-    const lerp = scaleLerp(0.08);
-    camera.centerOn(currentX + (targetX - currentX) * lerp, currentY + (targetY - currentY) * lerp);
-
-    if (scene.cameraControls) {
-        scene.cameraControls.followingProjectile = true;
-    }
 }
 
 /**
