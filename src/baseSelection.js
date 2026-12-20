@@ -174,6 +174,23 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
 
     setupPointerTracking();
     setupKeyboardHandlers();
+    // Start with the base nearest the screen centre selected, so Enter works straight away
+    // (previously nothing was selected until the player scrolled or pressed an arrow key)
+    selectNearestToCentre();
+
+    function selectNearestToCentre() {
+        if (availableChunkIndices.length === 0) return;
+        const centerX = scene.cameras.main.midPoint.x;
+        let bestIdx = availableChunkIndices[0];
+        let bestDist = Infinity;
+        for (const idx of availableChunkIndices) {
+            const d = Math.abs(getTurretPositionForChunk(chunks[idx]).x - centerX);
+            if (d < bestDist) { bestDist = d; bestIdx = idx; }
+        }
+        highlightedChunkIndex = bestIdx;
+        clearPreview();
+        createPreview(bestIdx);
+    }
 
     function clearHighlight() {
         highlightedChunkIndex = -1;
@@ -196,7 +213,8 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
         }
         function updateHighlightToIndex(idx) {
             if (!isSelectionActive) return;
-            if (idx === -1 || !availableSet.has(idx)) { clearHighlight(); return; }
+            // Over an occupied or invalid spot: keep the last valid selection so Enter still works
+            if (idx === -1 || !availableSet.has(idx)) return;
             // Pointer moves fire constantly: only rebuild the preview when the chunk actually changes
             if (idx === highlightedChunkIndex && previewTurret) return;
             highlightedChunkIndex = idx;
@@ -233,12 +251,8 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
                         clearPreview();
                         createPreview(cIdx);
                     }
-                } else {
-                    // No selectable center: clear
-                    if (highlightedChunkIndex !== -1) { trace('👁️ Drag preview -> no selectable center, clearing'); }
-                    highlightedChunkIndex = -1;
-                    clearPreview();
                 }
+                // No selectable chunk at the centre: keep the last valid selection
             } else {
                 const idx = findChunkIndexAtX(worldX);
                 updateHighlightToIndex(idx);
@@ -315,11 +329,8 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
                             clearPreview();
                             createPreview(idx);
                         }
-                    } else {
-                        if (highlightedChunkIndex !== -1) { trace('👁️ Center preview -> no selectable center, clearing'); }
-                        highlightedChunkIndex = -1;
-                        clearPreview();
                     }
+                    // No selectable chunk at the centre: keep the last valid selection
                     lastCenterX = cx;
                 }
             }

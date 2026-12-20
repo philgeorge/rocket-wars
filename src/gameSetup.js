@@ -212,18 +212,22 @@ function showPlayerNamesForm(gameConfig, onGameStart) {
         playerNameInputsContainer.appendChild(inputGroup);
     }
     
+    // Handlers are assigned as properties (not addEventListener) because this form is shown again
+    // on every restart: assigning replaces the previous handler, which would otherwise still fire
+    // first with the old game's settings.
+
     // Handle back button click
     const backButton = document.getElementById('back-to-config-button');
     if (backButton) {
-        backButton.addEventListener('click', () => {
+        backButton.onclick = () => {
             // Show config form and hide player names form
             configFormContainer.style.display = 'flex';
             playerNamesFormContainer.style.display = 'none';
-        });
+        };
     }
     
     // Handle player names form submission
-    playerNamesForm.addEventListener('submit', (e) => {
+    playerNamesForm.onsubmit = (e) => {
         e.preventDefault();
         
         // Collect player names from form
@@ -260,5 +264,5 @@ function showPlayerNamesForm(gameConfig, onGameStart) {
         try {
             window.dispatchEvent(new window.CustomEvent('rocketwars:start-game', { detail: finalGameConfig }));
         } catch {}
-    });
+    };
 }

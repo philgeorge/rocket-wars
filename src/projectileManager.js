@@ -39,8 +39,8 @@ export function updateProjectiles(scene, projectiles, gameState, landscapeData, 
             
             // Update UI panels if any falling damage occurred
             if (fallDamageOccurred && sceneAny.environmentPanel && sceneAny.playerStatsPanel) {
-                sceneAny.environmentPanel.update?.(gameState);
-                sceneAny.playerStatsPanel.update?.(gameState);
+                sceneAny.environmentPanel.updateDisplay?.(gameState);
+                sceneAny.playerStatsPanel.updateDisplay?.(gameState);
             }
         }
         
@@ -181,7 +181,7 @@ function handleTerrainCollision(scene, projectile, gameState, turrets, environme
 
     // Apply AOE damage to affected turrets
     affectedTurrets.forEach(({ turret, damage }) => {
-        applyDamage(gameState, turret.team, damage);
+        applyDamage(gameState, turret.team, damage, projectile.firingTurret?.team);
         // Update turret visual health indicator
         if (turret.updateHealthDisplay) {
             turret.updateHealthDisplay(gameState[turret.team].health);
@@ -224,7 +224,7 @@ function handleTurretCollision(scene, projectile, collisions, gameState, turrets
     createExplosion(scene, projectile.x, projectile.y, explosionSize, 'turret');
 
     // Apply direct damage to hit turret
-    applyDamage(gameState, collisions.turret.team, damage);
+    applyDamage(gameState, collisions.turret.team, damage, projectile.firingTurret?.team);
     // Update turret visual health indicator
     if (collisions.turret.updateHealthDisplay) {
         collisions.turret.updateHealthDisplay(gameState[collisions.turret.team].health);
@@ -237,7 +237,7 @@ function handleTurretCollision(scene, projectile, collisions, gameState, turrets
 
     // Apply AOE damage to affected turrets
     affectedTurrets.forEach(({ turret, damage: aoeDamage }) => {
-        applyDamage(gameState, turret.team, aoeDamage);
+        applyDamage(gameState, turret.team, aoeDamage, projectile.firingTurret?.team);
         // Update turret visual health indicator
         if (turret.updateHealthDisplay) {
             turret.updateHealthDisplay(gameState[turret.team].health);

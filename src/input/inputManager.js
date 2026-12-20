@@ -64,6 +64,8 @@ export function setupInputManager(scene, onShoot) {
         if (isKeyboardMode) {
             activeTurret.startKeyboardAiming();
         } else {
+            // Clicking the turret switches from keyboard to mouse aiming
+            activeTurret.isKeyboardAiming = false;
             activeTurret.startAiming();
             // Stop momentum when starting to aim for precision
             mouseInput.stopDragging();

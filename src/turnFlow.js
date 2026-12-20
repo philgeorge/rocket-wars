@@ -40,6 +40,20 @@ function eliminateDeadPlayers(gameState, scene) {
 }
 
 /**
+ * Stop the current player's aim without shooting and hide its tooltip.
+ * @param {any} scene
+ */
+function cancelActiveAim(scene) {
+    const turret = scene.currentPlayerTurret;
+    if (!turret) return;
+    if (turret.isAiming) {
+        turret.stopAiming();
+        turret.hideTooltip?.();
+    }
+    scene.currentPlayerTurret = null;
+}
+
+/**
  * Update panels and focus camera after turn state changes.
  * @param {any} scene
  * @param {any} gameState
@@ -66,6 +80,10 @@ export function progressTurn(scene, reason, opts = {}) {
     if (scene.gameEnded) return; // Already ended.
 
     info(`\uD83D\uDD04 progressTurn start (reason=${reason}, delayMs=${delayMs})`);
+
+    // 0. Cancel any aim still in progress (for example when the turn timer runs out), so it
+    //    doesn't carry over into the next player's turn.
+    cancelActiveAim(scene);
 
     // 1. Eliminate dead players.
     eliminateDeadPlayers(gameState, scene);

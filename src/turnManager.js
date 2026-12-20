@@ -95,19 +95,26 @@ export function updateWindForNewTurn(gameState) {
 /**
  * Apply damage to a player's health
  * @param {Object} gameState - Game state object
- * @param {string} playerKey - 'player1' or 'player2'
+ * @param {string} playerKey - Player taking damage, e.g. 'player3'
  * @param {number} damage - Damage amount (0-100)
+ * @param {string|null} [attackerKey=null] - Player whose shot caused the damage, if any. Gets the
+ *   kill credit when this damage is fatal. Null for fall or collapse damage, and no kill is
+ *   credited when players destroy themselves.
  */
-export function applyDamage(gameState, playerKey, damage) {
-    gameState[playerKey].health = Math.max(0, gameState[playerKey].health - damage);
-    
-    // Check if player died
-    if (gameState[playerKey].health <= 0) {
-        gameState[playerKey].deaths++;
-        
-        // Award kill to other player
-        const otherPlayer = playerKey === 'player1' ? 'player2' : 'player1';
-        gameState[otherPlayer].kills++;
+export function applyDamage(gameState, playerKey, damage, attackerKey = null) {
+    const victim = gameState[playerKey];
+    // Already destroyed (turrets stay on screen until the turn ends): don't count the death twice
+    if (!victim || victim.health <= 0) {
+        return;
+    }
+
+    victim.health = Math.max(0, victim.health - damage);
+
+    if (victim.health <= 0) {
+        victim.deaths++;
+        if (attackerKey && attackerKey !== playerKey && gameState[attackerKey]) {
+            gameState[attackerKey].kills++;
+        }
     }
 }
 
@@ -160,13 +167,12 @@ export function removePlayer(gameState, playerNum) {
             trace(`📍 Cleared chunk index for eliminated Player ${playerNum}`);
         }
         
-        // Adjust current player index if needed
-        if (playerIndex < gameState.currentPlayerIndex) {
-            // If we removed a player before the current player, shift the index down by 1
+        // Adjust the current player index. This is always followed by advanceToNextPlayer, which
+        // adds 1, so when the removed player is at or before the current one, step back by 1:
+        // the next call then lands on the player who now occupies the following slot (or wraps
+        // to a new round), instead of skipping someone.
+        if (playerIndex <= gameState.currentPlayerIndex) {
             gameState.currentPlayerIndex--;
-        } else if (gameState.currentPlayerIndex >= gameState.playersAlive.length) {
-            // If current player index is now beyond the end, wrap to start of round
-            gameState.currentPlayerIndex = 0;
         }
         
         info(`Player ${playerNum} eliminated. Remaining players:`, gameState.playersAlive);

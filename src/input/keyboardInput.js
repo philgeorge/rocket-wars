@@ -27,10 +27,51 @@ import { getFrameScale } from '../frameTime.js';
 export function setupKeyboardInput(scene, cameraControls) {
     // Create keyboard controls
     const cursors = scene.input.keyboard.createCursorKeys();
-    const wasd = scene.input.keyboard.addKeys('W,S,A,D');
+    const wasd = /** @type {{W: Phaser.Input.Keyboard.Key, A: Phaser.Input.Keyboard.Key, S: Phaser.Input.Keyboard.Key, D: Phaser.Input.Keyboard.Key}} */ (scene.input.keyboard.addKeys('W,S,A,D'));
     const enterKey = scene.input.keyboard.addKey('ENTER');
     const escKey = scene.input.keyboard.addKey('ESC');
     const tKey = scene.input.keyboard.addKey('T');
+
+    // Record key presses as they happen and act on them in the next update. Polling with
+    // JustDown once per frame misses a quick tap that goes down and up between two frames,
+    // which is common on slower devices.
+    // This listens on the keyboard as a whole rather than on the Key objects above, because
+    // base selection shares those objects and destroys them (removing their listeners) when
+    // it finishes.
+    // Presses only count once combat has started: the Enter that confirms the last base
+    // would otherwise also start keyboard aiming straight away.
+    const KeyCodes = Phaser.Input.Keyboard.KeyCodes;
+    /** @type {Record<number, string>} */
+    const pressNames = {
+        [KeyCodes.ENTER]: 'enter',
+        [KeyCodes.ESC]: 'esc',
+        [KeyCodes.T]: 't',
+        [KeyCodes.LEFT]: 'left',
+        [KeyCodes.A]: 'left',
+        [KeyCodes.RIGHT]: 'right',
+        [KeyCodes.D]: 'right',
+        [KeyCodes.UP]: 'up',
+        [KeyCodes.W]: 'up',
+        [KeyCodes.DOWN]: 'down',
+        [KeyCodes.S]: 'down'
+    };
+    /** @type {Map<string, number>} Presses since the last update, counted so quick repeated taps all register */
+    const pressed = new Map();
+    /** @param {KeyboardEvent} event */
+    const handleKeyDown = (event) => {
+        // Held keys repeat keydown: the hold-to-repeat logic in handleKeyboardAiming covers those
+        if (event.repeat) return;
+        const name = pressNames[event.keyCode];
+        if (name && scene.gameState && scene.turrets) {
+            pressed.set(name, (pressed.get(name) || 0) + 1);
+        }
+    };
+    scene.input.keyboard.on('keydown', handleKeyDown);
+    scene.events.once('shutdown', () => scene.input.keyboard?.off('keydown', handleKeyDown));
+    /** @param {string} name */
+    const pressCount = (name) => pressed.get(name) || 0;
+    /** @param {string} name */
+    const wasPressed = (name) => pressCount(name) > 0;
     
     /**
      * Handle keyboard input updates
@@ -40,7 +81,7 @@ export function setupKeyboardInput(scene, cameraControls) {
         // Handle Enter key for keyboard aiming
         if (enterKey && scene.input.keyboard.enabled && scene.gameState && scene.turrets) {
             // Check if Enter key was just pressed
-            if (Phaser.Input.Keyboard.JustDown(enterKey)) {
+            if (wasPressed('enter')) {
                 if (!scene.currentPlayerTurret) {
                     // Start keyboard aiming using the helper function
                     scene.startPlayerAiming?.(true);
@@ -54,7 +95,7 @@ export function setupKeyboardInput(scene, cameraControls) {
         // Handle T key for teleportation toggle
         if (tKey && scene.input.keyboard.enabled && scene.gameState && scene.turrets && !scene.gameEnded) {
             // Check if T key was just pressed
-            if (Phaser.Input.Keyboard.JustDown(tKey)) {
+            if (wasPressed('t')) {
                 info('🔄 T key pressed - toggling teleport mode');
                 
                 // Toggle teleport mode (same logic as the button)
@@ -78,7 +119,7 @@ export function setupKeyboardInput(scene, cameraControls) {
         // Handle ESC key to cancel aiming or teleport mode
         if (escKey && scene.input.keyboard.enabled) {
             // Check if ESC key was just pressed
-            if (Phaser.Input.Keyboard.JustDown(escKey)) {
+            if (wasPressed('esc')) {
                 // First check for teleport mode cancellation
                 if (scene.gameState && scene.gameState.teleportMode) {
                     info('🚫 ESC key pressed - canceling teleport mode');
@@ -101,7 +142,7 @@ export function setupKeyboardInput(scene, cameraControls) {
         
         // Handle arrow key controls for keyboard aiming
         if (scene.currentPlayerTurret && scene.currentPlayerTurret.isKeyboardAiming && scene.input.keyboard.enabled) {
-            handleKeyboardAiming(scene, cursors, wasd);
+            handleKeyboardAiming(scene, cursors, wasd, pressCount);
         }
         
         // Handle keyboard camera movement (disabled while following projectile, when keyboard is disabled, or during keyboard aiming)
@@ -111,6 +152,9 @@ export function setupKeyboardInput(scene, cameraControls) {
             
             handleKeyboardCameraMovement(scene, cursors, wasd);
         }
+
+        // Presses have been handled for this frame
+        pressed.clear();
     };
     
     return {
@@ -153,8 +197,9 @@ export function setupKeyboardInput(scene, cameraControls) {
  * @param {Phaser.Scene & {currentPlayerTurret?: any}} scene - The Phaser scene
  * @param {Phaser.Types.Input.Keyboard.CursorKeys} cursors - Arrow key controls
  * @param {Object} wasd - WASD key controls
+ * @param {(name: string) => number} pressCount - How many times a direction was pressed since the last frame
  */
-function handleKeyboardAiming(scene, cursors, wasd) {
+function handleKeyboardAiming(scene, cursors, wasd, pressCount) {
     const turret = scene.currentPlayerTurret;
     
     // Initialize key hold tracking if not exists
@@ -209,56 +254,39 @@ function handleKeyboardAiming(scene, cursors, wasd) {
     let angleChanged = false;
     let powerChanged = false;
     
+    // Each tap since the last frame is one step; holding a key then repeats faster over time
+    const stepsFor = (name, isDown, holdTime) => {
+        const taps = pressCount(name);
+        if (taps > 0) return taps;
+        return isDown && shouldAdjustForKey(false, holdTime) ? 1 : 0;
+    };
+
     // Angle adjustment (Left/Right arrows or A/D keys)
-    if (leftPressed) {
-        const shouldAdjust = shouldAdjustForKey(
-            Phaser.Input.Keyboard.JustDown(cursors.left) || (wasd && Phaser.Input.Keyboard.JustDown(wasd.A)),
-            turret.keyHoldState.leftHoldTime
-        );
-        
-        if (shouldAdjust) {
-            turret.keyboardAngle = Math.max(-180, turret.keyboardAngle - 1); // Decrease angle (more left)
-            angleChanged = true;
-        }
+    const leftSteps = stepsFor('left', leftPressed, turret.keyHoldState.leftHoldTime);
+    if (leftSteps > 0) {
+        turret.keyboardAngle = Math.max(-180, turret.keyboardAngle - leftSteps); // Decrease angle (more left)
+        angleChanged = true;
     }
-    
-    if (rightPressed) {
-        const shouldAdjust = shouldAdjustForKey(
-            Phaser.Input.Keyboard.JustDown(cursors.right) || (wasd && Phaser.Input.Keyboard.JustDown(wasd.D)),
-            turret.keyHoldState.rightHoldTime
-        );
-        
-        if (shouldAdjust) {
-            turret.keyboardAngle = Math.min(0, turret.keyboardAngle + 1); // Increase angle (more right)
-            angleChanged = true;
-        }
+
+    const rightSteps = stepsFor('right', rightPressed, turret.keyHoldState.rightHoldTime);
+    if (rightSteps > 0) {
+        turret.keyboardAngle = Math.min(0, turret.keyboardAngle + rightSteps); // Increase angle (more right)
+        angleChanged = true;
     }
-    
-    // Power adjustment (Up/Down arrows or W/S keys)
-    if (upPressed) {
-        const shouldAdjust = shouldAdjustForKey(
-            Phaser.Input.Keyboard.JustDown(cursors.up) || (wasd && Phaser.Input.Keyboard.JustDown(wasd.W)),
-            turret.keyHoldState.upHoldTime
-        );
-        
-        if (shouldAdjust) {
-            turret.keyboardPower = Math.min(1.0, turret.keyboardPower + 0.01); // Increase power (max 100%)
-            powerChanged = true;
-        }
+
+    // Power adjustment (Up/Down arrows or W/S keys), 1% per step
+    const upSteps = stepsFor('up', upPressed, turret.keyHoldState.upHoldTime);
+    if (upSteps > 0) {
+        turret.keyboardPower = Math.min(1.0, turret.keyboardPower + 0.01 * upSteps); // Increase power (max 100%)
+        powerChanged = true;
     }
-    
-    if (downPressed) {
-        const shouldAdjust = shouldAdjustForKey(
-            Phaser.Input.Keyboard.JustDown(cursors.down) || (wasd && Phaser.Input.Keyboard.JustDown(wasd.S)),
-            turret.keyHoldState.downHoldTime
-        );
-        
-        if (shouldAdjust) {
-            turret.keyboardPower = Math.max(0.1, turret.keyboardPower - 0.01); // Decrease power (min 10%)
-            powerChanged = true;
-        }
+
+    const downSteps = stepsFor('down', downPressed, turret.keyHoldState.downHoldTime);
+    if (downSteps > 0) {
+        turret.keyboardPower = Math.max(0.1, turret.keyboardPower - 0.01 * downSteps); // Decrease power (min 10%)
+        powerChanged = true;
     }
-    
+
     // If angle or power changed, update the visual feedback
     if (angleChanged || powerChanged) {
         // Update the gun angle

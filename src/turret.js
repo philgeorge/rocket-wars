@@ -327,6 +327,8 @@ export function createGunTurret(scene, x, y, team = 'player1') {
     turret.stopAiming = function() {
         const turret = /** @type {TurretContainer} */ (this);
         turret.isAiming = false;
+        // Otherwise arrow keys keep adjusting the aim during a later mouse aim
+        turret.isKeyboardAiming = false;
         if (turret.aimingLine) {
             turret.aimingLine.clear();
         }

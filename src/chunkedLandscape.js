@@ -263,14 +263,19 @@ export function handleTurretFalling(scene, chunks, turrets, gameState) {
         trace(`🔎 FallingCheck team=${turret.team} idx=${idx} turretY=${turret.y.toFixed(1)} expectedTopY=${expectedTopY.toFixed(1)} chunkDestroyed=${chunk.destroyed}`);
         // If chunk destroyed -> treat as total loss of support
         if (chunk.destroyed) {
-            if (turret.y < chunk.y + chunk.height) { // still visually above original area
+            // The turret stays where it is, so only charge collapse damage once per lost chunk,
+            // not again after every later terrain animation anywhere on the map
+            if (turret.y < chunk.y + chunk.height && turret.collapsedChunkIndex !== idx) {
                 info(`🪂 Turret ${turret.team} lost its chunk (destroyed) and will take collapse damage`);
                 applyDamage(gameState, turret.team, 15); // slightly higher than normal fall
                 if (turret.updateHealthDisplay) turret.updateHealthDisplay(gameState[turret.team].health);
+                turret.collapsedChunkIndex = idx;
                 anyTurretFell = true;
             }
             return; // No landing – could add relocation later
         }
+        // Standing on intact ground again (for example after teleporting)
+        turret.collapsedChunkIndex = undefined;
         // Chunk intact: if top moved downward (animation complete) adjust turret
         const delta = expectedTopY - turret.y;
         if (Math.abs(delta) > 1) { // threshold to avoid micro-adjusts

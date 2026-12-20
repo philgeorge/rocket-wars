@@ -93,6 +93,10 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
         }
     };
     
+    // True while aiming by dragging from the turret. During keyboard aiming the pointer should
+    // pan the camera as usual, and releasing it must not fire the keyboard-aimed shot.
+    const isMouseAiming = () => !!(scene.currentPlayerTurret && scene.currentPlayerTurret.isAiming && !scene.currentPlayerTurret.isKeyboardAiming);
+
     // Mouse/touch controls for camera panning and turret interaction
     scene.input.on('pointerdown', (pointer) => {
         // Only handle turret interactions if turrets exist (after player setup)
@@ -180,7 +184,9 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
         
         // Only process shooting/dragging if we're not in multi-touch mode
         if (activePointers.size < 2) {
-            stopAimingAndShoot(false); // Deliberate release = shoot (mouse mode)
+            if (isMouseAiming()) {
+                stopAimingAndShoot(false); // Deliberate release = shoot (mouse mode)
+            }
             stopDragging();
         }
     });
@@ -189,7 +195,7 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
         // Skip camera controls if following projectile
         if (scene.cameraControls && scene.cameraControls.followingProjectile) {
             // Still allow aiming if player is actively aiming
-            if (scene.currentPlayerTurret && scene.currentPlayerTurret.isAiming && activePointers.size < 2) {
+            if (isMouseAiming() && activePointers.size < 2) {
                 scene.currentPlayerTurret.updateAim(pointer.worldX, pointer.worldY);
             }
             return;
@@ -202,7 +208,7 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
             
             scene.cameras.main.scrollX = panCameraStartX - deltaX;
             scene.cameras.main.scrollY = panCameraStartY - deltaY;
-        } else if (scene.currentPlayerTurret && scene.currentPlayerTurret.isAiming && activePointers.size < 2) {
+        } else if (isMouseAiming() && activePointers.size < 2) {
             // Aiming mode (single touch only)
             scene.currentPlayerTurret.updateAim(pointer.worldX, pointer.worldY);
         } else if (isDragging && !isPanning && activePointers.size < 2) {
