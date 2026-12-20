@@ -43,8 +43,19 @@ describe('createGameState', () => {
         const state = createGameState({ numPlayers: 4 });
         assert.deepEqual(state.playersAlive, [1, 2, 3, 4]);
         for (let i = 1; i <= 4; i++) {
-            assert.deepEqual(state[`player${i}`], { health: 100, kills: 0, deaths: 0 });
+            assert.deepEqual(state[`player${i}`], { health: 100, kills: 0, deaths: 0, turret: null });
         }
+    });
+    it('records who plays, the difficulty and the planning time', () => {
+        const players = [{ kind: 'human', name: 'Pat' }, { kind: 'cpu', name: 'Hal', level: 4 }];
+        const state = createGameState({ players, difficulty: 4, turnTime: 25 });
+        assert.equal(state.numPlayers, 2);
+        assert.deepEqual(state.players, { player1: players[0], player2: players[1] });
+        assert.equal(state.difficulty, 4);
+        assert.equal(state.planningTimeLimit, 25, 'reads the old turn time setting');
+        assert.equal(createGameState({ planningTime: 40, turnTime: 25 }).planningTimeLimit, 40);
+        assert.equal(state.phase, null);
+        assert.deepEqual(state.lockedActions, {});
     });
     it('keeps the starting wind within the variation setting', () => {
         assert.equal(createGameState({ windVariation: 30 }, fixed(0)).wind.current, -30);

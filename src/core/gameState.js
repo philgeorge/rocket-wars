@@ -23,12 +23,15 @@ export function maxWindFor(variation) {
  * @param {number} [config.turnTime=30] - Seconds per turn
  * @param {number} [config.windVariation=50] - Percentage (0-100)
  * @param {number} [config.gravity=60]
+ * @param {number} [config.planningTime] - Seconds of planning per round (defaults to turnTime)
+ * @param {number} [config.difficulty=3] - Game difficulty, 1 to 5
+ * @param {Array<{kind: 'human'|'cpu', name: string, level?: number}>} [config.players] - Who plays, in player order
  * @param {import('./random.js').RandomSource} [random=Math.random] - Random source for the starting wind
  * @returns {Record<string, any>} Game state
  */
 export function createGameState(config = {}, random = Math.random) {
     const windVariation = config.windVariation ?? 50;
-    const numPlayers = config.numPlayers ?? 2;
+    const numPlayers = config.numPlayers ?? config.players?.length ?? 2;
     const maxWind = maxWindFor(windVariation);
 
     // Player numbers still in the game: 1, 2, 3...
@@ -58,11 +61,23 @@ export function createGameState(config = {}, random = Math.random) {
 
         // Teleport
         teleportMode: false, // True when the current player is choosing where to teleport
-        teleportPlayerNum: null // Player who started teleporting (for validation)
+        teleportPlayerNum: null, // Player who started teleporting (for validation)
+
+        // Plan-then-resolve rounds (see core/rounds.js)
+        phase: null, // 'planning' | 'resolving' | null between rounds
+        planningStartTime: null, // Clock time when planning started, in milliseconds
+        planningTimeLimit: config.planningTime ?? config.turnTime ?? 30, // Seconds
+        lockedActions: {}, // Player key to locked-in action, cleared each round
+        cpuPlans: {}, // CPU key to { lockAt, action } for this round
+        players: {}, // Player key to { kind: 'human'|'cpu', name, level? }
+        difficulty: config.difficulty ?? 3,
+        cpuMemory: {} // CPU key to what it remembers between rounds (see core/cpu.js)
     };
 
     for (let i = 1; i <= numPlayers; i++) {
-        gameState[`player${i}`] = { health: 100, kills: 0, deaths: 0 };
+        gameState[`player${i}`] = { health: 100, kills: 0, deaths: 0, turret: null };
+        const player = config.players?.[i - 1];
+        if (player) gameState.players[`player${i}`] = { ...player };
     }
 
     return gameState;
@@ -80,12 +95,19 @@ export function updateWind(gameState, random = Math.random) {
 }
 
 /**
- * Whether the game is over: one player or fewer left, or the last round has finished.
- * @param {{playersAlive: number[], currentRound: number, maxRounds: number}} gameState
+ * Whether the game is over: the human player has been destroyed, one player or fewer is
+ * left, or the last round has finished.
+ * @param {Record<string, any>} gameState
  * @returns {boolean}
  */
 export function shouldGameEnd(gameState) {
-    return gameState.playersAlive.length <= 1 || gameState.currentRound > gameState.maxRounds;
+    const players = gameState.players || {};
+    const humanNum = Object.keys(players)
+        .filter(key => players[key].kind === 'human')
+        .map(key => Number(key.replace('player', '')))[0];
+    const humanDestroyed = humanNum !== undefined
+        && (!gameState.playersAlive.includes(humanNum) || !(gameState[`player${humanNum}`]?.health > 0));
+    return humanDestroyed || gameState.playersAlive.length <= 1 || gameState.currentRound > gameState.maxRounds;
 }
 
 /**
