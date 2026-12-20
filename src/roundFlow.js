@@ -5,7 +5,7 @@
 // plays it back, and the next round starts. The rules are all in core/rounds.js.
 
 import {
-    endRound, lockInAction, lockInDueCpus, planningTimeRemaining, resolveRound, shouldStartResolution, startRound
+    endRound, lockInAction, lockInDueCpus, planningTimeRemaining, resolveRound, roundSummary, shouldStartResolution, startRound
 } from './core/rounds.js';
 import { getRankedPlayers, shouldGameEnd } from './core/gameState.js';
 import { alivePlayerKeys, humanPlayerKey, isCpuPlayer, placeTurret } from './core/players.js';
@@ -17,13 +17,14 @@ import { handleGameEnd } from './gameLifecycle.js';
 import { drawChunkedLandscape } from './chunkedLandscape.js';
 import { canHumanAct, humanTurret } from './humanPlayer.js';
 import { updateGameUI } from './ui/updateUI.js';
+import { showBanner } from './ui/banner.js';
 import { info, trace, warn } from './logger.js';
 
 /** Pause after planning ends, so the last lock-in is seen before the shots start. */
 const RESOLUTION_START_DELAY_MS = 600;
 
-/** Pause after the last shot of a round before the next round's planning starts. */
-const NEXT_ROUND_DELAY_MS = 800;
+/** How long the round summary shows; the next round's planning starts after it. */
+const SUMMARY_MS = 2200;
 
 /** How faded the marker for a locked-in teleport destination is. */
 const TELEPORT_MARKER_ALPHA = 0.35;
@@ -274,7 +275,7 @@ function beginResolution(scene, reason) {
 
     updateGameUI(scene, gameState);
     scene.time.delayedCall(RESOLUTION_START_DELAY_MS, () => {
-        playResolution(scene, events).then(() => finishRound(scene, plannedTerrain, roundStart));
+        playResolution(scene, events).then(() => finishRound(scene, plannedTerrain, roundStart, events));
     });
 }
 
@@ -304,8 +305,9 @@ function logImpacts(events) {
  * @param {any} scene
  * @param {import('./core/players.js').RoundTerrain} plannedTerrain
  * @param {number} roundStart - Clock time planning started
+ * @param {import('./core/rounds.js').RoundEvent[]} events - The round's timeline, for its summary
  */
-function finishRound(scene, plannedTerrain, roundStart) {
+function finishRound(scene, plannedTerrain, roundStart, events) {
     const gameState = scene.gameState;
 
     // The playback animated the same changes, but copy them to be sure the two never drift apart
@@ -327,6 +329,10 @@ function finishRound(scene, plannedTerrain, roundStart) {
     info(`TLM ROUND_END r=${round} duration=${((scene.time.now - roundStart) / 1000).toFixed(1)}`);
     updateGameUI(scene, gameState);
 
+    const summary = roundSummary(events, key => nameOf(gameState, key));
+    info(`📣 Round ${round}: ${summary}`);
+    showBanner(scene, summary, 'top', SUMMARY_MS);
+
     if (shouldGameEnd(gameState)) {
         const human = humanPlayerKey(gameState);
         const reason = human && !(gameState[human].health > 0) ? 'human_destroyed'
@@ -336,7 +342,7 @@ function finishRound(scene, plannedTerrain, roundStart) {
         handleGameEnd(scene, reason);
         return;
     }
-    scene.time.delayedCall(NEXT_ROUND_DELAY_MS, () => {
+    scene.time.delayedCall(SUMMARY_MS, () => {
         if (!scene.gameEnded) beginPlanning(scene);
     });
 }

@@ -6,7 +6,7 @@ import { gunTipPosition, humanPlayerKey } from '../../src/core/players.js';
 import { createSeededRandom } from '../../src/core/random.js';
 import {
     canPlayerAct, endRound, lockInAction, lockInDueCpus, planningTimeRemaining, resolveRound,
-    shouldStartResolution, startRound
+    roundSummary, shouldStartResolution, startRound
 } from '../../src/core/rounds.js';
 import { GROUND_Y, makeGame } from './roundFixtures.js';
 
@@ -234,5 +234,25 @@ describe('endRound and the end of the game', () => {
         const other = makeGame().gameState;
         other.currentRound = other.maxRounds + 1;
         assert.equal(shouldGameEnd(other), true);
+    });
+});
+
+describe('roundSummary', () => {
+    const nameOf = key => ({ player1: 'Pat', player2: 'Hal🤖', player3: 'Ava🤖' })[key];
+    const damage = (playerKey, attackerKey, amount) => ({ type: 'damage', playerKey, attackerKey, cause: 'blast', amount, health: 50 });
+
+    it('names who destroyed whom', () => {
+        const events = [
+            { type: 'eliminated', playerKey: 'player3', killerKey: 'player2' },
+            { type: 'eliminated', playerKey: 'player1', killerKey: null }
+        ];
+        assert.equal(roundSummary(/** @type {any} */ (events), nameOf), 'Hal🤖 destroyed Ava🤖. Pat was destroyed');
+    });
+    it('otherwise gives the biggest total hit, leaving out self damage', () => {
+        const events = [damage('player1', 'player2', 10), damage('player1', 'player2', 15), damage('player3', 'player1', 20), damage('player2', 'player2', 40)];
+        assert.equal(roundSummary(/** @type {any} */ (events), nameOf), 'Hal🤖 hit Pat for 25');
+    });
+    it('says when nobody was hit', () => {
+        assert.equal(roundSummary([], nameOf), 'No hits this round');
     });
 });

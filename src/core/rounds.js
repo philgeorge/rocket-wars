@@ -300,3 +300,35 @@ export function endRound(gameState) {
     gameState.currentRound++;
     return removed;
 }
+
+/**
+ * A one-line summary of a resolved round: who destroyed whom, otherwise the biggest hit.
+ * @param {RoundEvent[]} events
+ * @param {(playerKey: string) => string} nameOf - Display name of a player
+ * @returns {string} For example "Hal🤖 destroyed Ava🤖", "Hal🤖 hit Ava🤖 for 34" or "No hits this round"
+ */
+export function roundSummary(events, nameOf) {
+    const eliminations = events.filter(event => event.type === 'eliminated');
+    if (eliminations.length > 0) {
+        return eliminations
+            .map(event => (event.killerKey
+                ? `${nameOf(event.killerKey)} destroyed ${nameOf(event.playerKey)}`
+                : `${nameOf(event.playerKey)} was destroyed`))
+            .join('. ');
+    }
+
+    // Total damage from each attacker to each other player; the biggest is the headline
+    /** @type {Map<string, {attackerKey: string, victimKey: string, amount: number}>} */
+    const totals = new Map();
+    for (const event of events) {
+        if (event.type !== 'damage' || !event.attackerKey || event.attackerKey === event.playerKey) continue;
+        const pair = `${event.attackerKey}>${event.playerKey}`;
+        const total = totals.get(pair) ?? { attackerKey: event.attackerKey, victimKey: event.playerKey, amount: 0 };
+        total.amount += event.amount;
+        totals.set(pair, total);
+    }
+    const biggest = [...totals.values()].sort((a, b) => b.amount - a.amount)[0];
+    return biggest
+        ? `${nameOf(biggest.attackerKey)} hit ${nameOf(biggest.victimKey)} for ${Math.round(biggest.amount)}`
+        : 'No hits this round';
+}
