@@ -1,6 +1,6 @@
 # Rocket Wars: guide for AI agents
 
-Browser artillery game for 2 to 4 local players, built with Phaser 4 in plain JavaScript ES modules with JSDoc types. There is no build step: `index.html` loads `src/main.js` directly, and Phaser comes from a CDN (the npm package is only for type definitions). See [README.md](README.md) for an overview.
+Browser artillery game for one human player against 1 to 5 CPU players, in plan-then-resolve rounds, built with Phaser 4 in plain JavaScript ES modules with JSDoc types. There is no build step: `index.html` loads `src/main.js` directly, and Phaser comes from a CDN (the npm package is only for type definitions). See [README.md](README.md) for an overview.
 
 ## Commands
 
@@ -32,7 +32,7 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 
 ## Direction
 
-- Next feature: one human player against CPU players in plan-then-resolve rounds (everyone locks in an action at the same time, then the actions play out in order). See [docs/features/SinglePlayerVsCpu.md](docs/features/SinglePlayerVsCpu.md). The current sequential turn code (`turnManager.js`, `turnFlow.js`) will be replaced by it, so avoid investing in that code.
+- Rounds are plan-then-resolve: everyone locks in an action at the same time, then the actions play out in order. The rules are in `src/core/rounds.js`; the scene side is `src/roundFlow.js` (planning) and `src/resolutionPlayback.js` (playback). See [docs/features/SinglePlayerVsCpu.md](docs/features/SinglePlayerVsCpu.md); its last step, play-testing and tuning, is still to do.
 - Projectiles fly with `src/core/trajectory.js`, in fixed steps, so a shot lands in the same place at any frame rate and can be simulated in advance (CPU aiming, resolution playback, a future server). Arcade physics is only used for the world bounds. Don't move flight back into Phaser, and treat changes to the flight constants as gameplay changes.
 - Long term the game needs a server, so GitHub Pages hosting is temporary.
 - The panels should move to their own Phaser scene so they don't zoom with the camera: see [docs/features/UiScene.md](docs/features/UiScene.md).
