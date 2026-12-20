@@ -177,6 +177,17 @@ describe('aiming', () => {
             assert.ok(ideal.angle < -Math.PI / 2, 'aims left, towards the target');
         }
     });
+    it('keeps each level\'s ideal shot within its arc: flat for weak CPUs, high for strong ones', () => {
+        for (const level of [1, 5]) {
+            const { gameState, terrain } = makeGame({ levels: [level, 3] });
+            const ideal = findIdealShot(gameState, 'player2', 'player1', terrain);
+            // Aiming left, so the angle above the horizontal is 180° less the angle's size
+            const steep = 180 - Math.abs(ideal.angle) * 180 / Math.PI;
+            const [minSteep, maxSteep] = CPU_SKILL[level].arc;
+            assert.ok(steep >= minSteep - 6 && steep <= maxSteep + 6, `level ${level}: ${steep.toFixed(1)}°`);
+            assert.ok(ideal.miss < 25, `level ${level}: missed by ${ideal.miss}`);
+        }
+    });
     it('starts with a random aim error within the level\'s range, then shrinks it on the same target', () => {
         const { gameState } = makeGame({ levels: [1, 5] });
         const random = createSeededRandom(9);

@@ -31,18 +31,24 @@ export const LOCK_IN_WINDOWS = {
 
 /**
  * How well each level aims. Angles in degrees, power in power units (0.1 to 1, so 0.2 is 20%).
+ * arc: the range of launch angles above the horizontal the CPU considers. Weak CPUs only
+ * think of flat, direct shots, which run into hills; strong ones only of high arcs, which
+ * clear them. Every range includes 45 degrees, so every level can reach the whole world.
  * startAngle/startPower: largest aim error for a new target; correction: share of last
  * round's error removed when shooting at the same target again; wobble: random error added to
  * every shot.
- * @type {Record<Level, { startAngle: number, startPower: number, correction: number, wobbleAngle: number, wobblePower: number }>}
+ * @type {Record<Level, { arc: [number, number], startAngle: number, startPower: number, correction: number, wobbleAngle: number, wobblePower: number }>}
  */
 export const CPU_SKILL = {
-    1: { startAngle: 15, startPower: 0.20, correction: 0.3, wobbleAngle: 4, wobblePower: 0.05 },
-    2: { startAngle: 12.5, startPower: 0.16, correction: 0.4, wobbleAngle: 3, wobblePower: 0.04 },
-    3: { startAngle: 10, startPower: 0.12, correction: 0.5, wobbleAngle: 2, wobblePower: 0.03 },
-    4: { startAngle: 8, startPower: 0.10, correction: 0.6, wobbleAngle: 1.5, wobblePower: 0.02 },
-    5: { startAngle: 6, startPower: 0.08, correction: 0.7, wobbleAngle: 1, wobblePower: 0.015 }
+    1: { arc: [15, 45], startAngle: 25, startPower: 0.30, correction: 0.2, wobbleAngle: 6, wobblePower: 0.08 },
+    2: { arc: [15, 55], startAngle: 18, startPower: 0.22, correction: 0.3, wobbleAngle: 4, wobblePower: 0.05 },
+    3: { arc: [20, 65], startAngle: 10, startPower: 0.12, correction: 0.5, wobbleAngle: 2, wobblePower: 0.03 },
+    4: { arc: [30, 75], startAngle: 9, startPower: 0.11, correction: 0.6, wobbleAngle: 1.5, wobblePower: 0.02 },
+    5: { arc: [45, 85], startAngle: 7, startPower: 0.09, correction: 0.7, wobbleAngle: 1, wobblePower: 0.015 }
 };
+
+/** Launch angles a player without a level (the human, in tests) considers. */
+const FULL_ARC = /** @type {[number, number]} */ ([15, 85]);
 
 /** Starting target weights, shared among the choices that apply. */
 export const TARGET_WEIGHTS = { lastTarget: 0.50, nearest: 0.25, weakest: 0.15, other: 0.10 };
@@ -246,6 +252,7 @@ export function targetWeights(gameState, cpuKey) {
 /**
  * Find the shot that lands closest to a target, by simulating candidate angles and powers
  * against the current terrain and wind: a coarse search, then a finer one around the best.
+ * A CPU only searches its level's arc (see CPU_SKILL).
  * @param {Record<string, any>} gameState
  * @param {string} cpuKey
  * @param {string} targetKey
@@ -268,11 +275,12 @@ export function findIdealShot(gameState, cpuKey, targetKey, terrain) {
         return { angleDeg, power, miss, rank: miss + (tooClose ? 10000 : 0) };
     };
 
-    // Aim up and towards the target's side, from nearly flat to nearly straight up
+    // Aim up and towards the target's side, within the level's arc
     const facing = target.x >= self.x ? 1 : -1;
     const toAngle = steep => (facing > 0 ? -steep : -180 + steep);
+    const [minSteep, maxSteep] = CPU_SKILL[gameState.players?.[cpuKey]?.level]?.arc ?? FULL_ARC;
     let best = null;
-    for (let steep = 15; steep <= 85; steep += 10) {
+    for (let steep = minSteep; steep <= maxSteep; steep += 5) {
         for (let power = 0.2; power <= 1.0001; power += 0.1) {
             const candidate = score(toAngle(steep), power);
             if (!best || candidate.rank < best.rank) best = candidate;

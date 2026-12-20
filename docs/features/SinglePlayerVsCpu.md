@@ -156,7 +156,7 @@ Each round, a CPU picks a random living opponent (the human or another CPU), wei
 
 ### Aiming: bracketing with random error
 CPU players close in on a target over several rounds like a human would, but can still miss once they've found the range:
-1. **Find the ideal shot**: simulate candidate angles and powers with the trajectory function, using the round's wind and the terrain at the start of planning, and keep the one that lands closest to the target. Recalculate every round, because the wind changes.
+1. **Find the ideal shot**: simulate candidate angles and powers with the trajectory function, using the round's wind and the terrain at the start of planning, and keep the one that lands closest to the target. Recalculate every round, because the wind changes. Each level only considers its own **range of arcs**: weak CPUs think of flat, direct shots, which run into hills between them and the target, while strong ones only lob high arcs, which clear them. Every range includes 45°, so every level can reach the whole world.
 2. **Aim error carried between rounds**: the CPU locks in the ideal shot plus an aim error.
    - New target (or first shot): the error starts at a random value up to the level's starting error.
    - Same target as last round: the error shrinks towards zero by the level's correction rate. For example at 50%, half of last round's error remains.
@@ -166,13 +166,13 @@ Like the human, a CPU aims at the terrain as it is during planning, so shots ear
 
 Starting values, to tune in play-testing:
 
-| Level | Starting error (angle / power) | Correction per round | Wobble every shot (angle / power) |
-|------------|-------------------------------|----------------------|-----------------------------------|
-| 1 | up to ±15° / ±20% | 30% | ±4° / ±5% |
-| 2 | up to ±12.5° / ±16% | 40% | ±3° / ±4% |
-| 3 | up to ±10° / ±12% | 50% | ±2° / ±3% |
-| 4 | up to ±8° / ±10% | 60% | ±1.5° / ±2% |
-| 5 | up to ±6° / ±8% | 70% | ±1° / ±1.5% |
+| Level | Arcs considered | Starting error (angle / power) | Correction per round | Wobble every shot (angle / power) |
+|-------|-----------------|-------------------------------|----------------------|-----------------------------------|
+| 1 | 15° to 45° | up to ±25° / ±30% | 20% | ±6° / ±8% |
+| 2 | 15° to 55° | up to ±18° / ±22% | 30% | ±4° / ±5% |
+| 3 | 20° to 65° | up to ±10° / ±12% | 50% | ±2° / ±3% |
+| 4 | 30° to 75° | up to ±9° / ±11% | 60% | ±1.5° / ±2% |
+| 5 | 45° to 85° | up to ±7° / ±9% | 70% | ±1° / ±1.5% |
 
 The core functions take a random source, so these behaviours can be unit tested with a seeded one.
 
