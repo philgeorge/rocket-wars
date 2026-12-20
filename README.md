@@ -4,7 +4,7 @@ A browser-based artillery game where players fire rockets at each other's bases.
 
 ## Features
 
-- **You against the CPU**: one human player against 1 to 5 CPU opponents, with five difficulty levels
+- **You against the CPU**: one human player against multiple CPU opponents, with five difficulty levels
 - **Plan-then-resolve rounds**: everyone locks in a shot or teleport at the same time, then the round plays out
 - **Physics-based projectiles**: Realistic trajectory with wind effects
 - **Dynamic landscape**: Destructible terrain

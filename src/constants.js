@@ -4,10 +4,10 @@
 /**
  * Game version - updated automatically by update-version.js
  */
-export const GAME_VERSION = '20261221-0004';
+export const GAME_VERSION = '20261221-0945';
 
 /**
- * Team/Player color definitions (up to 6 players: the human and 5 CPU players)
+ * Team/Player color definitions: one per player, up to MAX_PLAYERS in core/settings.js
  * Provides both hex format (for Phaser graphics) and CSS format (for text styling)
  */
 export const TEAM_COLORS = {

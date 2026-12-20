@@ -1,7 +1,7 @@
 # Single Player + CPU Players: Plan-then-Resolve Rounds
 
 ## Summary
-Change from 2 to 4 local players taking turns to **one human player against 1 to 5 CPU players**, playing in rounds with two phases:
+Change from 2 to 4 local players taking turns to **one human player against multiple CPU players**, playing in rounds with two phases:
 1. **Planning**: everyone aims at the same time, against the same terrain and wind, and locks in one action (a shot or a teleport). Nothing flies yet.
 2. **Resolution**: once everyone has locked in, or the round timer runs out, the actions play out one after another while everyone watches, with the camera following each shot.
 
@@ -38,7 +38,7 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
 ## Proposed Model
 | Aspect | Current | New |
 |--------|---------|-----|
-| Players | 2 to 4 humans | 1 human + 1 to 5 CPU players |
+| Players | 2 to 4 humans | 1 human + multiple CPU players |
 | Who can act | Only the current player | Everyone, during the planning phase |
 | When actions happen | Immediately, on your turn | Locked in during planning, played out during resolution |
 | Timer | Per player | One planning countdown per round |
@@ -48,13 +48,14 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
 
 ## Game Setup
 - **Configuration form**: rounds, planning time (the current turn time setting, renamed), wind variation, gravity.
-- **Players form**: the human's name, the number of CPU opponents (1 to 5), and one **game difficulty from 1 to 5** (default 3). Keeping who plays on one form should carry over naturally to online multiplayer later.
-- **Team colours**: blue, yellow, orange, green, purple and pink, for up to 6 players.
+- **Players form**: the human's name, the number of CPU opponents (up to `MAX_CPUS` in `src/core/settings.js`), and one **game difficulty from 1 to 5** (default 3). Keeping who plays on one form should carry over naturally to online multiplayer later.
+- **Team colours**: one per player (blue, yellow, orange, green, purple and pink so far), in `TEAM_COLORS` in `src/constants.js`. A unit test checks there's one for every player `MAX_CPUS` allows.
 - **CPU names and skill**: a name from a fixed list followed straight away by the robot emoji, for example "Hal🤖" or "Vader🤖". Each name in the list has its own **skill level** from 1 to 5, judged by how menacing the character is: a toaster or a friendly droid is a 1, Palpatine is a 5. A CPU plays at its name's level, so its name tells the human what they're up against. Each CPU's level is shown alongside its name in the panels.
   - Terms: **difficulty** is the human's game setting; **level** is a CPU's skill. They use the same 1 to 5 scale.
   - The CPUs for a game are chosen so that **the average of their levels equals the game difficulty exactly**. With 3 CPUs at game difficulty 3, that might be levels 3, 3 and 3, or 1, 3 and 5, or 2, 3 and 4. With one CPU, it is always a name whose level equals the game difficulty.
-  - How to choose (`chooseCpuPlayers` in core): list every combination of levels, one per CPU, whose total is the number of CPUs times the game difficulty; pick one combination at random; then pick a random unused name at each level. There are at most 3,125 combinations (5 levels for 5 CPUs), so listing them all is simple and every valid mix has a fair chance.
-  - Every level needs at least 5 names, so that game difficulty 1 or 5 with 5 CPUs (which needs five names at that level) always works. A unit test checks this, and more names per level gives more variety.
+  - How to choose (`chooseCpuPlayers` in core): list every combination of levels, one per CPU, whose total is the number of CPUs times the game difficulty; pick one combination at random; then pick a random unused name at each level. There are 5 to the power of the number of CPUs combinations (3,125 for 5 CPUs), so listing them all is simple and every valid mix has a fair chance.
+  - If the names can't make an exact match (for example after names are removed from the list), it logs an error and carries on with the nearest set: the average closest to the game difficulty, and fewer CPUs only if there aren't enough names at all. A game always starts.
+  - Every level needs at least `MAX_CPUS` names, so that game difficulty 1 or 5 with the most CPUs (which needs that many names at one level) always works. A unit test checks this, and more names per level gives more variety.
   - The list lives in `src/core/cpuNames.js` as `{ name, level }` entries: robots, computers and characters from sci-fi books, comics and films, plus a few joke names.
   - Pick without repeats, so no two CPUs in a game share a name, and skip any name matching the human's.
   - Keep names to about 10 characters so the panels stay tidy. The emoji is drawn with each system's emoji font and is wider than a letter in the panels' monospace font, so allow a little extra width for CPU rows.
@@ -107,7 +108,7 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 4. **Floating damage numbers** (such as "−24") appear over turrets as they're hit.
 5. Turret falls and collapses are applied after each impact, as today.
 6. **Every locked-in shot fires**, even if its player is destroyed by an earlier shot in the same resolution. Everyone committed at the same time, so it's fairest, and it allows dramatic last shots.
-7. At the end, an optional one-line summary of the round, for example "Hal🤖 destroyed Ava🤖".
+7. At the end, a summary of up to three lines: who destroyed whom, then the biggest hits, for example "Hal🤖 destroyed Ava🤖" and "Pat hit Hal🤖 for 12". Lines about the human are always kept. It shows for 1 second plus 1 second per line, then the next round's planning starts.
 
 Presentation:
 - The whole resolution is simulated up front when it starts, which is deterministic. Playback overlaps the shots: each launches when the one before is about halfway through its flight, and the camera follows one shot at a time, zooming out mid-flight and back in for the impact. The rules still resolve shots one at a time, so a later shot can occasionally be seen passing through terrain that an earlier one is about to remove.

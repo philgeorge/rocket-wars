@@ -28,6 +28,12 @@ import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurr
  */
 
 /**
+ * When a CPU will lock in during planning, and what it will do (null until it has terrain to
+ * aim at).
+ * @typedef {{ lockAt: number, action: PlannedAction|null }} CpuPlan
+ */
+
+/**
  * One thing that happens during a round's resolution, in the order it happens.
  * @typedef {{ type: 'teleport', playerKey: string, chunkIndex: number, fromX: number, fromY: number, toX: number, toY: number }
  *   | { type: 'teleport-blocked', playerKey: string, chunkIndex: number }

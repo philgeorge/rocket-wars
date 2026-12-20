@@ -60,6 +60,25 @@ describe('chooseCpuPlayers', () => {
             assert.ok(cpus.every(cpu => cpu.name !== 'Hal'));
         }
     });
+    it('warns and uses the nearest mix when the names cannot average the difficulty', () => {
+        const names = [{ name: 'Hal', level: 3 }, { name: 'Ava', level: 3 }, { name: 'Roy', level: 4 }];
+        const warnings = [];
+        const cpus = chooseCpuPlayers(2, 5, createSeededRandom(1), '', /** @type {any} */ (names), message => warnings.push(message));
+        assert.deepEqual(cpus.map(cpu => cpu.level).sort(), [3, 4]);
+        assert.equal(warnings.length, 1);
+    });
+    it('uses fewer CPUs when there are not enough names', () => {
+        const names = [{ name: 'Hal', level: 3 }];
+        const warnings = [];
+        const cpus = chooseCpuPlayers(3, 3, createSeededRandom(1), '', /** @type {any} */ (names), message => warnings.push(message));
+        assert.deepEqual(cpus.map(cpu => cpu.name), ['Hal']);
+        assert.equal(warnings.length, 1);
+    });
+    it('does not warn when it matches exactly', () => {
+        const warnings = [];
+        chooseCpuPlayers(5, 5, createSeededRandom(1), '', undefined, message => warnings.push(message));
+        assert.equal(warnings.length, 0);
+    });
     it('gives every valid level mix a chance', () => {
         const random = createSeededRandom(3);
         const mixes = new Set();

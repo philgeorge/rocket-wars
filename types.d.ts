@@ -35,8 +35,8 @@ declare global {
     phase: 'planning' | 'resolving' | null;
     planningStartTime: number | null;
     planningTimeLimit: number; // Seconds
-    lockedActions: Record<string, any>;
-    cpuPlans: Record<string, any>;
+    lockedActions: Record<string, import('./src/core/rounds.js').LockedAction>;
+    cpuPlans: Record<string, import('./src/core/rounds.js').CpuPlan>;
 
     // Teleport state management
     teleportMode: boolean; // True while the human is choosing where to teleport

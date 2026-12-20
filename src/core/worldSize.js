@@ -9,9 +9,13 @@
 import { flightConditions, simulateShot } from './trajectory.js';
 import { CHUNK_WIDTH, TURRET_HEIGHT_ABOVE_CHUNK } from './terrain.js';
 
-/** Player counts where the world is one reach wide, and two reaches wide (the most). */
-export const FEWEST_PLAYERS = 2;
-export const MOST_PLAYERS = 10;
+/**
+ * Points on the world-width scale, not limits on how many can play (that's MAX_CPUS in
+ * settings.js): the world is one reach wide at this many players or fewer...
+ */
+const ONE_REACH_PLAYERS = 2;
+/** ...and two reaches wide (the most) at this many or more. */
+const TWO_REACH_PLAYERS = 10;
 
 /** Roughly how wide each flat stretch or mountain of the landscape is, in pixels. */
 export const LANDSCAPE_SECTION_WIDTH = 550;
@@ -43,8 +47,8 @@ export function shotReach(gravitySetting) {
  * @returns {number} Pixels
  */
 export function worldWidthFor(numPlayers, gravitySetting) {
-    const players = Math.max(FEWEST_PLAYERS, Math.min(MOST_PLAYERS, numPlayers));
-    const reaches = 1 + (players - FEWEST_PLAYERS) / (MOST_PLAYERS - FEWEST_PLAYERS);
+    const players = Math.max(ONE_REACH_PLAYERS, Math.min(TWO_REACH_PLAYERS, numPlayers));
+    const reaches = 1 + (players - ONE_REACH_PLAYERS) / (TWO_REACH_PLAYERS - ONE_REACH_PLAYERS);
     return Math.round((shotReach(gravitySetting) * reaches) / CHUNK_WIDTH) * CHUNK_WIDTH;
 }
 

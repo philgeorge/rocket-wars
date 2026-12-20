@@ -1,12 +1,19 @@
 // core/settings.js
-// Game setup settings for one human against CPU players: the saved settings, reading older
-// saved settings, and turning settings into the configuration a game starts with.
+// Game setup settings for one human against CPU players: the saved settings, and turning
+// settings into the configuration a game starts with.
 // Plain JavaScript with no Phaser or browser dependencies (storage.js does the saving).
 
 import { chooseCpuPlayers, cpuDisplayName } from './cpu.js';
 
-/** Most CPU opponents in a game. */
+/**
+ * Most CPU opponents in a game. To raise it, also add team colours (TEAM_COLORS in
+ * src/constants.js) and CPU names (at least this many at each level, in cpuNames.js); unit
+ * tests check both.
+ */
 export const MAX_CPUS = 5;
+
+/** Most players in a game: the human and the CPUs. */
+export const MAX_PLAYERS = MAX_CPUS + 1;
 
 /** Default name for the human player. */
 export const DEFAULT_PLAYER_NAME = 'Player';
@@ -49,23 +56,17 @@ function wholeInRange(value, min, max, fallback) {
 }
 
 /**
- * Read saved settings, filling in defaults and fixing out-of-range values. Older saved
- * settings (several player names, numPlayers, turnTime) still load: player 1's name becomes
- * the human's name, the old turn time becomes the planning time, and the difficulty defaults
- * to 3.
+ * Read saved settings, filling in defaults and fixing out-of-range values.
  * @param {any} saved - Parsed saved settings, or null
  * @returns {GameSettings}
  */
 export function normaliseSettings(saved) {
     const raw = saved && typeof saved === 'object' ? saved : {};
-    const legacyName = raw.playerNames?.player1;
-    const name = typeof raw.playerName === 'string' ? raw.playerName
-        : typeof legacyName === 'string' && !/^Player \d$/.test(legacyName) ? legacyName : '';
-    const legacyCpus = raw.numPlayers !== undefined ? Number(raw.numPlayers) - 1 : undefined;
+    const name = typeof raw.playerName === 'string' ? raw.playerName : '';
     return {
-        numCpus: wholeInRange(raw.numCpus ?? legacyCpus, 1, MAX_CPUS, DEFAULT_SETTINGS.numCpus),
+        numCpus: wholeInRange(raw.numCpus, 1, MAX_CPUS, DEFAULT_SETTINGS.numCpus),
         rounds: wholeInRange(raw.rounds, 2, 20, DEFAULT_SETTINGS.rounds),
-        planningTime: wholeInRange(raw.planningTime ?? raw.turnTime, 10, 60, DEFAULT_SETTINGS.planningTime),
+        planningTime: wholeInRange(raw.planningTime, 10, 60, DEFAULT_SETTINGS.planningTime),
         windVariation: wholeInRange(raw.windVariation, 0, 100, DEFAULT_SETTINGS.windVariation),
         gravity: wholeInRange(raw.gravity, 20, 100, DEFAULT_SETTINGS.gravity),
         playerName: name.trim().slice(0, 10),
@@ -78,15 +79,16 @@ export function normaliseSettings(saved) {
  * fields the scene still reads (numPlayers, playerNames).
  * @param {GameSettings} settings
  * @param {import('./random.js').RandomSource} [random=Math.random]
+ * @param {(message: string) => void} [warn] - Told when the CPUs can't match the settings exactly
  * @returns {GameSettings & {
  *   numPlayers: number,
  *   players: Array<{kind: 'human'|'cpu', name: string, level?: number}>,
  *   playerNames: Record<string, string>
  * }}
  */
-export function buildGameConfig(settings, random = Math.random) {
+export function buildGameConfig(settings, random = Math.random, warn = () => {}) {
     const humanName = settings.playerName.trim() || DEFAULT_PLAYER_NAME;
-    const cpus = chooseCpuPlayers(settings.numCpus, settings.difficulty, random, humanName);
+    const cpus = chooseCpuPlayers(settings.numCpus, settings.difficulty, random, humanName, undefined, warn);
     /** @type {Array<{kind: 'human'|'cpu', name: string, level?: number}>} */
     const players = [
         { kind: 'human', name: humanName },

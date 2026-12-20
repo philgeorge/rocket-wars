@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSeededRandom } from '../../src/core/random.js';
-import { buildGameConfig, normaliseSettings, DEFAULT_SETTINGS } from '../../src/core/settings.js';
+import { buildGameConfig, normaliseSettings, DEFAULT_SETTINGS, MAX_PLAYERS } from '../../src/core/settings.js';
+import { PLAYER_TEAMS, TEAM_COLORS } from '../../src/constants.js';
 
 describe('normaliseSettings', () => {
     it('uses the defaults when nothing is saved', () => {
@@ -20,17 +21,12 @@ describe('normaliseSettings', () => {
         assert.equal(settings.difficulty, 1);
         assert.equal(settings.playerName, 'A very lon');
     });
-    it('reads older saved settings with several player names', () => {
-        const legacy = {
-            numPlayers: 4, rounds: 6, turnTime: 20, windVariation: 40, gravity: 80,
-            playerNames: { player1: 'Sam', player2: 'Alex', player3: '', player4: '' }
-        };
-        assert.deepEqual(normaliseSettings(legacy), {
-            numCpus: 3, rounds: 6, planningTime: 20, windVariation: 40, gravity: 80, playerName: 'Sam', difficulty: 3
-        });
-    });
-    it('treats an old default name as no name', () => {
-        assert.equal(normaliseSettings({ playerNames: { player1: 'Player 1' } }).playerName, '');
+});
+
+describe('player limits', () => {
+    it('has a team colour for every player', () => {
+        assert.ok(PLAYER_TEAMS.length >= MAX_PLAYERS);
+        assert.ok(PLAYER_TEAMS.every(team => TEAM_COLORS[team]));
     });
 });
 

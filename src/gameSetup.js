@@ -209,7 +209,7 @@ function showPlayerNamesForm(settings, onGameStart) {
         saveGameConfig(finalSettings);
 
         // Choose this game's CPU players
-        const gameConfig = buildGameConfig(finalSettings);
+        const gameConfig = buildGameConfig(finalSettings, Math.random, error);
         info('Game config with players:', gameConfig);
 
         hideFormShowGame();

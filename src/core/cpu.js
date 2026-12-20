@@ -93,37 +93,51 @@ export function cpuDisplayName(name) {
 }
 
 /**
- * Every way to give `count` CPUs a level each (in order) so the levels average `difficulty`.
+ * Every way to give `count` CPUs a level each (in order) so the levels average `difficulty`,
+ * or every way at all without a difficulty.
  * @param {number} count
- * @param {number} difficulty
+ * @param {number} [difficulty]
  * @returns {Level[][]}
  */
-export function levelCombinations(count, difficulty) {
+export function levelCombinations(count, difficulty = undefined) {
     /** @type {Level[][]} */
     let combos = [[]];
     for (let i = 0; i < count; i++) {
         combos = combos.flatMap(combo => [1, 2, 3, 4, 5].map(level => [...combo, /** @type {Level} */ (level)]));
     }
+    if (difficulty === undefined) return combos;
     return combos.filter(combo => combo.reduce((sum, level) => sum + level, 0) === count * difficulty);
 }
 
 /**
  * Choose the CPU players for a game: their levels average the game difficulty exactly, no
- * two share a name, and none has the human's name.
- * @param {number} count - 1 to 5
+ * two share a name, and none has the human's name. If the names can't do that (say the list
+ * has been cut down), it warns and uses the nearest it can: the average closest to the
+ * difficulty, and fewer CPUs only if there aren't enough names.
+ * @param {number} count - How many CPUs
  * @param {number} difficulty - Game difficulty, 1 to 5
  * @param {import('./random.js').RandomSource} [random=Math.random]
  * @param {string} [humanName=''] - Left out of the names (case ignored)
  * @param {import('./cpuNames.js').CpuName[]} [names=CPU_NAMES]
+ * @param {(message: string) => void} [warn] - Told when it can't match exactly
  * @returns {import('./cpuNames.js').CpuName[]} In player order
  */
-export function chooseCpuPlayers(count, difficulty, random = Math.random, humanName = '', names = CPU_NAMES) {
+export function chooseCpuPlayers(count, difficulty, random = Math.random, humanName = '', names = CPU_NAMES, warn = () => {}) {
     const human = humanName.trim().toLowerCase();
     const available = names.filter(entry => entry.name.toLowerCase() !== human);
     const countAt = level => available.filter(entry => entry.level === level).length;
-    const combos = levelCombinations(count, difficulty).filter(combo =>
-        combo.every(level => combo.filter(l => l === level).length <= countAt(level)));
-    if (combos.length === 0) throw new Error(`No CPU names for ${count} CPUs at difficulty ${difficulty}`);
+    const possible = (/** @type {Level[]} */ combo) => combo.every(level => combo.filter(l => l === level).length <= countAt(level));
+
+    let combos = levelCombinations(count, difficulty).filter(possible);
+    if (combos.length === 0) {
+        const cpus = Math.min(count, available.length);
+        const all = levelCombinations(cpus).filter(possible);
+        const gap = (/** @type {Level[]} */ combo) => Math.abs(combo.reduce((sum, level) => sum + level, 0) - cpus * difficulty);
+        const nearest = Math.min(...all.map(gap));
+        combos = all.filter(combo => gap(combo) === nearest);
+        warn(`No CPU names for ${count} CPUs averaging level ${difficulty}: using ${cpus} CPUs as close to it as the names allow`);
+    }
+    if (combos.length === 0) return [];
 
     const chosen = [];
     for (const level of pickOne(combos, random)) {

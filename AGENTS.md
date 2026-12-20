@@ -1,6 +1,6 @@
 # Rocket Wars: guide for AI agents
 
-Browser artillery game for one human player against 1 to 5 CPU players, in plan-then-resolve rounds, built with Phaser 4 in plain JavaScript ES modules with JSDoc types. There is no build step: `index.html` loads `src/main.js` directly, and Phaser comes from a CDN (the npm package is only for type definitions). See [README.md](README.md) for an overview.
+Browser artillery game for one human player against multiple CPU players, in plan-then-resolve rounds, built with Phaser 4 in plain JavaScript ES modules with JSDoc types. There is no build step: `index.html` loads `src/main.js` directly, and Phaser comes from a CDN (the npm package is only for type definitions). See [README.md](README.md) for an overview.
 
 ## Commands
 
