@@ -47,11 +47,10 @@ function initializeFormHandlers(onGameStart) {
     const roundsValue = document.getElementById('rounds-value');
     const planningTimeSlider = /** @type {HTMLInputElement} */ (document.getElementById('planning-time'));
     const planningTimeValue = document.getElementById('planning-time-value');
-    const numCpusSelect = /** @type {HTMLSelectElement} */ (document.getElementById('num-cpus'));
     const gameVersionInfo = document.getElementById('game-version-info');
     
     if (!form || !windVariationSlider || !windVariationValue || !gravitySlider || !gravityValue || 
-        !planningTimeSlider || !planningTimeValue || !roundsSlider || !roundsValue || !numCpusSelect) {
+        !planningTimeSlider || !planningTimeValue || !roundsSlider || !roundsValue) {
         error('Could not find required form elements');
         return;
     }
@@ -63,7 +62,6 @@ function initializeFormHandlers(onGameStart) {
     
     // Load saved configuration and set form values
     const savedConfig = loadGameConfig();
-    numCpusSelect.value = savedConfig.numCpus.toString();
     roundsSlider.value = savedConfig.rounds.toString();
     planningTimeSlider.value = savedConfig.planningTime.toString();
     windVariationSlider.value = savedConfig.windVariation.toString();
@@ -91,11 +89,10 @@ function initializeFormHandlers(onGameStart) {
     form.addEventListener('submit', (e) => {
         e.preventDefault();
         
-        // Update only this form's values, keeping the saved name and difficulty
+        // Update only this form's values, keeping the saved players settings
         const currentConfig = loadGameConfig();
         const gameConfig = {
             ...currentConfig,
-            numCpus: parseInt(numCpusSelect.value),
             rounds: parseInt(roundsSlider.value),
             planningTime: parseInt(planningTimeSlider.value),
             windVariation: parseInt(windVariationSlider.value),
@@ -153,7 +150,7 @@ export function showFormHideGame() {
 }
 
 /**
- * Show the player form: the human's name and the game difficulty
+ * Show the players form: the human's name, how many CPU opponents and the game difficulty
  * @param {import('./core/settings.js').GameSettings} settings - Settings from the configuration form
  * @param {Function} onGameStart - Called with the game configuration when the game starts
  */
@@ -162,11 +159,12 @@ function showPlayerNamesForm(settings, onGameStart) {
     const playerNamesFormContainer = document.getElementById('player-names-form-container');
     const playerNamesForm = document.getElementById('player-names-form');
     const nameInput = /** @type {HTMLInputElement} */ (document.getElementById('player-name'));
+    const numCpusSelect = /** @type {HTMLSelectElement} */ (document.getElementById('num-cpus'));
     const difficultySlider = /** @type {HTMLInputElement} */ (document.getElementById('difficulty'));
     const difficultyValue = document.getElementById('difficulty-value');
 
-    if (!configFormContainer || !playerNamesFormContainer || !playerNamesForm || !nameInput || !difficultySlider || !difficultyValue) {
-        error('Could not find required player form elements');
+    if (!configFormContainer || !playerNamesFormContainer || !playerNamesForm || !nameInput || !numCpusSelect || !difficultySlider || !difficultyValue) {
+        error('Could not find required players form elements');
         return;
     }
 
@@ -174,6 +172,7 @@ function showPlayerNamesForm(settings, onGameStart) {
     playerNamesFormContainer.style.display = 'flex';
 
     nameInput.value = settings.playerName;
+    numCpusSelect.value = settings.numCpus.toString();
     difficultySlider.value = settings.difficulty.toString();
     difficultyValue.textContent = difficultyText(settings.difficulty);
 
@@ -198,6 +197,7 @@ function showPlayerNamesForm(settings, onGameStart) {
         const finalSettings = {
             ...settings,
             playerName: nameInput.value.trim(),
+            numCpus: parseInt(numCpusSelect.value),
             difficulty: parseInt(difficultySlider.value)
         };
         saveGameConfig(finalSettings);

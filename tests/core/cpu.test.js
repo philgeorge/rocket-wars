@@ -5,6 +5,7 @@ import {
     levelCombinations, plannedLockInTime, targetWeights, updateAimError, CPU_SKILL, LOCK_IN_WINDOWS
 } from '../../src/core/cpu.js';
 import { CPU_NAMES } from '../../src/core/cpuNames.js';
+import { MAX_CPUS } from '../../src/core/settings.js';
 import { createSeededRandom } from '../../src/core/random.js';
 import { gunTipPosition } from '../../src/core/players.js';
 import { flightConditions, simulateShot } from '../../src/core/trajectory.js';
@@ -14,9 +15,9 @@ const sum = (values) => values.reduce((a, b) => a + b, 0);
 const RAD = 180 / Math.PI;
 
 describe('CPU names', () => {
-    it('has at least 3 names at every level, so 3 CPUs at difficulty 1 or 5 always works', () => {
+    it('has at least 5 names at every level, so 5 CPUs at difficulty 1 or 5 always works', () => {
         for (const level of [1, 2, 3, 4, 5]) {
-            assert.ok(CPU_NAMES.filter(entry => entry.level === level).length >= 3, `level ${level}`);
+            assert.ok(CPU_NAMES.filter(entry => entry.level === level).length >= MAX_CPUS, `level ${level}`);
         }
     });
     it('has no repeated names', () => {
@@ -38,7 +39,7 @@ describe('chooseCpuPlayers', () => {
     });
     it('chooses names whose levels average the game difficulty exactly, without repeats', () => {
         const random = createSeededRandom(1);
-        for (let count = 1; count <= 3; count++) {
+        for (let count = 1; count <= MAX_CPUS; count++) {
             for (let difficulty = 1; difficulty <= 5; difficulty++) {
                 for (let game = 0; game < 20; game++) {
                     const cpus = chooseCpuPlayers(count, difficulty, random);

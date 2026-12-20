@@ -14,7 +14,7 @@ describe('normaliseSettings', () => {
     });
     it('keeps values within their ranges', () => {
         const settings = normaliseSettings({ numCpus: 9, rounds: 1, planningTime: 'x', difficulty: 0, playerName: '  A very long name  ' });
-        assert.equal(settings.numCpus, 3);
+        assert.equal(settings.numCpus, 5);
         assert.equal(settings.rounds, 2);
         assert.equal(settings.planningTime, DEFAULT_SETTINGS.planningTime);
         assert.equal(settings.difficulty, 1);
@@ -35,6 +35,12 @@ describe('normaliseSettings', () => {
 });
 
 describe('buildGameConfig', () => {
+    it('supports up to 5 CPU opponents', () => {
+        const config = buildGameConfig({ ...DEFAULT_SETTINGS, numCpus: 5, difficulty: 5 }, createSeededRandom(3));
+        assert.equal(config.numPlayers, 6);
+        assert.ok(config.players.slice(1).every(cpu => cpu.level === 5));
+        assert.equal(new Set(config.players.map(player => player.name)).size, 6);
+    });
     it('adds the human and CPU players, plus the fields the scene still reads', () => {
         const config = buildGameConfig({ ...DEFAULT_SETTINGS, numCpus: 3, planningTime: 25, playerName: 'Pat', difficulty: 2 }, createSeededRandom(1));
         assert.equal(config.numPlayers, 4);

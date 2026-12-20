@@ -104,7 +104,7 @@ export function levelCombinations(count, difficulty) {
 /**
  * Choose the CPU players for a game: their levels average the game difficulty exactly, no
  * two share a name, and none has the human's name.
- * @param {number} count - 1 to 3
+ * @param {number} count - 1 to 5
  * @param {number} difficulty - Game difficulty, 1 to 5
  * @param {import('./random.js').RandomSource} [random=Math.random]
  * @param {string} [humanName=''] - Left out of the names (case ignored)

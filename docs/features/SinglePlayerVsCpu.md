@@ -1,7 +1,7 @@
 # Single Player + CPU Players: Plan-then-Resolve Rounds
 
 ## Summary
-Change from 2 to 4 local players taking turns to **one human player against 1 to 3 CPU players**, playing in rounds with two phases:
+Change from 2 to 4 local players taking turns to **one human player against 1 to 5 CPU players**, playing in rounds with two phases:
 1. **Planning**: everyone aims at the same time, against the same terrain and wind, and locks in one action (a shot or a teleport). Nothing flies yet.
 2. **Resolution**: once everyone has locked in, or the round timer runs out, the actions play out one after another while everyone watches, with the camera following each shot.
 
@@ -38,7 +38,7 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
 ## Proposed Model
 | Aspect | Current | New |
 |--------|---------|-----|
-| Players | 2 to 4 humans | 1 human + 1 to 3 CPU players |
+| Players | 2 to 4 humans | 1 human + 1 to 5 CPU players |
 | Who can act | Only the current player | Everyone, during the planning phase |
 | When actions happen | Immediately, on your turn | Locked in during planning, played out during resolution |
 | Timer | Per player | One planning countdown per round |
@@ -47,13 +47,14 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
 | Next round | After the last player has had a turn | After the resolution finishes |
 
 ## Game Setup
-- **Configuration form**: number of CPU players (1 to 3), rounds, planning time (the current turn time setting, renamed), wind variation, gravity.
-- **Players form**: the human's name, plus one **game difficulty from 1 to 5** (default 3).
+- **Configuration form**: rounds, planning time (the current turn time setting, renamed), wind variation, gravity.
+- **Players form**: the human's name, the number of CPU opponents (1 to 5), and one **game difficulty from 1 to 5** (default 3). Keeping who plays on one form should carry over naturally to online multiplayer later.
+- **Team colours**: blue, yellow, orange, green, purple and pink, for up to 6 players.
 - **CPU names and skill**: the robot emoji, a space, then a name from a fixed list, for example "🤖 Hal" or "🤖 Vader". Each name in the list has its own **skill level** from 1 to 5, judged by how menacing the character is: a toaster or a friendly droid is a 1, Palpatine is a 5. A CPU plays at its name's level, so its name tells the human what they're up against. Each CPU's level is shown alongside its name in the panels.
   - Terms: **difficulty** is the human's game setting; **level** is a CPU's skill. They use the same 1 to 5 scale.
   - The CPUs for a game are chosen so that **the average of their levels equals the game difficulty exactly**. With 3 CPUs at game difficulty 3, that might be levels 3, 3 and 3, or 1, 3 and 5, or 2, 3 and 4. With one CPU, it is always a name whose level equals the game difficulty.
-  - How to choose (`chooseCpuPlayers` in core): list every combination of levels, one per CPU, whose total is the number of CPUs times the game difficulty; pick one combination at random; then pick a random unused name at each level. There are at most 125 combinations (5 levels for 3 CPUs), so listing them all is simple and every valid mix has a fair chance.
-  - Every level needs at least 3 names, so that game difficulty 1 or 5 with 3 CPUs (which needs three names at that level) always works. A unit test checks this, and more names per level gives more variety.
+  - How to choose (`chooseCpuPlayers` in core): list every combination of levels, one per CPU, whose total is the number of CPUs times the game difficulty; pick one combination at random; then pick a random unused name at each level. There are at most 3,125 combinations (5 levels for 5 CPUs), so listing them all is simple and every valid mix has a fair chance.
+  - Every level needs at least 5 names, so that game difficulty 1 or 5 with 5 CPUs (which needs five names at that level) always works. A unit test checks this, and more names per level gives more variety.
   - The list lives in `src/core/cpuNames.js` as `{ name, level }` entries: robots, computers and characters from sci-fi books, comics and films, plus a few joke names.
   - Pick without repeats, so no two CPUs in a game share a name, and skip any name matching the human's.
   - Keep names to about 10 characters so the panels stay tidy. The emoji is drawn with each system's emoji font and is wider than a letter in the panels' monospace font, so allow a little extra width for CPU rows.
@@ -98,7 +99,7 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
 Presentation:
 - The whole resolution is simulated up front when it starts, which is deterministic, so the game knows which shots miss. Misses can play faster (for example at 3× speed) and hits at normal speed.
 - A tap or key press speeds up or skips the rest of the resolution. Online, this would be local only: it doesn't affect anyone else.
-- Aim to keep a resolution under about 10 seconds with four players.
+- Aim to keep a resolution under about 10 seconds with four players, and not much longer with six.
 
 ## State Changes
 Remove:
@@ -211,7 +212,7 @@ Settled before building (previously open questions):
 | Risk | Impact | Mitigation |
 |------|--------|------------|
 | Simulated and played-back flight differ | Shots look wrong | Play back the core timeline instead of re-simulating in Phaser |
-| Resolution feels slow with four players | Player experience | Faster misses, tap to skip, about 10 seconds as a target |
+| Resolution feels slow with four to six players | Player experience | Faster misses, tap to skip, about 10 seconds as a target |
 | Leftover references to `currentPlayerIndex` | Logic errors | Remove the field outright so any leftover use fails loudly |
 | Losing the chance to dodge feels less dynamic | Player experience | Teleports resolve first, so a teleport is a planned dodge |
 | CPU players too easy or too hard | Player experience | Game difficulty 1 to 5, a skill table to tune in play-testing, and names that can be moved between levels |

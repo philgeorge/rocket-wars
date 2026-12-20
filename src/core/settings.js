@@ -5,13 +5,16 @@
 
 import { chooseCpuPlayers, cpuDisplayName } from './cpu.js';
 
+/** Most CPU opponents in a game. */
+export const MAX_CPUS = 5;
+
 /** Default name for the human player. */
 export const DEFAULT_PLAYER_NAME = 'Player';
 
 /**
  * Settings chosen on the setup forms and saved between visits.
  * @typedef {Object} GameSettings
- * @property {number} numCpus - CPU opponents, 1 to 3
+ * @property {number} numCpus - CPU opponents, 1 to MAX_CPUS
  * @property {number} rounds
  * @property {number} planningTime - Seconds per round
  * @property {number} windVariation - Percentage, 0 to 100
@@ -60,7 +63,7 @@ export function normaliseSettings(saved) {
         : typeof legacyName === 'string' && !/^Player \d$/.test(legacyName) ? legacyName : '';
     const legacyCpus = raw.numPlayers !== undefined ? Number(raw.numPlayers) - 1 : undefined;
     return {
-        numCpus: wholeInRange(raw.numCpus ?? legacyCpus, 1, 3, DEFAULT_SETTINGS.numCpus),
+        numCpus: wholeInRange(raw.numCpus ?? legacyCpus, 1, MAX_CPUS, DEFAULT_SETTINGS.numCpus),
         rounds: wholeInRange(raw.rounds, 2, 20, DEFAULT_SETTINGS.rounds),
         planningTime: wholeInRange(raw.planningTime ?? raw.turnTime, 10, 60, DEFAULT_SETTINGS.planningTime),
         windVariation: wholeInRange(raw.windVariation, 0, 100, DEFAULT_SETTINGS.windVariation),
