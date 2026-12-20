@@ -32,7 +32,7 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 
 ## Direction
 
-- Next feature: one human player against CPU players acting at the same time in timed rounds. See [docs/features/SinglePlayerWithSimultaneousAI.md](docs/features/SinglePlayerWithSimultaneousAI.md). The current sequential turn code (`turnManager.js`, `turnFlow.js`) will be replaced by it, so avoid investing in that code.
-- Projectiles currently fly with Arcade physics. Moving trajectory maths into `src/core` (so CPU players can simulate shots) is planned: discuss it before changing how shots behave.
+- Next feature: one human player against CPU players in plan-then-resolve rounds (everyone locks in an action at the same time, then the actions play out in order). See [docs/features/SinglePlayerWithSimultaneousAI.md](docs/features/SinglePlayerWithSimultaneousAI.md). The current sequential turn code (`turnManager.js`, `turnFlow.js`) will be replaced by it, so avoid investing in that code.
+- Projectiles currently fly with Arcade physics. Moving trajectory maths into `src/core` is the next step and a prerequisite for that feature (resolution playback and CPU aiming both depend on it): discuss it before changing how shots behave.
 - Long term the game needs a server, so GitHub Pages hosting is temporary.
 - Other design notes: [docs/GameDesignDocument.md](docs/GameDesignDocument.md) and [docs/features/](docs/features).

@@ -1,27 +1,32 @@
-# Single Player + Immediate-Action AI Rounds
+# Single Player + CPU Players: Plan-then-Resolve Rounds
 
 ## Summary
-Change from 2 to 4 local players taking turns to **one human player against 1 to 3 CPU players**, all acting within a shared, timed round. Actions (fire or teleport) happen as soon as they are chosen: there is **no planning phase** and launches are **not synchronised**. A round ends when its time limit has passed *and* no projectiles are in flight, or earlier once every living player has acted and every projectile has landed. This is a step towards online play (humans, remote players and CPU players together) and simplifies the local flow.
+Change from 2 to 4 local players taking turns to **one human player against 1 to 3 CPU players**, playing in rounds with two phases:
+1. **Planning**: everyone aims at the same time, against the same terrain and wind, and locks in one action (a shot or a teleport). Nothing flies yet.
+2. **Resolution**: once everyone has locked in, or the round timer runs out, the actions play out one after another while everyone watches, with the camera following each shot.
+
+Planning in parallel keeps the game moving (no waiting for other players' turns), and resolving in sequence makes each round easy to follow and exciting to watch. The same model suits future online play: a server only has to collect each player's locked-in action and share them, then every browser runs the same deterministic resolution, so network lag doesn't affect who wins.
 
 ## Goals
-- Remove per-player turn sequencing (`currentPlayerIndex`) for local play.
-- Allow several projectiles in flight at once, launched at any time before the round timer runs out.
-- Keep the human's experience responsive: firing is instant, with no waiting for CPU players.
-- Make CPU players feel human: they close in on a target over several rounds, still miss sometimes, and have a difficulty setting each.
-- Keep the round rules in `src/core` with unit tests, so they can later run on a server (see [AGENTS.md](../../AGENTS.md)).
+- Remove per-player turn sequencing (`currentPlayerIndex`).
+- No waiting: everyone plans at once, so a round takes about the planning time plus a few seconds of resolution.
+- Rounds that are easy to follow without extra interface: the resolution shows every shot.
+- Fairness: everyone aims at the same snapshot of terrain and wind, and reaction speed doesn't matter.
+- CPU players that feel human: they close in on a target over several rounds, still miss sometimes, and have a difficulty setting each.
+- Keep the round rules in `src/core` with unit tests, so a server can later run them too (see [AGENTS.md](../../AGENTS.md)).
 - Keep the existing damage and terrain destruction rules.
 - Fully retire the sequential turn system (no feature flag fallback).
 
 ## Non-Goals
-- Networking or remote players.
-- Replays or deterministic lockstep guarantees (though seeded random sources keep this possible).
+- Networking or remote players (but keep the round model ready for it).
 - New abilities beyond firing and teleporting.
 - CPU players teleporting or passing (v1 CPU players always fire once per round).
+- A mini-map or off-screen projectile indicators: nothing flies during planning, and the resolution camera follows each shot. Revisit after play-testing if aiming at distant opponents is hard on phones.
 
 ## Prerequisite: Trajectory Simulation in `src/core`
-CPU players aim by simulating candidate shots before firing, which can't be done while flight only exists inside Phaser's Arcade physics. Before this feature:
+Resolution replays locked-in shots in order, CPU players aim by simulating candidate shots, and a server would need to compute the same results. All of this needs deterministic flight outside Phaser's Arcade physics. Before this feature:
 - Add a core function that steps a projectile through gravity, wind and air resistance and reports where it lands (terrain, turret or out of bounds), using the existing `src/core/terrain.js` and `src/core/damage.js` collision rules.
-- Fly live projectiles with the same function, so a CPU's simulated shot and the real one match.
+- Fly every projectile with it, so what a CPU simulates, what the resolution shows and what a server would compute all match.
 - Tune it to match how shots feel today, and compare side by side with the Arcade version before switching over.
 - Performance: a CPU trying about 200 candidate shots of about 300 steps each is roughly 60,000 cheap steps, a few milliseconds per round. Spread the work across frames if it ever shows up.
 
@@ -38,14 +43,15 @@ CPU players aim by simulating candidate shots before firing, which can't be done
 | Aspect | Current | New |
 |--------|---------|-----|
 | Players | 2 to 4 humans | 1 human + 1 to 3 CPU players |
-| Who can act | Only the current player | Every living player, until the round ends |
-| Timer | Per player | One countdown per round |
-| Wind | Changes every turn | Changes once per round, at the start |
-| Projectiles in flight | Usually 0 or 1 | Several at once |
-| Next round | After the last player has had a turn | When the timer has run out and nothing is in flight, or early once everyone has acted and everything has landed |
+| Who can act | Only the current player | Everyone, during the planning phase |
+| When actions happen | Immediately, on your turn | Locked in during planning, played out during resolution |
+| Timer | Per player | One planning countdown per round |
+| Wind | Changes every turn | Changes once per round, at the start of planning |
+| Projectiles in flight | Usually 0 or 1 | One at a time, during resolution |
+| Next round | After the last player has had a turn | After the resolution finishes |
 
 ## Game Setup
-- **Configuration form**: number of CPU players (1 to 3), rounds, round time (the current turn time setting, renamed), wind variation, gravity.
+- **Configuration form**: number of CPU players (1 to 3), rounds, planning time (the current turn time setting, renamed), wind variation, gravity.
 - **Players form**: the human's name, plus a difficulty for each CPU player: **Easy**, **Normal** or **Hard**, set separately per CPU.
 - **CPU names**: the robot emoji, a space, then a first name picked at random from a fixed list of about 30, for example "🤖 Hal" or "🤖 Ming". Each CPU's difficulty is shown alongside its name in the panels.
   - The list is first names only of robots, computers and characters from sci-fi books, comics and films. It is being curated separately and will live in `src/core/cpuNames.js`.
@@ -59,7 +65,27 @@ CPU players aim by simulating candidate shots before firing, which can't be done
   1. **Far from other bases**: weighted strongly, so bases spread across the map.
   2. **Low and flat**: favour lower chunks whose neighbours are a similar height, as the design document suggests.
 - Pick randomly among the best few candidates rather than always the single best, so games vary.
-- Teleporting (human only in v1) keeps using the existing base selection screen.
+
+## Planning Phase
+- Starts with the new wind shown and the camera centred on the human's turret. The human can then scroll freely.
+- The human aims as today (mouse, touch or keyboard). **Firing locks in the shot**: the angle and power are recorded, but nothing launches yet. Choosing a teleport destination locks in a teleport instead.
+- Each player gets **one** action per round. Once locked in, it can't be changed.
+- CPU players lock in after a random 0.5 to 2 second "thinking" delay (on Phaser's clock). They don't see what anyone else has locked in.
+- The player panel shows each player's status: **Planning**, **Locked in** or **Destroyed**.
+- Planning ends as soon as every living player has locked in, or when the planning timer runs out. A human who hasn't locked in by then does nothing that round.
+
+## Resolution Phase
+1. **Teleports first**: every locked-in teleport happens before any shot, so a teleport works as a dodge against shots aimed at your old position.
+2. **Then shots, one at a time, in resolution order** (see Open Questions). Each shot flies from its turret with the locked-in angle and power, the round's wind, and the terrain as earlier shots in the order have left it.
+3. The camera follows each shot, then pauses briefly on the impact.
+4. **Floating damage numbers** (such as "−24") appear over turrets as they're hit.
+5. Turret falls and collapses are applied after each impact, as today.
+6. At the end, an optional one-line summary of the round, for example "🤖 Hal destroyed 🤖 Ava".
+
+Presentation:
+- The whole resolution is simulated up front when it starts, which is deterministic, so the game knows which shots miss. Misses can play faster (for example at 3× speed) and hits at normal speed.
+- A tap or key press speeds up or skips the rest of the resolution. Online, this would be local only: it doesn't affect anyone else.
+- Aim to keep a resolution under about 10 seconds with four players.
 
 ## State Changes
 Remove:
@@ -67,25 +93,19 @@ Remove:
 - Logic that relies on `getCurrentPlayer()` to decide who may act
 
 Add:
-- `roundStartTime: number | null`: Phaser clock time when the round started, in milliseconds
-- `roundTimeLimit: number`: seconds (read the old `turnTime` setting if present)
-- `playerActions: { [playerKey: string]: PlayerActionState }`, reset each round
-- `players: { [playerKey: string]: { kind: 'human' | 'cpu', difficulty?: 'easy' | 'normal' | 'hard' } }`
+- `phase: 'planning' | 'resolving'`
+- `planningStartTime: number | null`: Phaser clock time when planning started, in milliseconds
+- `planningTimeLimit: number`: seconds (read the old `turnTime` setting if present)
+- `lockedActions: { [playerKey: string]: LockedAction }`, cleared each round
+- `players: { [playerKey: string]: { kind: 'human' | 'cpu', name: string, difficulty?: 'easy' | 'normal' | 'hard' } }`
 - `cpuMemory: { [playerKey: string]: CpuMemory }`: what each CPU remembers between rounds (see CPU Players)
 
 ```js
-/** @typedef {{ fired: boolean; teleported: boolean; lastActionAt: number|null }} PlayerActionState */
+/** @typedef {{ type: 'fire', angle: number, power: number, lockedAt: number } | { type: 'teleport', chunkIndex: number, lockedAt: number }} LockedAction */
 /** @typedef {{ targetKey: string|null; aimError: { angle: number; power: number } }} CpuMemory */
 ```
 
 Time comes from Phaser's clock (`scene.time.now`) and is passed into the core functions as `now`, so core stays free of timers and is easy to test. No `setInterval` anywhere.
-
-## Action Rules
-- Each player may take **one** action per round: fire or teleport. Teleporting uses up the round's action.
-- Adjusting aim (angle and power) is local to the human's screen until they fire.
-- The human may also do nothing; the round still ends when the timer runs out.
-- CPU players always fire once per round, after a random 0.5 to 2 second "thinking" delay (on Phaser's clock) so their launches are staggered and easy to follow.
-- Early round end: allowed once every living player has acted **and** every projectile has landed, but not before a minimum round time of 3 seconds, so fast CPU players don't rush the human.
 
 ## CPU Players
 
@@ -106,11 +126,13 @@ Each round, a CPU picks a random living opponent (the human or another CPU), wei
 
 ### Aiming: bracketing with random error
 CPU players close in on a target over several rounds like a human would, but can still miss once they've found the range:
-1. **Find the ideal shot**: simulate candidate angles and powers with the trajectory function, using the current wind, and keep the one that lands closest to the target. Recalculate every round, because the wind changes.
-2. **Aim error carried between rounds**: the CPU fires the ideal shot plus an aim error.
+1. **Find the ideal shot**: simulate candidate angles and powers with the trajectory function, using the round's wind and the terrain at the start of planning, and keep the one that lands closest to the target. Recalculate every round, because the wind changes.
+2. **Aim error carried between rounds**: the CPU locks in the ideal shot plus an aim error.
    - New target (or first shot): the error starts at a random value up to the difficulty's starting error.
    - Same target as last round: the error shrinks towards zero by the difficulty's correction rate. For example at 50%, half of last round's error remains.
 3. **Random wobble every shot**: add a small random error to angle and power on every shot, even when the aim error has shrunk to nothing. This is what lets a CPU mess up a shot it has already zeroed in on.
+
+Like the human, a CPU aims at the terrain as it is during planning, so shots earlier in the resolution order can still spoil its aim. That's fair, and part of the fun.
 
 Starting values, to tune in play-testing:
 
@@ -122,95 +144,88 @@ Starting values, to tune in play-testing:
 
 The core functions take a random source, so these behaviours can be unit tested with a seeded one.
 
-## Firing Flow (Human or CPU)
-1. Check the player is alive and hasn't acted this round (`canPlayerAct`).
-2. Launch the projectile immediately; don't wait for anyone else.
-3. Record the action: `playerActions[playerKey].fired = true`, `lastActionAt = now`.
-4. The round carries on until the end condition is met (see Round Lifecycle).
-
-## Teleport Flow
-- Uses the existing teleport mode, without checking whose turn it is.
-- Not allowed after firing in the same round.
-- Completing a teleport uses up the player's action for the round.
-- Only the human teleports in v1.
-
 ## Round Lifecycle
-1. **Start round** (`startRound(gameState, now, random)` in core):
-   - Increase `currentRound`, set `roundStartTime = now`, and reset `playerActions` for living players.
-   - Change the wind once with `updateWind`.
-   - Schedule each CPU's thinking delay, then its shot.
-2. **During the round**:
-   - Any player may act until `roundStartTime + roundTimeLimit`.
-   - Several projectiles can be in flight; `updateProjectiles` already loops over all of them.
-3. **End check** (`shouldEndRound(gameState, now, projectilesInFlight)` in core, checked every frame and when a projectile lands):
-   - The timer has run out and nothing is in flight, **or**
-   - every living player has acted, nothing is in flight, and the minimum round time has passed.
-4. **After the round**: remove players destroyed during the round, then check for the end of the game (`shouldGameEnd`), otherwise start the next round.
+1. **Start round** (`startRound(gameState, now, random)` in core): increase `currentRound`, change the wind once with `updateWind`, clear `lockedActions`, set `phase = 'planning'` and `planningStartTime = now`. Schedule each CPU's thinking delay and lock-in.
+2. **Lock in** (`lockInAction(gameState, playerKey, action, now)`): check the player is alive, still planning and hasn't locked in (`canPlayerAct`).
+3. **End of planning** (`shouldStartResolution(gameState, now)`): every living player has locked in, or the planning time has run out.
+4. **Resolve** (`resolveRound(gameState, terrain, random)` in core): apply teleports, then simulate each shot in resolution order with its damage, kills and terrain changes. Returns a timeline of events (teleports, flights, impacts, damage, falls, eliminations) for the scene to play back.
+5. **Play back** the timeline in the scene, as described in Resolution Phase.
+6. **After the round**: remove players destroyed during the round, then check for the end of the game (`shouldGameEnd`), otherwise start the next round.
 
-## Projectiles and Camera
-- `cleanupFinishedProjectile` calls the round end check instead of `scene.progressTurn`.
-- Each projectile already records its `firingTurret`, which credits kills and decides camera behaviour.
-- Camera:
-  - Don't pan or follow when CPU players fire.
-  - Leave the camera where the human scrolled it, except while their own projectile is in flight.
-  - Follow the human's projectile smoothly (the existing follow logic), and when it lands leave the camera where it ended, with no snap back.
-  - Decide this with `projectile.firingTurret.team === humanPlayerKey`, not `getCurrentPlayer()`.
+Computing the whole round in core and playing back its timeline keeps the rules and the presentation separate. It's also exactly what a server would do online: compute the timeline once and send it to every player.
+
+## Camera
+- Planning: starts centred on the human's turret, then the human can scroll freely.
+- Resolution: follows each shot in turn, pausing briefly on each impact.
+- No dependency on `getCurrentPlayer()`.
 
 ## Changes by File
 1. **`src/core/`** (new, with tests):
    - `trajectory.js`: the prerequisite above.
-   - `rounds.js`: `startRound`, `canPlayerAct`, `recordAction`, `allPlayersActed`, `roundTimeRemaining`, `shouldEndRound`.
+   - `rounds.js`: `startRound`, `canPlayerAct`, `lockInAction`, `shouldStartResolution`, `planningTimeRemaining`, `resolveRound`.
    - `cpu.js`: `chooseTarget`, `chooseShot` (ideal shot, aim error and wobble), `chooseBaseChunk`, `chooseCpuNames`.
    - `cpuNames.js`: the curated name list.
    - `gameState.js`: create the round and player fields above; drop the turn fields.
-2. **`turnManager.js` and `turnFlow.js`**: replace them with a round flow that calls core and schedules CPU actions on Phaser's clock. Move the teleport handling across.
-3. **`projectileManager.js`**: call the round end check instead of `progressTurn`.
-4. **Input**: replace the current-player checks with `canPlayerAct` for the human.
+2. **`turnManager.js` and `turnFlow.js`**: replace them with a round flow that calls core, schedules CPU lock-ins on Phaser's clock and plays back the resolution timeline. Move the teleport handling across.
+3. **`projectileManager.js`**: fly projectiles from the resolution timeline rather than live Arcade bodies, and stop moving to the next turn when a projectile is cleaned up.
+4. **Input**: firing and teleporting lock in an action instead of happening immediately; replace the current-player checks with `canPlayerAct`.
 5. **UI**:
-   - Replace the "current player" highlight with "Round N" and each player's status (Ready, Fired, Teleported, Destroyed).
-   - Show one round countdown.
+   - Replace the "current player" highlight with "Round N", the planning countdown and each player's status (Planning, Locked in, Destroyed).
+   - Floating damage numbers during resolution, and the optional round summary.
    - Show each CPU's difficulty.
 6. **Setup** (`gameSetup.js`, `storage.js`, `index.html`): the forms and saved settings described in Game Setup.
 7. **Base selection**: the human places, then CPUs place automatically.
 
 ## Migration Plan
 1. Trajectory simulation in core, matched to today's shots (prerequisite).
-2. Core round rules and CPU decision rules with unit tests, before any scene changes.
+2. Core round rules (`resolveRound` and its timeline) and CPU decision rules, with unit tests, before any scene changes.
 3. Setup forms and saved settings for one human and CPU difficulties.
 4. CPU base placement.
-5. Round flow in the scene: start, CPU scheduling, end check, game end. Remove the sequential turn code and its state.
-6. UI: round countdown and player status panels.
-7. Camera rules for the human's projectile only.
-8. Play-test and tune the CPU weights, errors and thinking delays.
+5. Planning phase in the scene: lock-in for the human and CPUs, countdown, status panel. Remove the sequential turn code and its state.
+6. Resolution playback: camera, faster misses, skip, damage numbers, round summary.
+7. Play-test and tune the CPU weights, errors and thinking delays, and settle the open questions.
+
+## Open Questions
+To settle during play-testing. The suggested default comes first.
+1. **Resolution order**:
+   - Lock-in order: whoever locks in first fires first, which rewards decisiveness and adds tension to planning. For CPU players this is set by their thinking delay.
+   - Random each round: luck evens out over a game.
+2. **Shots from players destroyed earlier in the same resolution**:
+   - Still fire: everyone committed at the same time, so it's fairest and gives dramatic last shots.
+   - Cancelled: makes resolution order matter more.
+3. **When the human is destroyed**:
+   - The game ends and shows the results.
+   - The human watches the CPUs finish the game, with the option to skip to the results.
 
 ## Risks
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| Several explosions at once causing heavy terrain recalculation | Performance | Batch chunk changes per frame if it shows up |
+| Simulated and played-back flight differ | Shots look wrong | Play back the core timeline instead of re-simulating in Phaser |
+| Resolution feels slow with four players | Player experience | Faster misses, tap to skip, about 10 seconds as a target |
 | Leftover references to `currentPlayerIndex` | Logic errors | Remove the field outright so any leftover use fails loudly |
-| CPU players firing so quickly the round ends too soon | Player experience | Minimum round time (3 seconds) before an early end |
-| The last projectile kills a player and ends the game while the timer is still running | Wrong end state | The round end check also runs the game end check |
-| Simulated and real flight differ, so CPU aim is off | CPU players look broken | Fly real shots with the same core function |
+| Losing the chance to dodge feels less dynamic | Player experience | Teleports resolve first, so a teleport is a planned dodge |
 | CPU players too easy or too hard | Player experience | Per-CPU difficulty, with tuning in play-testing |
 
 ## Future Multiplayer Hooks
-- Actions are natural network messages: `{ playerId, type: 'fire', angle, power, timestamp }`.
-- A server could check the timing (within the round) and broadcast the actions; the server and browsers would run the same `src/core` trajectory and damage rules.
-- Clear round boundaries (timestamp, then flush once nothing is in flight) suit an authoritative server.
+- A locked-in action is a natural network message: `{ playerId, round, type: 'fire', angle, power }` or `{ playerId, round, type: 'teleport', chunkIndex }`.
+- The server collects the actions for a round, then either broadcasts them for every browser to resolve with the same `src/core` code, or runs `resolveRound` itself and sends the timeline. Both depend on deterministic core physics and seeded random sources.
+- Lag only affects how quickly actions arrive, not the result, because nobody reacts in real time.
 
 ## Telemetry
-Console-only logging, through `info()` in `src/logger.js` so the `debug.logLevel` setting can silence it, with no stored data. One line per event, prefixed `TLM` for easy filtering. `t` is seconds since the round started.
+Console-only logging, through `info()` in `src/logger.js` so the `debug.logLevel` setting can silence it, with no stored data. One line per event, prefixed `TLM` for easy filtering. `t` is seconds since planning started.
 
-When logged: round start, each action (fire or teleport), each impact, each elimination, round end (with the reason) and game end.
+When logged: round start, each lock-in, start of resolution, each impact, each elimination, round end and game end.
 
 ```
 TLM ROUND_START r=3 wind=-27 limit=30s alive=3
-TLM ACTION player=player2 type=fire t=3.42 angle=47 power=62 target=player1 difficulty=normal
-TLM IMPACT type=terrain player=player2 t=5.01 x=1234 y=512 aoe=132 damaged=player1:20,player3:10
-TLM IMPACT type=turret player=player3 victim=player1 t=8.73 dmg=34 aoe=12 healthRemaining=66
+TLM LOCK player=player2 type=fire t=1.42 angle=47 power=62 target=player1 difficulty=normal
+TLM LOCK player=player1 type=teleport t=12.80 chunk=41
+TLM RESOLVE r=3 reason=all_locked t=12.80 order=player2,player3,player1
+TLM IMPACT type=terrain player=player2 x=1234 y=512 aoe=132 damaged=player1:20,player3:10
+TLM IMPACT type=turret player=player3 victim=player1 dmg=34 aoe=12 healthRemaining=66
 TLM ELIM player=player1 round=3 killers=player3
-TLM ROUND_END r=3 reason=all_acted duration=12.4
+TLM ROUND_END r=3 duration=21.4
 TLM GAME_END reason=last_player winner=player2 rounds=5
 ```
 
-CPU `ACTION` lines include the target and difficulty, to help tune the CPU players.
+CPU `LOCK` lines include the target and difficulty, to help tune the CPU players.
