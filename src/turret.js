@@ -3,7 +3,7 @@
 
 import { getTeamColorHex } from './constants.js';
 import { info, trace, warn } from './logger.js';
-import { getTurretPositionForChunk } from './chunkBaseHelpers.js';
+import { getTurretPositionForChunk } from './core/terrain.js';
 
 /**
  * Create a gun turret with interactive aiming capabilities

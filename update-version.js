@@ -3,7 +3,7 @@
 // update-version.js
 // Cross-platform script to update cache-busting version numbers in index.html
 
-const fs = require('fs');
+import fs from 'node:fs';
 
 // Generate timestamp-based version (YYYYMMDD-HHMM format)
 const now = new Date();

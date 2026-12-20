@@ -2,7 +2,8 @@
 // Projectile update and management system for Rocket Wars
 
 import { updateProjectileTrail, drawProjectileTrail, checkProjectileCollisions, cleanupProjectile, calculateDamage, calculateAOEDamage, calculateVelocityFactor, createExplosion } from './projectile.js';
-import { applyDamage, getCurrentPlayer } from './turnManager.js';
+import { getCurrentPlayer } from './turnManager.js';
+import { applyDamage, explosionRadius } from './core/damage.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { updateProjectileCamera } from './camera.js';
 import { createTerrainDestruction, updateChunkAnimations, handleTurretFalling } from './chunkedLandscape.js';
@@ -149,9 +150,7 @@ function handleTerrainCollision(scene, projectile, gameState, turrets, environme
 
     // Calculate velocity-based explosion size (includes visual scaling)
     const velocityFactor = calculateVelocityFactor(projectile);
-    const baseExplosionSize = 75; // Minimum explosion size
-    const maxExplosionSize = 150; // Maximum explosion size
-    const terrainExplosionSize = baseExplosionSize + (maxExplosionSize - baseExplosionSize) * velocityFactor;
+    const terrainExplosionSize = explosionRadius('terrain', velocityFactor);
 
     info(`🌍 Terrain explosion: velocity factor ${(velocityFactor * 100).toFixed(1)}%, size: ${terrainExplosionSize.toFixed(1)}px`);
     createExplosion(scene, projectile.x, projectile.y, terrainExplosionSize, 'terrain');
@@ -216,9 +215,7 @@ function handleTurretCollision(scene, projectile, collisions, gameState, turrets
 
     // Calculate velocity-based explosion size
     const velocityFactor = calculateVelocityFactor(projectile);
-    const baseExplosionSize = 90; // Minimum explosion size for turret hits
-    const maxExplosionSize = 180; // Maximum explosion size for turret hits
-    const explosionSize = baseExplosionSize + (maxExplosionSize - baseExplosionSize) * velocityFactor;
+    const explosionSize = explosionRadius('turret', velocityFactor);
 
     info(`🎯 Turret explosion: velocity factor ${(velocityFactor * 100).toFixed(1)}%, size: ${explosionSize.toFixed(1)}px (damage: ${damage})`);
     createExplosion(scene, projectile.x, projectile.y, explosionSize, 'turret');

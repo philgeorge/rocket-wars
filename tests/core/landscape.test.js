@@ -1,0 +1,54 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateLandscapePoints } from '../../src/core/landscape.js';
+import { createSeededRandom } from '../../src/core/random.js';
+
+const WORLD_HEIGHT = 800;
+const options = (overrides = {}) => ({
+    width: 1600, worldHeight: WORLD_HEIGHT, baseY: 700, numPoints: 40, numPlayers: 2,
+    random: createSeededRandom(123), ...overrides
+});
+
+describe('generateLandscapePoints', () => {
+    it('gives the same landscape for the same seed', () => {
+        assert.deepEqual(generateLandscapePoints(options()), generateLandscapePoints(options()));
+        assert.notDeepEqual(
+            generateLandscapePoints(options()),
+            generateLandscapePoints(options({ random: createSeededRandom(124) }))
+        );
+    });
+
+    it('spans the world from left to right, one point per requested step', () => {
+        const points = generateLandscapePoints(options());
+        assert.equal(points.length, 40);
+        assert.equal(points[0].x, 0);
+        assert.equal(points.at(-1).x, 1600);
+        for (let i = 1; i < points.length; i++) {
+            assert.ok(points[i].x > points[i - 1].x);
+        }
+    });
+
+    it('keeps flat sections near the base height (away from the blended edges)', () => {
+        // 2 players = 4 sections of 10 points: sections 0 and 2 are flat
+        const points = generateLandscapePoints(options());
+        for (const i of [1, 5, 8, 22, 25, 28]) {
+            assert.ok(Math.abs(points[i].y - 700) <= 25, `point ${i} at y=${points[i].y}`);
+        }
+    });
+
+    it('raises mountains in the odd sections, no higher than 80% of the world', () => {
+        for (let seed = 1; seed <= 20; seed++) {
+            const points = generateLandscapePoints(options({ random: createSeededRandom(seed) }));
+            const peak = Math.min(...points.slice(10, 20).map(p => p.y));
+            assert.ok(peak < 700 - 50, `seed ${seed}: mountain peak at y=${peak} is too low`);
+            assert.ok(peak >= WORLD_HEIGHT * 0.2 - 10, `seed ${seed}: peak at y=${peak} is too high`);
+        }
+    });
+
+    it('makes more sections for more players', () => {
+        const points = generateLandscapePoints(options({ numPlayers: 4, numPoints: 80, width: 3200 }));
+        // 4 players = 8 sections of 10 points: section 7 (points 70-79) is a mountain
+        const peak = Math.min(...points.slice(70, 80).map(p => p.y));
+        assert.ok(peak < 650);
+    });
+});

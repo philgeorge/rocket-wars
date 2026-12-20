@@ -6,119 +6,6 @@ import { updateGameUI } from './ui/updateUI.js';
 import { info, trace, warn, error } from './logger.js';
 
 /**
- * Initialize game state with rounds and turns tracking
- * @param {Object} [config] - Game configuration from form
- * @returns {Object} Game state with turn/round management properties
- */
-function createTurnBasedGameState(config = {}) {
-    const turnTime = config.turnTime ?? 30; // Turn time limit from form or default
-    const rounds = config.rounds ?? 10; // Max rounds from form or default
-    const numPlayers = config.numPlayers ?? 2; // Number of players from form or default
-    
-    // Create array of alive player numbers (1, 2, 3, 4...)
-    const playersAlive = [];
-    for (let i = 1; i <= numPlayers; i++) {
-        playersAlive.push(i);
-    }
-    
-    return {
-        // Rounds and turns tracking
-        currentRound: 1,
-        maxRounds: rounds,
-        currentPlayerIndex: 0, // 0-based index into playersAlive array
-        playersAlive: playersAlive, // Array of player numbers still in the game
-        turnTimeLimit: turnTime, // Turn time limit in seconds
-        turnStartTime: null, // Timestamp when current turn began (null = no active turn)
-        hasPlayerFiredThisTurn: false, // Prevent multiple shots per turn
-        turnTimer: null, // Timer ID for countdown
-        lastRemainingTime: null, // Last remaining time when timer was stopped
-        
-        // Teleport state management
-        teleportMode: false, // True when current player is in teleport mode
-        teleportPlayerNum: null // Player number who initiated teleport (for validation)
-    };
-}
-
-/**
- * Initialize complete game state object
- * @param {Object} [config] - Optional game configuration from form
- * @returns {Object} Complete game state with all game data
- */
-export function createGameState(config = {}) {
-    const windVariation = config.windVariation ?? 50; // Wind variation from form or default
-    const gravity = config.gravity ?? 60; // Gravity from form or default (updated default)
-    const numPlayers = config.numPlayers ?? 2; // Number of players from form or default
-    const maxWind = (windVariation / 100) * 100; // Calculate max wind for initial value
-    const initialWind = Math.floor(Math.random() * (2 * maxWind + 1)) - maxWind; // Random initial wind
-    
-    // Create the base game state with turn management
-    const gameState = {
-        wind: {
-            current: initialWind, // Current wind (-100 to +100, negative = left, positive = right)
-            variation: windVariation // Wind variation percentage (0-100%), controls how much wind can change
-        },
-        gravity: gravity, // Gravity setting from form
-        numPlayers: numPlayers,
-        
-        // Merge in turn-based game state
-        ...createTurnBasedGameState(config)
-    };
-    
-    // Add player objects dynamically
-    for (let i = 1; i <= numPlayers; i++) {
-        gameState[`player${i}`] = {
-            health: 100,
-            kills: 0,
-            deaths: 0
-        };
-    }
-    
-    return gameState;
-}
-
-/**
- * Update wind value for new turn (changes by at most +/-10 units)
- * @param {GameState} gameState - Game state object
- */
-export function updateWindForNewTurn(gameState) {
-    // Wind can only change by up to +/-10 units per turn
-    const maxDelta = 10;
-    const maxWind = (gameState.wind.variation / 100) * 100; // Still use variation for clamping
-    // Generate random delta from -10 to +10
-    const delta = Math.floor(Math.random() * (2 * maxDelta + 1)) - maxDelta;
-    let newWind = gameState.wind.current + delta;
-    // Clamp to allowed wind range
-    newWind = Math.max(-maxWind, Math.min(maxWind, newWind));
-    gameState.wind.current = newWind;
-}
-
-/**
- * Apply damage to a player's health
- * @param {Object} gameState - Game state object
- * @param {string} playerKey - Player taking damage, e.g. 'player3'
- * @param {number} damage - Damage amount (0-100)
- * @param {string|null} [attackerKey=null] - Player whose shot caused the damage, if any. Gets the
- *   kill credit when this damage is fatal. Null for fall or collapse damage, and no kill is
- *   credited when players destroy themselves.
- */
-export function applyDamage(gameState, playerKey, damage, attackerKey = null) {
-    const victim = gameState[playerKey];
-    // Already destroyed (turrets stay on screen until the turn ends): don't count the death twice
-    if (!victim || victim.health <= 0) {
-        return;
-    }
-
-    victim.health = Math.max(0, victim.health - damage);
-
-    if (victim.health <= 0) {
-        victim.deaths++;
-        if (attackerKey && attackerKey !== playerKey && gameState[attackerKey]) {
-            gameState[attackerKey].kills++;
-        }
-    }
-}
-
-/**
  * Get the current active player number
  * @param {GameState} gameState - Game state object
  * @returns {number} Current player number (1, 2, 3, or 4)
@@ -240,25 +127,6 @@ export function advanceToNextRound(gameState) {
 }
 
 /**
- * Check if the game should end
- * @param {Object} gameState - Game state object
- * @returns {boolean} True if game should end
- */
-export function shouldGameEnd(gameState) {
-    // Game ends if only one player remains
-    if (gameState.playersAlive.length <= 1) {
-        return true;
-    }
-    
-    // Game ends if max rounds completed (we've finished the final round)
-    if (gameState.currentRound > gameState.maxRounds) {
-        return true;
-    }
-    
-    return false;
-}
-
-/**
  * Start a new turn for the current player
  * @param {Object} gameState - Game state object
  * @param {Function} [onTimeUp] - Optional callback when turn time expires
@@ -326,49 +194,6 @@ export function stopTurnTimer(gameState) {
         gameState.turnTimer = null;
     }
     gameState.turnStartTime = null;
-}
-
-/**
- * Get players ranked by game results
- * @param {Object} gameState - Game state object
- * @param {Array} playerData - Player data with names
- * @returns {Array} Ranked player list
- */
-export function getRankedPlayers(gameState, playerData = null) {
-    const players = [];
-    
-    // Collect all player data
-    for (let i = 1; i <= gameState.numPlayers; i++) {
-        const playerKey = `player${i}`;
-        const player = gameState[playerKey];
-        const isAlive = gameState.playersAlive.includes(i);
-        
-        let playerName = `PLAYER ${i}`;
-        if (playerData && playerData[i - 1] && playerData[i - 1].name) {
-            playerName = playerData[i - 1].name.toUpperCase();
-        }
-        
-        players.push({
-            number: i,
-            name: playerName,
-            health: player.health,
-            isAlive: isAlive,
-            kills: player.kills || 0,
-            deaths: player.deaths || 0
-        });
-    }
-    
-    // Sort players: alive first, then by health descending
-    players.sort((a, b) => {
-        // Alive players come first
-        if (a.isAlive !== b.isAlive) {
-            return b.isAlive ? 1 : -1;
-        }
-        // Then sort by health (highest first)
-        return b.health - a.health;
-    });
-    
-    return players;
 }
 
 /**

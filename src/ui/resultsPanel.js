@@ -3,7 +3,7 @@
 
 import { createBasePanel, addPanelText, positionPanel, setupPanelInputDismissal } from './panelFactory.js';
 import { info } from '../logger.js';
-import { getRankedPlayers } from '../turnManager.js';
+import { getRankedPlayers } from '../core/gameState.js';
 import { getTeamColorCSS } from '../constants.js';
 
 /**

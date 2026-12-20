@@ -34,6 +34,8 @@ A browser-based artillery game where players fire rockets at each other's bases.
 
 - [`index.html`](./index.html) – Entry point served by GitHub Pages / local server
 - [`src/`](./src) – All game source (scenes, systems, UI, input, physics)
+- [`src/core/`](./src/core) – Game rules with no Phaser or browser code (damage, terrain, landscape, game state), so they can be unit tested and later run on a server. ESLint stops anything in here importing from outside it.
+- [`tests/`](./tests) – Unit tests for `src/core`
 - [`docs/`](./docs) – General documentation (design, refactors, syntax notes)
 - [`docs/features/`](./docs/features) – Feature design & implementation notes
 - [`docs/GameDesignDocument.md`](./docs/GameDesignDocument.md) – Full game design document
@@ -76,7 +78,8 @@ The live site will update within a few minutes without caching issues.
 ### Technical Notes
 
 - **ES6 Modules**: Uses modern JavaScript module system
-- **Phaser.js 3**: Game engine loaded via CDN
+- **Phaser 4**: Game engine loaded via CDN
+- **No build step**: the browser loads the `src/` modules directly; Node is only used for the checks below
 - **JSDoc**: Type annotations for better development experience
 - **Pure Functions**: Preferred over classes where possible
 - **Single Responsibility**: Each file handles one main game system
@@ -85,6 +88,7 @@ Checks (Node 24 LTS recommended, see `.nvmrc`; Node 20.19 or later required):
 
 - Linting: `npm run lint` (ESLint 10, flat config in `eslint.config.cjs`)
 - Type checking: `npm run typecheck` (TypeScript 7 checking the JSDoc types against `jsconfig.json`)
+- Unit tests: `npm test` (Node's built-in test runner, no extra dependencies)
 
 ## Game Design
 

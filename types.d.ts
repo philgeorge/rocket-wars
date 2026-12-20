@@ -58,17 +58,7 @@ declare global {
   
   interface LandscapeData {
     points: Array<{ x: number; y: number }>;
-    chunks?: Array<{
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-      destroyed: boolean;
-      falling: boolean;
-      fallSpeed: number;
-      originalY: number;
-      graphics?: any;
-    }>;
+    chunks?: import('./src/core/terrain.js').TerrainChunk[];
   }
   
   // UI Panel interfaces

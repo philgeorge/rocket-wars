@@ -5,7 +5,7 @@ import { createGunTurret } from './turret.js';
 import { createBaseSelectionPanel, hideBaseSelectionPanel, positionBaseSelectionPanel } from './ui/index.js';
 import { getCurrentPlayer } from './turnManager.js';
 import { info, trace, warn, error as logError } from './logger.js';
-import { getTurretPositionForChunk, listSelectableChunkIndices } from './chunkBaseHelpers.js';
+import { findChunkIndexAtX as findChunkIndexInChunks, getTurretPositionForChunk, listSelectableChunkIndices } from './core/terrain.js';
 
 /**
  * Base selection stage state management
@@ -202,14 +202,7 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
         const availableSet = new Set(availableChunkIndices);
         // helper to get chunk index by worldX
         function findChunkIndexAtX(worldX) {
-            for (let i = 0; i < chunks.length; i++) {
-                const c = chunks[i];
-                const left = c.x;
-                const right = c.x + c.width;
-                const within = (worldX >= left && (worldX < right || (i === chunks.length - 1 && worldX <= right + 0.5)));
-                if (within) return i;
-            }
-            return -1;
+            return findChunkIndexInChunks(chunks, worldX);
         }
         function updateHighlightToIndex(idx) {
             if (!isSelectionActive) return;

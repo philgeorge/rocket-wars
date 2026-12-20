@@ -3,7 +3,8 @@
 // Consolidates duplicated logic previously spread across main.js (handleTurnTimeout),
 // projectileManager.js (per-impact progression) and teleport completion.
 
-import { advanceToNextPlayer, advanceToNextRound, shouldGameEnd, updateWindForNewTurn, startPlayerTurn, removePlayer } from './turnManager.js';
+import { advanceToNextPlayer, advanceToNextRound, startPlayerTurn, removePlayer } from './turnManager.js';
+import { shouldGameEnd, updateWind } from './core/gameState.js';
 import { handleGameEnd } from './gameLifecycle.js';
 import { focusCameraOnActivePlayer } from './projectileManager.js';
 import { updateGameUI } from './ui/updateUI.js';
@@ -102,7 +103,7 @@ export function progressTurn(scene, reason, opts = {}) {
             handleGameEnd(scene, 'max_rounds');
             return;
         }
-        updateWindForNewTurn(gameState);
+        updateWind(gameState);
     }
 
     // 4. Schedule next turn start after visual delay (explosions, etc.).

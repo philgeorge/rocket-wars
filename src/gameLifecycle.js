@@ -1,7 +1,8 @@
 // gameLifecycle.js
 // Game lifecycle management functions
 
-import { stopTurnTimer, getRankedPlayers } from './turnManager.js';
+import { stopTurnTimer } from './turnManager.js';
+import { getRankedPlayers } from './core/gameState.js';
 import { info } from './logger.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { createResultsPanel, positionResultsPanel, setupResultsPanelRestart, hideAimingInstructionsPanel } from './ui/index.js';

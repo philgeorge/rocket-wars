@@ -4,6 +4,7 @@
 import { checkChunkedTerrainCollision } from './chunkedLandscape.js';
 import { info, trace } from './logger.js';
 import { getTeamColorHex } from './constants.js';
+import { blastDamage, directHitDamage, findDirectHit, velocityFactor } from './core/damage.js';
 
 const TRAIL_DURATION_MS = 250; // How much recent flight path the trail shows
 
@@ -281,40 +282,9 @@ export function createExplosion(scene, x, y, radius = 80, hitType = 'turret') {
  * @returns {Array<{turret: any, damage: number, distance: number}>} Array of affected turrets and damage info
  */
 export function calculateAOEDamage(explosionX, explosionY, explosionRadius, turrets) {
-    const affectedTurrets = [];
-    
-    trace(`🔍 AOE Check: Explosion at (${explosionX.toFixed(1)}, ${explosionY.toFixed(1)}) with radius ${explosionRadius}px`);
-    trace(`🔍 Checking ${turrets.length} turrets for AOE damage:`);
-    
-    turrets.forEach((turret, index) => {
-        const distance = Phaser.Math.Distance.Between(explosionX, explosionY, turret.x, turret.y);
-        trace(`  Turret ${index + 1} (${turret.team}): at (${turret.x.toFixed(1)}, ${turret.y.toFixed(1)}) - Distance: ${distance.toFixed(1)}px`);
-        
-        // Check if turret is within explosion radius
-        if (distance <= explosionRadius) {
-            // Calculate AOE damage based on distance from explosion center
-            // Damage falls off from center to edge of explosion
-            const maxAOEDamage = 15; // Maximum AOE damage (less than direct hit)
-            const minAOEDamage = 3;  // Minimum AOE damage at explosion edge
-            
-            // Linear falloff from center to edge
-            const distanceFactor = 1 - (distance / explosionRadius);
-            const aoeDamage = minAOEDamage + (maxAOEDamage - minAOEDamage) * distanceFactor;
-            
-            trace(`    ✅ WITHIN RANGE! AOE damage to ${turret.team}: ${Math.round(aoeDamage)} (distance: ${distance.toFixed(1)}px from ${explosionRadius}px explosion)`);
-            
-            affectedTurrets.push({
-                turret: turret,
-                damage: Math.round(aoeDamage),
-                distance: distance
-            });
-        } else {
-            trace(`    ❌ Too far away (${distance.toFixed(1)}px > ${explosionRadius}px)`);
-        }
-    });
-    
-    trace(`🎯 AOE Result: ${affectedTurrets.length} turrets affected by explosion`);
-    return affectedTurrets;
+    const affected = blastDamage(explosionX, explosionY, explosionRadius, turrets);
+    trace(`🎯 AOE at (${explosionX.toFixed(1)}, ${explosionY.toFixed(1)}) r=${explosionRadius.toFixed(1)}: ${affected.map(a => `${a.turret.team} ${a.damage} (d=${a.distance.toFixed(1)})`).join(', ') || 'no turrets'}`);
+    return affected;
 }
 
 /**
@@ -341,13 +311,11 @@ export function checkProjectileCollisions(scene, projectile, landscapeData, turr
     }
 
     // Check turret collisions
-    turrets.forEach(turret => {
-        const distance = Phaser.Math.Distance.Between(projectile.x, projectile.y, turret.x, turret.y);
-        if (distance < 25) { // Turret collision radius
-            collisions.turret = turret;
-            collisions.turretDistance = distance; // Store distance for damage calculation
-        }
-    });
+    const hit = findDirectHit(projectile.x, projectile.y, turrets);
+    if (hit) {
+        collisions.turret = hit.turret;
+        collisions.turretDistance = hit.distance; // Store distance for damage calculation
+    }
 
     // Terrain collision check - support both chunked and point-based systems
     if (landscapeData) {
@@ -416,38 +384,13 @@ export function cleanupProjectile(projectile) {
  * @param {Phaser.GameObjects.Graphics} projectile - The projectile object
  * @param {any} turret - The turret that was hit
  * @param {number} distance - Distance from projectile to turret center
- * @returns {number} Calculated damage amount (0-50)
+ * @returns {number} Calculated damage amount (20-50)
  */
 export function calculateDamage(projectile, turret, distance) {
-    // Base damage parameters - more generous ranges
-    const MAX_DAMAGE = 50; // Maximum possible damage
-    const BASE_DAMAGE = 20; // Higher minimum damage for any hit
-    const TURRET_RADIUS = 25; // Turret collision radius
-    
-    // Calculate accuracy factor with more generous curve
-    // Use square root to make the falloff less harsh
-    const rawAccuracyFactor = Math.max(0, 1 - (distance / TURRET_RADIUS));
-    const accuracyFactor = Math.sqrt(rawAccuracyFactor); // More generous curve
-    
-    // Calculate velocity factor from projectile speed - more generous scaling
-    const velocityFactor = calculateVelocityFactor(projectile);
-    
-    // Adjust weighting to be more balanced: 60% accuracy, 40% velocity
-    const accuracyWeight = 0.6;
-    const velocityWeight = 0.4;
-    const combinedFactor = (accuracyWeight * accuracyFactor) + (velocityWeight * velocityFactor);
-    
-    // Calculate final damage
-    const damage = BASE_DAMAGE + (MAX_DAMAGE - BASE_DAMAGE) * combinedFactor;
-    
-    trace(`🎯 Damage calculation (generous):
-    - Distance: ${distance.toFixed(1)}px from turret center (${TURRET_RADIUS}px radius)
-    - Raw accuracy: ${(rawAccuracyFactor * 100).toFixed(1)}% → Curved: ${(accuracyFactor * 100).toFixed(1)}%
-    - Velocity factor: ${(velocityFactor * 100).toFixed(1)}% (faster = more damage)
-    - Combined factor: ${(combinedFactor * 100).toFixed(1)}% (60% accuracy + 40% velocity)
-    - Final damage: ${Math.round(damage)} (range: ${BASE_DAMAGE}-${MAX_DAMAGE})`);
-    
-    return Math.round(damage);
+    const speedFactor = calculateVelocityFactor(projectile);
+    const damage = directHitDamage(distance, speedFactor);
+    trace(`🎯 Direct hit on ${turret.team}: ${distance.toFixed(1)}px from centre, speed ${(speedFactor * 100).toFixed(1)}% -> ${damage} damage`);
+    return damage;
 }
 
 /**
@@ -456,14 +399,6 @@ export function calculateDamage(projectile, turret, distance) {
  * @returns {number} Velocity factor (0.0-1.0)
  */
 export function calculateVelocityFactor(projectile) {
-    let velocityFactor = 0;
-    if (projectile.body && projectile.body.velocity) {
-        const speed = Math.sqrt(
-            projectile.body.velocity.x ** 2 + 
-            projectile.body.velocity.y ** 2
-        );
-        // More generous velocity scaling: 0-1500 px/s -> 0.0-1.0 factor
-        velocityFactor = Math.min(1.0, speed / 1500);
-    }
-    return velocityFactor;
+    const velocity = projectile.body?.velocity;
+    return velocity ? velocityFactor(Math.hypot(velocity.x, velocity.y)) : 0;
 }
