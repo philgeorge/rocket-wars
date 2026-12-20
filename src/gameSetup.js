@@ -4,6 +4,19 @@
 import { loadGameConfig, saveGameConfig } from './storage.js';
 import { info, error } from './logger.js';
 import { GAME_VERSION } from './constants.js';
+import { buildGameConfig } from './core/settings.js';
+
+/** Words shown beside each game difficulty. */
+const DIFFICULTY_NAMES = { 1: 'Easy', 2: 'Fair', 3: 'Medium', 4: 'Hard', 5: 'Brutal' };
+
+/**
+ * Text shown for a difficulty, e.g. "3 (Medium)".
+ * @param {number|string} value
+ * @returns {string}
+ */
+function difficultyText(value) {
+    return `${value} (${DIFFICULTY_NAMES[value] ?? ''})`;
+}
 
 /**
  * Initialize the game setup form and return a promise that resolves with game config
@@ -32,13 +45,13 @@ function initializeFormHandlers(onGameStart) {
     const gravityValue = document.getElementById('gravity-value');
     const roundsSlider = /** @type {HTMLInputElement} */ (document.getElementById('rounds'));
     const roundsValue = document.getElementById('rounds-value');
-    const turnTimeSlider = /** @type {HTMLInputElement} */ (document.getElementById('turn-time'));
-    const turnTimeValue = document.getElementById('turn-time-value');
-    const numPlayersSelect = /** @type {HTMLSelectElement} */ (document.getElementById('num-players'));
+    const planningTimeSlider = /** @type {HTMLInputElement} */ (document.getElementById('planning-time'));
+    const planningTimeValue = document.getElementById('planning-time-value');
+    const numCpusSelect = /** @type {HTMLSelectElement} */ (document.getElementById('num-cpus'));
     const gameVersionInfo = document.getElementById('game-version-info');
     
     if (!form || !windVariationSlider || !windVariationValue || !gravitySlider || !gravityValue || 
-        !turnTimeSlider || !turnTimeValue || !roundsSlider || !roundsValue || !numPlayersSelect) {
+        !planningTimeSlider || !planningTimeValue || !roundsSlider || !roundsValue || !numCpusSelect) {
         error('Could not find required form elements');
         return;
     }
@@ -50,15 +63,15 @@ function initializeFormHandlers(onGameStart) {
     
     // Load saved configuration and set form values
     const savedConfig = loadGameConfig();
-    numPlayersSelect.value = savedConfig.numPlayers.toString();
+    numCpusSelect.value = savedConfig.numCpus.toString();
     roundsSlider.value = savedConfig.rounds.toString();
-    turnTimeSlider.value = savedConfig.turnTime.toString();
+    planningTimeSlider.value = savedConfig.planningTime.toString();
     windVariationSlider.value = savedConfig.windVariation.toString();
     gravitySlider.value = savedConfig.gravity.toString();
     
     // Update display values
     roundsValue.textContent = savedConfig.rounds.toString();
-    turnTimeValue.textContent = `${savedConfig.turnTime}s`;
+    planningTimeValue.textContent = `${savedConfig.planningTime}s`;
     windVariationValue.textContent = `${savedConfig.windVariation}%`;
     gravityValue.textContent = savedConfig.gravity.toString();
     
@@ -70,7 +83,7 @@ function initializeFormHandlers(onGameStart) {
     };
 
     setupSliderListener(roundsSlider, roundsValue);
-    setupSliderListener(turnTimeSlider, turnTimeValue, val => `${val}s`);
+    setupSliderListener(planningTimeSlider, planningTimeValue, val => `${val}s`);
     setupSliderListener(windVariationSlider, windVariationValue, val => `${val}%`);
     setupSliderListener(gravitySlider, gravityValue);
     
@@ -78,25 +91,19 @@ function initializeFormHandlers(onGameStart) {
     form.addEventListener('submit', (e) => {
         e.preventDefault();
         
-        // Get current config to preserve player names
+        // Update only this form's values, keeping the saved name and difficulty
         const currentConfig = loadGameConfig();
-        
-        // Update only the form values, preserving player names
         const gameConfig = {
             ...currentConfig,
-            numPlayers: parseInt(numPlayersSelect.value),
+            numCpus: parseInt(numCpusSelect.value),
             rounds: parseInt(roundsSlider.value),
-            turnTime: parseInt(turnTimeSlider.value),
+            planningTime: parseInt(planningTimeSlider.value),
             windVariation: parseInt(windVariationSlider.value),
             gravity: parseInt(gravitySlider.value)
         };
         
-        info('Starting player name entry with config:', gameConfig);
-        
-        // Save updated configuration to localStorage (preserves player names)
+        info('Starting player setup with settings:', gameConfig);
         saveGameConfig(gameConfig);
-        
-        // Hide initial form and show player names form
         showPlayerNamesForm(gameConfig, onGameStart);
     });
 }
@@ -146,123 +153,66 @@ export function showFormHideGame() {
 }
 
 /**
- * Show the player names form and handle player name entry
- * @param {Object} gameConfig - Game configuration from the initial form
- * @param {Function} onGameStart - Callback function called when player names are set
+ * Show the player form: the human's name and the game difficulty
+ * @param {import('./core/settings.js').GameSettings} settings - Settings from the configuration form
+ * @param {Function} onGameStart - Called with the game configuration when the game starts
  */
-function showPlayerNamesForm(gameConfig, onGameStart) {
+function showPlayerNamesForm(settings, onGameStart) {
     const configFormContainer = document.getElementById('config-form-container');
     const playerNamesFormContainer = document.getElementById('player-names-form-container');
     const playerNamesForm = document.getElementById('player-names-form');
-    const playerNameInputsContainer = document.getElementById('player-name-inputs');
-    
-    if (!configFormContainer || !playerNamesFormContainer || !playerNamesForm || !playerNameInputsContainer) {
-        error('Could not find required player names form elements');
+    const nameInput = /** @type {HTMLInputElement} */ (document.getElementById('player-name'));
+    const difficultySlider = /** @type {HTMLInputElement} */ (document.getElementById('difficulty'));
+    const difficultyValue = document.getElementById('difficulty-value');
+
+    if (!configFormContainer || !playerNamesFormContainer || !playerNamesForm || !nameInput || !difficultySlider || !difficultyValue) {
+        error('Could not find required player form elements');
         return;
     }
-    
-    // Hide config form and show player names form
+
     configFormContainer.style.display = 'none';
     playerNamesFormContainer.style.display = 'flex';
-    
-    // Load saved player names
-    const savedConfig = loadGameConfig();
-    const savedPlayerNames = savedConfig.playerNames || {};
-    
-    // Clear existing inputs and create new ones based on number of players
-    playerNameInputsContainer.innerHTML = '';
-    
-    for (let i = 1; i <= gameConfig.numPlayers; i++) {
-        const playerKey = `player${i}`;
-        const defaultName = `Player ${i}`;
-        const savedName = savedPlayerNames[playerKey] || '';
-        
-        const inputGroup = document.createElement('div');
-        inputGroup.className = 'form-group';
-        
-        const label = document.createElement('label');
-        label.textContent = `${defaultName} Name:`;
-        label.setAttribute('for', `player-${i}-name`);
-        
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.id = `player-${i}-name`;
-        input.name = playerKey;
-        input.placeholder = `Enter name (max 10 chars) or leave blank for "${defaultName}"`;
-        input.maxLength = 10;
-        input.value = savedName;
-        
-        // Add Enter key handler for better usability
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                // Focus next input or submit if this is the last one
-                const nextInput = document.getElementById(`player-${i + 1}-name`);
-                if (nextInput) {
-                    nextInput.focus();
-                } else {
-                    // This is the last input, submit the form
-                    playerNamesForm.dispatchEvent(new Event('submit'));
-                }
-            }
-        });
-        
-        inputGroup.appendChild(label);
-        inputGroup.appendChild(input);
-        playerNameInputsContainer.appendChild(inputGroup);
-    }
-    
+
+    nameInput.value = settings.playerName;
+    difficultySlider.value = settings.difficulty.toString();
+    difficultyValue.textContent = difficultyText(settings.difficulty);
+
     // Handlers are assigned as properties (not addEventListener) because this form is shown again
     // on every restart: assigning replaces the previous handler, which would otherwise still fire
     // first with the old game's settings.
+    difficultySlider.oninput = () => {
+        difficultyValue.textContent = difficultyText(difficultySlider.value);
+    };
 
-    // Handle back button click
     const backButton = document.getElementById('back-to-config-button');
     if (backButton) {
         backButton.onclick = () => {
-            // Show config form and hide player names form
             configFormContainer.style.display = 'flex';
             playerNamesFormContainer.style.display = 'none';
         };
     }
-    
-    // Handle player names form submission
+
     playerNamesForm.onsubmit = (e) => {
         e.preventDefault();
-        
-        // Collect player names from form
-        const playerNames = {};
-        for (let i = 1; i <= gameConfig.numPlayers; i++) {
-            const playerKey = `player${i}`;
-            const input = /** @type {HTMLInputElement} */ (document.getElementById(`player-${i}-name`));
-            const enteredName = input.value.trim();
-            
-            // Use entered name or fall back to default
-            playerNames[playerKey] = enteredName || `Player ${i}`;
-        }
-        
-        // Update game config with player names
-        const finalGameConfig = {
-            ...gameConfig,
-            playerNames: {
-                ...savedConfig.playerNames,
-                ...playerNames
-            }
+
+        const finalSettings = {
+            ...settings,
+            playerName: nameInput.value.trim(),
+            difficulty: parseInt(difficultySlider.value)
         };
-        
-        info('Final game config with player names:', finalGameConfig);
-        
-        // Save the complete configuration
-        saveGameConfig(finalGameConfig);
-        
-        // Hide player names form and show game container
+        saveGameConfig(finalSettings);
+
+        // Choose this game's CPU players
+        const gameConfig = buildGameConfig(finalSettings);
+        info('Game config with players:', gameConfig);
+
         hideFormShowGame();
-        
+
         // Call the game start callback with the final configuration (initial load path)
-        onGameStart(finalGameConfig);
+        onGameStart(gameConfig);
         // Also dispatch an event so subsequent restarts can start the game again
         try {
-            window.dispatchEvent(new window.CustomEvent('rocketwars:start-game', { detail: finalGameConfig }));
+            window.dispatchEvent(new window.CustomEvent('rocketwars:start-game', { detail: gameConfig }));
         } catch {}
     };
 }

@@ -1,67 +1,46 @@
 // storage.js
-// Browser localStorage utilities for Rocket Wars
+// Browser localStorage utilities for Rocket Wars. The settings rules (defaults, reading older
+// saved settings) are in core/settings.js.
 
-/**
- * Default game configuration including player names
- */
-export const defaultGameConfig = {
-    numPlayers: 2,
-    rounds: 5,
-    turnTime: 30,
-    windVariation: 30,
-    gravity: 60,
-    playerNames: {
-        player1: '',
-        player2: '',
-        player3: '',
-        player4: ''
-    }
-};
-
-/**
- * Load game configuration from localStorage
- * @returns {Object} Saved config or default config
- */
 import { info, warn, trace } from './logger.js';
+import { DEFAULT_SETTINGS, normaliseSettings } from './core/settings.js';
 
+const STORAGE_KEY = 'gameConfig';
+
+/**
+ * Load the saved game settings, or the defaults if there are none.
+ * @returns {import('./core/settings.js').GameSettings}
+ */
 export function loadGameConfig() {
     try {
         if (typeof localStorage === 'undefined') {
             warn('localStorage not available - returning defaults');
-            return { ...defaultGameConfig };
+            return { ...DEFAULT_SETTINGS };
         }
-        const savedConfig = localStorage.getItem('gameConfig');
-        if (savedConfig) {
-            const config = JSON.parse(savedConfig);
-            info('Loaded saved game config:', config);
-            // Merge with defaults to ensure all properties exist
-            return {
-                ...defaultGameConfig,
-                ...config,
-                // Ensure playerNames object exists and has all player slots
-                playerNames: {
-                    ...defaultGameConfig.playerNames,
-                    ...(config.playerNames || {})
-                }
-            };
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+            const settings = normaliseSettings(JSON.parse(saved));
+            info('Loaded saved game settings:', settings);
+            return settings;
         }
     } catch (error) {
-        warn('Failed to load saved game config:', error);
+        warn('Failed to load saved game settings:', error);
     }
-    info('Using default game config');
-    return { ...defaultGameConfig };
+    info('Using default game settings');
+    return { ...DEFAULT_SETTINGS };
 }
 
 /**
- * Save game configuration to localStorage
- * @param {Object} config - Game configuration to save
+ * Save the game settings (only the settings, not a game's chosen CPU players).
+ * @param {Partial<import('./core/settings.js').GameSettings>} settings
  */
-export function saveGameConfig(config) {
+export function saveGameConfig(settings) {
     try {
         if (typeof localStorage === 'undefined') return;
-        localStorage.setItem('gameConfig', JSON.stringify(config));
-        trace('Saved game config to localStorage:', config);
+        const toSave = normaliseSettings(settings);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+        trace('Saved game settings to localStorage:', toSave);
     } catch (error) {
-        warn('Failed to save game config:', error);
+        warn('Failed to save game settings:', error);
     }
 }

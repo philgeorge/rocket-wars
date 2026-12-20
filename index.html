@@ -15,7 +15,7 @@
   <title>Rocket Wars</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='7' y='4' width='2' height='8' fill='%23cccccc'/%3E%3Cpath d='M8 2 L6 4 L10 4 Z' fill='%23ff4444'/%3E%3Crect x='6' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='9' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='7.5' y='6' width='1' height='1' fill='%2366ccff'/%3E%3Cpath d='M7.5 12 L8 14 L8.5 12 Z' fill='%23ff8800'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/style.css?v=20261220-2146">
+  <link rel="stylesheet" href="src/style.css?v=20261220-2155">
   <!-- Phaser.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js"></script>
   <style>
@@ -29,11 +29,11 @@
       <h1>Rocket Wars Configuration</h1>
       
       <div class="form-group">
-        <label for="num-players">Number of Players:</label>
-        <select id="num-players" name="numPlayers" required>
-          <option value="2">2 Players</option>
-          <option value="3">3 Players</option>
-          <option value="4">4 Players</option>
+        <label for="num-cpus">CPU Opponents:</label>
+        <select id="num-cpus" name="numCpus" required>
+          <option value="1">1 CPU opponent</option>
+          <option value="2">2 CPU opponents</option>
+          <option value="3">3 CPU opponents</option>
         </select>
       </div>
       
@@ -44,9 +44,9 @@
       </div>
       
       <div class="form-group">
-        <label for="turn-time">Turn Time (10-60 seconds):</label>
-        <input type="range" id="turn-time" name="turnTime" min="10" max="60" step="5" value="30">
-        <span id="turn-time-value">30s</span>
+        <label for="planning-time">Planning Time (10-60 seconds):</label>
+        <input type="range" id="planning-time" name="planningTime" min="10" max="60" step="5" value="30">
+        <span id="planning-time-value">30s</span>
       </div>
       
       <div class="form-group">
@@ -62,7 +62,7 @@
       </div>      
       
       <div class="form-buttons">
-        <button type="submit">Set Up Players</button>
+        <button type="submit">Set Up Player</button>
       </div>
       
       <div id="game-version-info">v0.0.0</div>
@@ -72,11 +72,19 @@
   <!-- Player name entry form - shown after config form -->
   <div id="player-names-form-container" style="display: none;">
     <form id="player-names-form">
-      <h1>Player Names</h1>
-      <p>Enter names for each player (leave blank for default names):</p>
-      
+      <h1>Player</h1>
+
       <div id="player-name-inputs">
-        <!-- Player name inputs will be dynamically generated -->
+        <div class="form-group">
+          <label for="player-name">Your Name:</label>
+          <input type="text" id="player-name" name="playerName" maxlength="10" placeholder="Enter name (max 10 chars) or leave blank for &quot;Player&quot;">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="difficulty">Difficulty (1-5):</label>
+        <input type="range" id="difficulty" name="difficulty" min="1" max="5" step="1" value="3">
+        <span id="difficulty-value">3</span>
       </div>
       
       <div class="form-buttons">
@@ -96,7 +104,7 @@
       "./src/baseSelection.js": "./src/baseSelection.js?v=4a17df40",
       "./src/camera.js": "./src/camera.js?v=1a9700a0",
       "./src/chunkedLandscape.js": "./src/chunkedLandscape.js?v=9b974749",
-      "./src/constants.js": "./src/constants.js?v=b3eddd44",
+      "./src/constants.js": "./src/constants.js?v=ac2b7eea",
       "./src/core/cpu.js": "./src/core/cpu.js?v=f4126add",
       "./src/core/cpuNames.js": "./src/core/cpuNames.js?v=818afb05",
       "./src/core/damage.js": "./src/core/damage.js?v=0995ac08",
@@ -105,6 +113,7 @@
       "./src/core/players.js": "./src/core/players.js?v=bbfe28a7",
       "./src/core/random.js": "./src/core/random.js?v=edc00e77",
       "./src/core/rounds.js": "./src/core/rounds.js?v=b34623a2",
+      "./src/core/settings.js": "./src/core/settings.js?v=09d6e0ae",
       "./src/core/terrain.js": "./src/core/terrain.js?v=6e68c90a",
       "./src/core/trajectory.js": "./src/core/trajectory.js?v=7bcdf162",
       "./src/debugSettings.js": "./src/debugSettings.js?v=50820af6",
@@ -112,14 +121,14 @@
       "./src/deviceDetectionTest.js": "./src/deviceDetectionTest.js?v=bdadf42c",
       "./src/frameTime.js": "./src/frameTime.js?v=70378cdf",
       "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=1e794c32",
-      "./src/gameSetup.js": "./src/gameSetup.js?v=9c2babc5",
+      "./src/gameSetup.js": "./src/gameSetup.js?v=90a414f3",
       "./src/input/inputManager.js": "./src/input/inputManager.js?v=77da472d",
       "./src/input/keyboardInput.js": "./src/input/keyboardInput.js?v=ed74203c",
       "./src/input/mouseInput.js": "./src/input/mouseInput.js?v=4fdf09ae",
       "./src/logger.js": "./src/logger.js?v=5ab9cc3b",
       "./src/projectile.js": "./src/projectile.js?v=ce7615f6",
       "./src/projectileManager.js": "./src/projectileManager.js?v=c15baaec",
-      "./src/storage.js": "./src/storage.js?v=55b5329a",
+      "./src/storage.js": "./src/storage.js?v=ced33242",
       "./src/turnFlow.js": "./src/turnFlow.js?v=8cd87e13",
       "./src/turnManager.js": "./src/turnManager.js?v=ba407bf0",
       "./src/turret.js": "./src/turret.js?v=c3178e24",
@@ -134,6 +143,6 @@
     }
   }
   </script>
-  <script type="module" src="src/main.js?v=20261220-2146"></script>
+  <script type="module" src="src/main.js?v=20261220-2155"></script>
 </body>
 </html>
