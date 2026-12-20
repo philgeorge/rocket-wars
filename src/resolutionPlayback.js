@@ -1,8 +1,8 @@
 // resolutionPlayback.js
 // Plays back a resolved round (the events from core/rounds.js resolveRound): teleports first,
-// then each shot flies along its recorded path with the camera following, and its explosion,
-// terrain damage, falls, hits and floating damage numbers show as it lands. Shots that hurt
-// nobody play faster, and a key press or tap skips to the end of the round. Nothing here
+// then the shots fly along their recorded paths with overlapping launches and a zooming camera,
+// and each one's explosion, terrain damage, falls, hits and floating damage numbers show as it
+// lands. A key press or tap skips to the end of the round. Nothing here
 // decides anything: the outcome is already known.
 
 import { STEP_SECONDS } from './core/trajectory.js';
@@ -28,12 +28,9 @@ const FALL_MS = 400;
 /** How faded a destroyed turret is until the round ends. */
 const DESTROYED_ALPHA = 0.35;
 
-/** Shots that hurt nobody play this many times faster. */
-const MISS_SPEED = 2;
-
 /** Each shot launches when the one before is this far through its flight... */
 const LAUNCH_OVERLAP = 0.5;
-/** ...but never sooner than this after it (at normal speed). */
+/** ...but never sooner than this after it. */
 const MIN_LAUNCH_GAP_MS = 700;
 
 /** Camera zoom at launch and impact, and at the middle of a flight. */
@@ -230,7 +227,6 @@ function fade(playback, turret, alpha) {
  * @typedef {Object} ShotPlayback
  * @property {any} shot - The shot event
  * @property {any[]} effects - What follows from it, up to the next shot
- * @property {number} speed - Playback speed: 1 for hits, faster for misses
  * @property {number} launchAt - Playback time it launches, in milliseconds
  * @property {number} duration - How long its flight plays, in milliseconds
  * @property {any} [projectile] - Drawn while in flight
@@ -254,11 +250,9 @@ async function playShots(playback, shots) {
     const flights = [];
     let launchAt = 0;
     for (const { shot, effects } of shots) {
-        // A shot that hurts nobody plays faster
-        const speed = effects.some(e => e.type === 'damage') ? 1 : MISS_SPEED;
-        const duration = (shot.path.length - 1) * STEP_SECONDS * 1000 / speed;
-        flights.push({ shot, effects, speed, launchAt, duration, state: 'waiting' });
-        launchAt += Math.max(MIN_LAUNCH_GAP_MS / speed, duration * LAUNCH_OVERLAP);
+        const duration = (shot.path.length - 1) * STEP_SECONDS * 1000;
+        flights.push({ shot, effects, launchAt, duration, state: 'waiting' });
+        launchAt += Math.max(MIN_LAUNCH_GAP_MS, duration * LAUNCH_OVERLAP);
     }
 
     // Start on the first shooter
@@ -362,7 +356,7 @@ function flightProgress(flight, clock) {
 function moveProjectile(playback, flight, clock) {
     const scene = playback.scene;
     const path = flight.shot.path;
-    const position = ((clock - flight.launchAt) * flight.speed / 1000) / STEP_SECONDS;
+    const position = ((clock - flight.launchAt) / 1000) / STEP_SECONDS;
     const i = Math.min(Math.floor(position), path.length - 1);
     const next = path[Math.min(i + 1, path.length - 1)];
     const t = Math.min(1, position - i);
@@ -394,7 +388,7 @@ function moveProjectile(playback, flight, clock) {
  */
 function cameraFocus(flights, clock, followed) {
     const current = followed.flight;
-    if (current?.state === 'landed' && clock < (current.landedAt ?? 0) + IMPACT_HOLD_MS / current.speed) {
+    if (current?.state === 'landed' && clock < (current.landedAt ?? 0) + IMPACT_HOLD_MS) {
         return { x: current.shot.endX, y: current.shot.endY, flight: null };
     }
     if (current?.state !== 'flying') {
@@ -425,7 +419,7 @@ function cameraFocus(flights, clock, followed) {
 function finalPause(flights) {
     const last = flights.reduce((a, b) => ((b.landedAt ?? 0) > (a.landedAt ?? 0) ? b : a));
     const settle = last.effects.some(e => e.type === 'terrain') ? CHUNK_DAMAGE_DURATION_MS : 0;
-    return (IMPACT_PAUSE_MS + settle) / last.speed;
+    return IMPACT_PAUSE_MS + settle;
 }
 
 /**

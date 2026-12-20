@@ -4,7 +4,7 @@
 /**
  * Game version - updated automatically by update-version.js
  */
-export const GAME_VERSION = '20261220-2329';
+export const GAME_VERSION = '20261220-2333';
 
 /**
  * Team/Player color definitions (up to 6 players: the human and 5 CPU players)

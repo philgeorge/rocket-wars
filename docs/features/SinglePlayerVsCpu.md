@@ -110,7 +110,7 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 7. At the end, an optional one-line summary of the round, for example "Hal🤖 destroyed Ava🤖".
 
 Presentation:
-- The whole resolution is simulated up front when it starts, which is deterministic, so the game knows which shots miss. Misses can play faster (for example at 3× speed) and hits at normal speed.
+- The whole resolution is simulated up front when it starts, which is deterministic. Playback overlaps the shots: each launches when the one before is about halfway through its flight, and the camera follows one shot at a time, zooming out mid-flight and back in for the impact. The rules still resolve shots one at a time, so a later shot can occasionally be seen passing through terrain that an earlier one is about to remove.
 - A tap or key press speeds up or skips the rest of the resolution. Online, this would be local only: it doesn't affect anyone else.
 - Aim to keep a resolution under about 10 seconds with four players, and not much longer with six.
 
@@ -212,7 +212,7 @@ Computing the whole round in core and playing back its timeline keeps the rules 
 2. Setup forms and saved settings for one human and the game difficulty.
 3. CPU base placement.
 4. Planning phase in the scene: lock-in for the human and CPUs, countdown, status panel. Remove the sequential turn code and its state.
-5. Resolution playback: camera, faster misses, skip, damage numbers, round summary.
+5. Resolution playback: overlapped shots with a zooming camera, skip, damage numbers, round summary.
 6. Play-test and tune the CPU weights, aim errors and lock-in windows.
 
 ## Decisions
