@@ -51,7 +51,7 @@
   - **Coordinate Systems**: Use Phaser's world coordinates (pointer.worldX/worldY) for game logic, screen coordinates only for UI
   - **Scene Management**: Structure code using Phaser's scene lifecycle (preload, create, update) rather than ad-hoc initialization
   - **Input Handling**: Use Phaser's input events and pointer system rather than DOM event listeners where possible  
-  - **Physics Integration**: Leverage Phaser's physics systems (Arcade, Matter) rather than custom physics calculations
+  - **Physics Integration**: Projectiles currently use Phaser's Arcade physics. Game rules (damage, terrain, landscape) live in Phaser-free code in `src/core` so they can be unit tested and later run on a server; moving trajectory maths there too, so CPU players can simulate shots, is planned
   - **Scaling Strategy**: Use appropriate Phaser scale modes (NONE, FIT, etc.) based on responsive requirements
   - **Asset Management**: Use Phaser's loader and asset cache systems for consistent resource handling
   - **Graphics Rendering**: Prefer Phaser's Graphics API and sprite systems over direct canvas manipulation
@@ -64,77 +64,28 @@
   - Optimize rendering and physics calculations for smooth gameplay on a variety of devices.
 
 - **Hosting**: 
-  - Use GitHub Pages for hosting the game initially. It is free, easy to set up, and integrates well with version control.
-  - Future enhancement: If the project grows, consider migrating to platforms like Netlify or Vercel for additional features.
+  - GitHub Pages hosts the game for now (the `gh-pages` branch). It is free and easy, but only serves static files.
+  - Online play and CPU players with shared state will need a server, so this is temporary.
 
 - **Version Control**: 
   - Use GitHub for version control to track changes and collaborate effectively.
 
 - **Build Tools**: 
-  - Start without a build tool for simplicity.
-  - Future enhancement: Use Parcel or Vite for faster builds if the project grows in complexity.
+  - No build step: the browser loads the ES modules in `src/` directly. Node is used only for development checks (lint, type check, unit tests) and a local server.
+  - Future enhancement: consider Vite if a build step or live reload becomes worthwhile.
 
 - **Server Technology**: 
-  - No backend required initially as the game is single-player.
-  - Future enhancement: Use Firebase or Supabase for real-time multiplayer or leaderboards if needed.
+  - No backend yet: all play is local in one browser.
+  - Future enhancement: a server for online play, which could run the same `src/core` rules as the browser.
 
 - **Other Tools**: 
   - Graphics: Use tools like Piskel or GIMP for creating assets.
-  - Testing: Test on multiple browsers and devices to ensure compatibility.
+  - Testing: unit tests for `src/core` with Node's built-in test runner, plus play-testing on multiple browsers and devices.
 
 ## 5. AI-Assisted Development Process
-- **Development Workflow**:
-  - This project is being developed with AI assistance (GitHub Copilot Agent)
-  - The AI can modify code files and check for syntax errors, but cannot observe runtime behavior
-  - Effective collaboration requires clear communication about testing and feedback
-
-- **AI Agent Limitations**:
-  - **No runtime visibility**: Cannot see browser console output, runtime errors, or visual behavior
-  - **No browser observation**: Cannot observe what happens in any browser interface
-  - **Static analysis only**: Can detect syntax errors with `get_errors` but not logic or runtime issues
-  - **No network access**: Cannot see loading failures, API errors, or network-related issues
-
-- **Testing and Feedback Protocol**:
-  - **Development Server**: Use VS Code Live Server extension for local development (auto-reload on file changes)
-  - **Testing Environment**: Test in Chrome browser with Live Server running (not Simple Browser or Python HTTP server)
-  - **After AI makes changes**: Human should test specific functionality and report back
-  - **Console monitoring**: Human should check Chrome Developer Console for errors and log messages
-  - **Specific test requests**: AI should ask for targeted testing rather than general "does it work?"
-  - **Clear success criteria**: Define what should happen when testing a feature
-  - **Error reporting**: Include exact error messages, console output, and unexpected behaviors
-
-- **Example Testing Request Format**:
-  ```
-  "I've implemented power-based aiming. Please test by:
-  1. Click on a turret (should see yellow aiming line)
-  2. Drag close to turret (line should be short and yellow)
-  3. Drag far from turret (line should be long and reddish)
-  4. Release inside game area (should see console message with angle/power)
-  5. Try dragging outside browser window (should cancel without shooting)
-  
-  Expected console output: 'Shooting at angle: X degrees, power: Y%'
-  Report any errors or unexpected behavior."
-  ```
-
-- **Development Environment**:
-  - **VS Code Live Server**: Primary development server (auto-reload, proper MIME types)
-  - **Chrome Browser**: Primary testing environment with full DevTools access
-  - **No Simple Browser**: AI should not use Simple Browser (provides no feedback to AI)
-  - **No Python HTTP Server**: Not needed when Live Server is available
-
-- **Version Control Best Practices**:
-  - Make Git commits after each successful AI-assisted change
-  - If AI process is interrupted, manually restore to last working state
-  - Document significant architectural decisions in commit messages
-
-- **Communication Guidelines**:
-  - **No browser launching**: AI should not open Simple Browser or any browser (provides no feedback)
-  - **Focus on code validation**: AI should use `get_errors` for syntax validation and await human feedback for functional validation
-  - **Live Server workflow**: Human tests changes in Chrome with Live Server, reports specific observations
-  - **Human feedback should include**: Specific observations about what worked/didn't work, exact console messages, error details
-  - **Both parties should be explicit**: About assumptions, expected outcomes, and testing criteria
-  - AI may update this file (GameDesignDocument.md) in any useful way as we learn more about the game and the best development approach.
-  - AI should *not* update the AiAgentNotes.md file because that is specifically for the human author to record his thoughts and experience with building a game with an AI Agent.
+- This project is developed with AI coding agents (originally GitHub Copilot, later Claude Code as well).
+- Instructions for agents, including commands, code rules and working agreements, are kept in one place: [AGENTS.md](../AGENTS.md) at the repository root. Copilot and Claude Code both read it automatically.
+- Make a Git commit after each change you are happy with, so an interrupted or unwanted change is easy to undo.
 
 ## 6. Levels and Progression
 - **Level Design**: 

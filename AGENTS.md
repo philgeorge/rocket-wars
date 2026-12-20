@@ -1,0 +1,38 @@
+# Rocket Wars: guide for AI agents
+
+Browser artillery game for 2 to 4 local players, built with Phaser 4 in plain JavaScript ES modules with JSDoc types. There is no build step: `index.html` loads `src/main.js` directly, and Phaser comes from a CDN (the npm package is only for type definitions). See [README.md](README.md) for an overview.
+
+## Commands
+
+- `npm run serve`: play locally at http://127.0.0.1:8123/ (static server with caching off)
+- `npm run check`: lint, type check and unit tests. Run it before saying a change is done.
+- `npm test`, `npm run lint`, `npm run lint:fix`, `npm run typecheck`: the individual checks
+- `npm run update-version`: cache-busting stamp for `index.html`, needed before every deployment
+
+Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interactive shell, run `source ~/.zshrc` first.
+
+## Code layout and rules
+
+- `src/core/`: game rules (damage, terrain, landscape, game state, seeded random) with **no Phaser, DOM or browser globals**, so they can run in Node for tests and, later, on a server. Only import from within `src/core`; ESLint enforces this. New rules and logic belong here, with tests.
+- `tests/core/`: unit tests using Node's built-in runner (`node:test`, `node:assert/strict`). No test framework dependency.
+- The rest of `src/`: Phaser scene, drawing, input, UI and turn flow. Calls `src/core` for the rules. Follow Phaser conventions here: the camera for scrolling the world, world coordinates (`pointer.worldX`) for game logic, Phaser input events rather than DOM listeners, Phaser's clock and tweens.
+- Make gameplay frame-rate independent: scale per-frame changes with `src/frameTime.js` rather than assuming 60fps.
+- Log through `src/logger.js` (`trace`, `info`, `warn`, `error`), not `console`.
+- Style: 4-space indentation, JSDoc types on exported functions, plain functions rather than classes where practical. Reuse or extend existing helpers rather than duplicating them: search first.
+
+## Gotchas
+
+- Only `main.js` and `style.css` carry the `?v=` cache-busting stamp, so the modules `main.js` imports can be served stale after a deployment.
+- Base selection destroys its keyboard `Key` objects when it finishes, and Phaser shares those objects, so listen for presses with `scene.input.keyboard.on('keydown')` rather than `key.on('down')`.
+
+## Working agreements
+
+- Commit, push or deploy only when asked. The `gh-pages` branch is the live game: deploy by running `npm run update-version`, committing, then fast-forwarding `gh-pages` to `main`.
+- Check gameplay changes in a browser where you can, not just with the unit tests.
+
+## Direction
+
+- Next feature: one human player against CPU players acting at the same time in timed rounds. See [docs/features/SinglePlayerWithSimultaneousAI.md](docs/features/SinglePlayerWithSimultaneousAI.md). The current sequential turn code (`turnManager.js`, `turnFlow.js`) will be replaced by it, so avoid investing in that code.
+- Projectiles currently fly with Arcade physics. Moving trajectory maths into `src/core` (so CPU players can simulate shots) is planned: discuss it before changing how shots behave.
+- Long term the game needs a server, so GitHub Pages hosting is temporary.
+- Other design notes: [docs/GameDesignDocument.md](docs/GameDesignDocument.md) and [docs/features/](docs/features).
