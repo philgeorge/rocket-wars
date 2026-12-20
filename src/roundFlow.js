@@ -332,9 +332,9 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
     info(`TLM ROUND_END r=${round} duration=${((scene.time.now - roundStart) / 1000).toFixed(1)}`);
     updateGameUI(scene, gameState);
 
-    const summary = roundSummary(events, key => nameOf(gameState, key));
-    info(`📣 Round ${round}: ${summary}`);
-    showBanner(scene, summary, 'top', SUMMARY_MS);
+    const summary = roundSummary(events, key => nameOf(gameState, key), humanPlayerKey(gameState));
+    info(`📣 Round ${round}: ${summary.join('. ')}`);
+    showBanner(scene, summary.join('\n'), 'top', SUMMARY_MS);
 
     if (shouldGameEnd(gameState)) {
         const human = humanPlayerKey(gameState);

@@ -301,34 +301,51 @@ export function endRound(gameState) {
     return removed;
 }
 
+/** The most lines a round summary has. */
+export const SUMMARY_LINES = 3;
+
 /**
- * A one-line summary of a resolved round: who destroyed whom, otherwise the biggest hit.
+ * A short summary of a resolved round, one line per thing that happened: who destroyed whom
+ * first, then the biggest total hits. Lines about the human player are always kept (up to the
+ * limit), so their own hits show even when others hit harder.
  * @param {RoundEvent[]} events
  * @param {(playerKey: string) => string} nameOf - Display name of a player
- * @returns {string} For example "Hal🤖 destroyed Ava🤖", "Hal🤖 hit Ava🤖 for 34" or "No hits this round"
+ * @param {string|null} [humanKey] - The human player, whose lines are always kept
+ * @returns {string[]} For example ["Hal🤖 destroyed Ava🤖", "Pat hit Hal🤖 for 12"], or
+ *   ["No hits this round"]
  */
-export function roundSummary(events, nameOf) {
-    const eliminations = events.filter(event => event.type === 'eliminated');
-    if (eliminations.length > 0) {
-        return eliminations
-            .map(event => (event.killerKey
-                ? `${nameOf(event.killerKey)} destroyed ${nameOf(event.playerKey)}`
-                : `${nameOf(event.playerKey)} was destroyed`))
-            .join('. ');
+export function roundSummary(events, nameOf, humanKey = null) {
+    /** @type {Array<{text: string, involves: string[]}>} In order of importance */
+    const lines = [];
+    const destroyedBy = new Map();
+    for (const event of events) {
+        if (event.type !== 'eliminated') continue;
+        destroyedBy.set(event.playerKey, event.killerKey);
+        lines.push(event.killerKey
+            ? { text: `${nameOf(event.killerKey)} destroyed ${nameOf(event.playerKey)}`, involves: [event.killerKey, event.playerKey] }
+            : { text: `${nameOf(event.playerKey)} was destroyed`, involves: [event.playerKey] });
     }
 
-    // Total damage from each attacker to each other player; the biggest is the headline
+    // Total damage from each attacker to each player, biggest first. A hit by whoever then
+    // destroyed that player is already told by the destroyed line.
     /** @type {Map<string, {attackerKey: string, victimKey: string, amount: number}>} */
     const totals = new Map();
     for (const event of events) {
-        if (event.type !== 'damage' || !event.attackerKey || event.attackerKey === event.playerKey) continue;
+        if (event.type !== 'damage' || !event.attackerKey) continue;
+        if (destroyedBy.get(event.playerKey) === event.attackerKey) continue;
         const pair = `${event.attackerKey}>${event.playerKey}`;
         const total = totals.get(pair) ?? { attackerKey: event.attackerKey, victimKey: event.playerKey, amount: 0 };
         total.amount += event.amount;
         totals.set(pair, total);
     }
-    const biggest = [...totals.values()].sort((a, b) => b.amount - a.amount)[0];
-    return biggest
-        ? `${nameOf(biggest.attackerKey)} hit ${nameOf(biggest.victimKey)} for ${Math.round(biggest.amount)}`
-        : 'No hits this round';
+    for (const { attackerKey, victimKey, amount } of [...totals.values()].sort((a, b) => b.amount - a.amount)) {
+        const target = attackerKey === victimKey ? 'themselves' : nameOf(victimKey);
+        lines.push({ text: `${nameOf(attackerKey)} hit ${target} for ${Math.round(amount)}`, involves: [attackerKey, victimKey] });
+    }
+    if (lines.length === 0) return ['No hits this round'];
+
+    // Keep the human's lines first, then fill up with the rest, and show them in order
+    const isHumans = (/** @type {{involves: string[]}} */ line) => humanKey !== null && line.involves.includes(humanKey);
+    const kept = new Set([...lines.filter(isHumans), ...lines.filter(line => !isHumans(line))].slice(0, SUMMARY_LINES));
+    return lines.filter(line => kept.has(line)).map(line => line.text);
 }
