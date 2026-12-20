@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "static",
+      "runtimeExecutable": "zsh",
+      "runtimeArgs": ["-ic", "npm run serve"],
+      "port": 8123
+    }
+  ]
+}

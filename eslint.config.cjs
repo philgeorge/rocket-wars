@@ -20,7 +20,7 @@ module.exports = [
     },
     // Root Node scripts and unit tests: ES modules run by Node
     {
-        files: ['update-version.js', 'tests/**/*.js'],
+        files: ['update-version.js', 'tests/**/*.js', 'scripts/**/*.js'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',

@@ -1,0 +1,29 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "serve",
+      "detail": "Serve the game at http://127.0.0.1:8123/ with caching off",
+      "type": "npm",
+      "script": "serve",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "rocket-wars-serve",
+        "pattern": { "regexp": "^__never_matches__$" },
+        "background": {
+          "activesBeginsPattern": "^__never_matches__$",
+          "beginsPattern": "^__never_matches__$",
+          "endsPattern": "Rocket Wars running at"
+        }
+      }
+    },
+    {
+      "label": "check",
+      "detail": "Lint, type check and unit tests",
+      "type": "npm",
+      "script": "check",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    }
+  ]
+}

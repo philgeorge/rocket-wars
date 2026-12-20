@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Play in Chrome (debug)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://127.0.0.1:8123/",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "serve"
+    },
+    {
+      "name": "Play in Edge (debug)",
+      "type": "msedge",
+      "request": "launch",
+      "url": "http://127.0.0.1:8123/",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "serve"
+    }
+  ]
+}

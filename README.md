@@ -14,7 +14,7 @@ A browser-based artillery game where players fire rockets at each other's bases.
 
 ### Playing the Game
 
-1. **Local Development**: Open `index.html` (root) in your browser with a local server
+1. **Local Development**: Run `npm run serve` and open http://127.0.0.1:8123/ (any static server works; this one turns caching off so edits always load). In VS Code, the "Play in Chrome (debug)" launch configuration starts the server and opens the game with breakpoints.
 2. **Live Version**: Visit the [GitHub Pages deployment](https://philgeorge.github.io/rocket-wars/)
 
 ### Game Controls
@@ -89,6 +89,7 @@ Checks (Node 24 LTS recommended, see `.nvmrc`; Node 20.19 or later required):
 - Linting: `npm run lint` (ESLint 10, flat config in `eslint.config.cjs`)
 - Type checking: `npm run typecheck` (TypeScript 7 checking the JSDoc types against `jsconfig.json`)
 - Unit tests: `npm test` (Node's built-in test runner, no extra dependencies)
+- All three at once: `npm run check`
 
 ## Game Design
 
