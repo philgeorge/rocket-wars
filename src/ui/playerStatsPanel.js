@@ -1,5 +1,5 @@
 // playerStatsPanel.js
-// Player statistics panel: one row per player with a health bar, highlighting the active player
+// Player statistics panel: one row per player with a health bar
 
 import { createBasePanel, positionPanel } from './panelFactory.js';
 import { getTeamColorCSS, getTeamColorHex } from '../constants.js';
@@ -70,22 +70,12 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null) {
     panelAny.updateDisplay = function(gameState) {
         const self = /** @type {any} */ (this);
 
-        // Get the current active player number (for turn-based highlighting)
-        let currentActivePlayer = null;
-        if (gameState.playersAlive && gameState.currentPlayerIndex !== undefined) {
-            currentActivePlayer = gameState.playersAlive[gameState.currentPlayerIndex];
-        }
-
         self.playerElements.forEach(element => {
             const player = gameState[element.playerKey];
             if (!player) return;
-            const playerNum = parseInt(element.playerKey.replace('player', ''));
-            const isActivePlayer = currentActivePlayer === playerNum;
-
             drawHealthBar(element, player.health);
-            element.title.setFontStyle(isActivePlayer ? 'bold' : 'normal');
-            // Dim inactive players, and destroyed players more
-            const alpha = player.health <= 0 ? 0.35 : isActivePlayer ? 1.0 : 0.6;
+            // Everyone plays at once, so all living players show the same; destroyed ones are dimmed
+            const alpha = player.health <= 0 ? 0.35 : 1.0;
             element.title.setAlpha(alpha);
             element.bar.setAlpha(alpha);
         });
