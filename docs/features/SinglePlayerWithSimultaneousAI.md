@@ -47,7 +47,10 @@ CPU players aim by simulating candidate shots before firing, which can't be done
 ## Game Setup
 - **Configuration form**: number of CPU players (1 to 3), rounds, round time (the current turn time setting, renamed), wind variation, gravity.
 - **Players form**: the human's name, plus a difficulty for each CPU player: **Easy**, **Normal** or **Hard**, set separately per CPU.
-- CPU players are named "CPU 1", "CPU 2" and so on, with their difficulty shown alongside in the panels.
+- **CPU names**: the robot emoji, a space, then a first name picked at random from a fixed list of about 30, for example "🤖 Hal" or "🤖 Ming". Each CPU's difficulty is shown alongside its name in the panels.
+  - The list is first names only of robots, computers and characters from sci-fi books, comics and films. It is being curated separately and will live in `src/core/cpuNames.js`.
+  - Pick without repeats, so no two CPUs in a game share a name, and skip any name matching the human's.
+  - Keep names to about 10 characters so the panels stay tidy. The emoji is drawn with each system's emoji font and is wider than a letter in the panels' monospace font, so allow a little extra width for CPU rows.
 - Saved settings (`storage.js`) store the human's name and each CPU's difficulty. Older saved settings with several player names still load: keep player 1's name and default the CPU difficulties to Normal.
 
 ## Base Placement
@@ -157,7 +160,8 @@ The core functions take a random source, so these behaviours can be unit tested 
 1. **`src/core/`** (new, with tests):
    - `trajectory.js`: the prerequisite above.
    - `rounds.js`: `startRound`, `canPlayerAct`, `recordAction`, `allPlayersActed`, `roundTimeRemaining`, `shouldEndRound`.
-   - `cpu.js`: `chooseTarget`, `chooseShot` (ideal shot, aim error and wobble), `chooseBaseChunk`.
+   - `cpu.js`: `chooseTarget`, `chooseShot` (ideal shot, aim error and wobble), `chooseBaseChunk`, `chooseCpuNames`.
+   - `cpuNames.js`: the curated name list.
    - `gameState.js`: create the round and player fields above; drop the turn fields.
 2. **`turnManager.js` and `turnFlow.js`**: replace them with a round flow that calls core and schedules CPU actions on Phaser's clock. Move the teleport handling across.
 3. **`projectileManager.js`**: call the round end check instead of `progressTurn`.
