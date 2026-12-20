@@ -24,8 +24,10 @@ import { info, trace, warn } from './logger.js';
 /** Pause after planning ends, so the last lock-in is seen before the shots start. */
 const RESOLUTION_START_DELAY_MS = 600;
 
-/** How long the round summary shows; the next round's planning starts after it. */
-const SUMMARY_MS = 4400;
+/** How long the round summary shows: a base time plus some for each line. The next round's
+ * planning starts after it. */
+const SUMMARY_BASE_MS = 1000;
+const SUMMARY_LINE_MS = 1000;
 
 /** How faded the marker for a locked-in teleport destination is. */
 const TELEPORT_MARKER_ALPHA = 0.35;
@@ -334,7 +336,8 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
 
     const summary = roundSummary(events, key => nameOf(gameState, key), humanPlayerKey(gameState));
     info(`📣 Round ${round}: ${summary.join('. ')}`);
-    showBanner(scene, summary.join('\n'), 'top', SUMMARY_MS);
+    const summaryMs = SUMMARY_BASE_MS + SUMMARY_LINE_MS * summary.length;
+    showBanner(scene, summary.join('\n'), 'top', summaryMs);
 
     if (shouldGameEnd(gameState)) {
         const human = humanPlayerKey(gameState);
@@ -346,7 +349,7 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
         handleGameEnd(scene, reason);
         return;
     }
-    scene.time.delayedCall(SUMMARY_MS, () => {
+    scene.time.delayedCall(summaryMs, () => {
         if (!scene.gameEnded) beginPlanning(scene);
     });
 }
