@@ -64,7 +64,7 @@
   - Optimize rendering and physics calculations for smooth gameplay on a variety of devices.
 
 - **Hosting**: 
-  - GitHub Pages hosts the game for now (the `gh-pages` branch). It is free and easy, but only serves static files.
+  - GitHub Pages hosts the game for now, published from the `main` branch. It is free and easy, but only serves static files.
   - Online play and CPU players with shared state will need a server, so this is temporary.
 
 - **Version Control**: 

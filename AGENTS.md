@@ -7,7 +7,7 @@ Browser artillery game for 2 to 4 local players, built with Phaser 4 in plain Ja
 - `npm run serve`: play locally at http://127.0.0.1:8123/ (static server with caching off)
 - `npm run check`: lint, type check and unit tests. Run it before saying a change is done.
 - `npm test`, `npm run lint`, `npm run lint:fix`, `npm run typecheck`: the individual checks
-- `npm run update-version`: cache-busting stamps and the content-hashed import map in `index.html`, needed before every deployment, and after adding or removing a module (`npm run check` fails until you do)
+- `npm run update-version`: cache-busting stamps and the content-hashed import map in `index.html`, needed before pushing changes to the game, and after adding or removing a module (`npm run check` fails until you do)
 
 Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interactive shell, run `source ~/.zshrc` first.
 
@@ -27,7 +27,7 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 
 ## Working agreements
 
-- Commit, push or deploy only when asked. The `gh-pages` branch is the live game: deploy by running `npm run update-version`, committing, then fast-forwarding `gh-pages` to `main`.
+- Commit or push only when asked. GitHub Pages publishes the root of `main`, so **pushing `main` deploys the live game**: run `npm run update-version` and commit before pushing changes to the game. Keep `.nojekyll` (Jekyll fails on `{{ }}` in the docs).
 - Check gameplay changes in a browser where you can, not just with the unit tests.
 
 ## Direction

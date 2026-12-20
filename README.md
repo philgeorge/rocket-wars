@@ -44,11 +44,11 @@ A browser-based artillery game where players fire rockets at each other's bases.
 
 ### Deployment & Cache-Busting
 
-The game is deployed to GitHub Pages using a `gh-pages` branch workflow. To handle GitHub Pages caching:
+GitHub Pages publishes the game from the root of the `main` branch, so **every push to `main` deploys**. A `.nojekyll` file tells Pages to serve the files as they are, without running Jekyll. To handle browser caching:
 
 #### Updating Version Numbers
 
-Before deploying changes, update cache-busting version numbers:
+Before pushing changes to the game, update the cache-busting version numbers:
 
 ```bash
 npm run update-version
@@ -62,21 +62,16 @@ It also stamps `GAME_VERSION` in `src/constants.js`. `npm run check` fails if a 
 
 #### Deployment Workflow
 
-1. Make changes on the `main` branch
-2. Update version numbers:
-   ```bash
-   node update-version.js
-   ```
-3. Commit and deploy:
+1. Make changes on the `main` branch and run `npm run check`
+2. Update version numbers with `npm run update-version`
+3. Commit and push:
    ```bash
    git add .
    git commit -m "Add new features + version bump"
-   git checkout gh-pages
-   git merge main
-   git push origin gh-pages
+   git push origin main
    ```
 
-The live site will update within a few minutes without caching issues.
+The live site updates within a few minutes, once the "pages build and deployment" run on GitHub has finished.
 
 ### Technical Notes
 
