@@ -253,7 +253,7 @@ describe('roundSummary', () => {
     });
     it('then gives total hits, biggest first, including self damage', () => {
         const events = [damage('player1', 'player2', 10), damage('player1', 'player2', 15), damage('player3', 'player1', 20), damage('player2', 'player2', 40)];
-        assert.deepEqual(roundSummary(/** @type {any} */ (events), nameOf), ['Hal🤖 hit themselves for 40', 'Hal🤖 hit Pat for 25', 'Pat hit Ava🤖 for 20']);
+        assert.deepEqual(roundSummary(/** @type {any} */ (events), nameOf), ['Hal🤖 hit themself for 40', 'Hal🤖 hit Pat for 25', 'Pat hit Ava🤖 for 20']);
     });
     it('keeps at most three lines', () => {
         const events = [damage('player1', 'player2', 30), damage('player3', 'player2', 20), damage('player4', 'player3', 10), damage('player2', 'player4', 5)];

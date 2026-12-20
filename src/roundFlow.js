@@ -25,7 +25,7 @@ import { info, trace, warn } from './logger.js';
 const RESOLUTION_START_DELAY_MS = 600;
 
 /** How long the round summary shows; the next round's planning starts after it. */
-const SUMMARY_MS = 2200;
+const SUMMARY_MS = 4400;
 
 /** How faded the marker for a locked-in teleport destination is. */
 const TELEPORT_MARKER_ALPHA = 0.35;

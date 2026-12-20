@@ -339,7 +339,7 @@ export function roundSummary(events, nameOf, humanKey = null) {
         totals.set(pair, total);
     }
     for (const { attackerKey, victimKey, amount } of [...totals.values()].sort((a, b) => b.amount - a.amount)) {
-        const target = attackerKey === victimKey ? 'themselves' : nameOf(victimKey);
+        const target = attackerKey === victimKey ? 'themself' : nameOf(victimKey);
         lines.push({ text: `${nameOf(attackerKey)} hit ${target} for ${Math.round(amount)}`, involves: [attackerKey, victimKey] });
     }
     if (lines.length === 0) return ['No hits this round'];
