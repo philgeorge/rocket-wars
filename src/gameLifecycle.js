@@ -1,7 +1,6 @@
 // gameLifecycle.js
 // Game lifecycle management functions
 
-import { stopTurnTimer } from './turnManager.js';
 import { getRankedPlayers } from './core/gameState.js';
 import { info } from './logger.js';
 import { updateGameUI } from './ui/updateUI.js';
@@ -20,9 +19,6 @@ export function handleGameEnd(scene, reason) {
     
     // Update UI (teleport button included) to reflect game end state
     updateGameUI(scene, scene.gameState, { updateEnvironment: false, updatePlayers: false, updateTeleport: true });
-    
-    // Stop any active turn timer
-    stopTurnTimer(scene.gameState);
     
     // Hide aiming instructions panel if it's still visible
     if (scene.aimingInstructionsPanel) {

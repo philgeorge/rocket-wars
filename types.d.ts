@@ -26,20 +26,20 @@ declare global {
     gravity: number;
     numPlayers: number;
     
-    // Rounds and turns tracking
+    // Rounds
     currentRound: number;
     maxRounds: number;
-    currentPlayerIndex: number; // 0-based index into playersAlive array
     playersAlive: number[]; // Array of player numbers still in the game
-    turnTimeLimit: number; // Turn time limit in seconds
-    turnStartTime: number | null; // Timestamp when current turn began
-    hasPlayerFiredThisTurn: boolean; // Prevent multiple shots per turn
-    turnTimer: any; // Timer ID for countdown
-    lastRemainingTime: number | null; // Last remaining time when timer was stopped
-    
+
+    // Plan-then-resolve rounds (see src/core/rounds.js)
+    phase: 'planning' | 'resolving' | null;
+    planningStartTime: number | null;
+    planningTimeLimit: number; // Seconds
+    lockedActions: Record<string, import('./src/core/rounds.js').LockedAction>;
+    cpuPlans: Record<string, import('./src/core/rounds.js').CpuPlan>;
+
     // Teleport state management
-    teleportMode: boolean; // True when current player is in teleport mode
-    teleportPlayerNum: number | null; // Player number who initiated teleport
+    teleportMode: boolean; // True while the human is choosing where to teleport
     
     // Dynamic player data (player1, player2, etc.)
     [key: `player${number}`]: PlayerState;
@@ -48,6 +48,7 @@ declare global {
   interface PlayerData {
     id?: string; // Player identifier (player1, player2, etc.)
     name: string; // User-entered name
+    kind?: 'human' | 'cpu'; // Who controls this player
     color?: string; // Player color
     team?: string; // Team identifier for colors
     chunkIndex?: number | null; // Chosen chunk index for base

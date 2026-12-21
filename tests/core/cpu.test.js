@@ -1,10 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    chooseBaseChunk, chooseCpuAction, chooseCpuPlayers, chooseShot, chooseTarget, cpuDisplayName, findIdealShot,
+    BASE_SPREAD_SHARE, chooseBaseChunk, chooseCpuAction, chooseCpuPlayers, chooseShot, chooseTarget, cpuDisplayName, findIdealShot,
     levelCombinations, plannedLockInTime, targetWeights, updateAimError, CPU_SKILL, LOCK_IN_WINDOWS
 } from '../../src/core/cpu.js';
 import { CPU_NAMES } from '../../src/core/cpuNames.js';
+import { MAX_CPUS } from '../../src/core/settings.js';
 import { createSeededRandom } from '../../src/core/random.js';
 import { gunTipPosition } from '../../src/core/players.js';
 import { flightConditions, simulateShot } from '../../src/core/trajectory.js';
@@ -14,17 +15,17 @@ const sum = (values) => values.reduce((a, b) => a + b, 0);
 const RAD = 180 / Math.PI;
 
 describe('CPU names', () => {
-    it('has at least 3 names at every level, so 3 CPUs at difficulty 1 or 5 always works', () => {
+    it('has at least 5 names at every level, so 5 CPUs at difficulty 1 or 5 always works', () => {
         for (const level of [1, 2, 3, 4, 5]) {
-            assert.ok(CPU_NAMES.filter(entry => entry.level === level).length >= 3, `level ${level}`);
+            assert.ok(CPU_NAMES.filter(entry => entry.level === level).length >= MAX_CPUS, `level ${level}`);
         }
     });
     it('has no repeated names', () => {
         const names = CPU_NAMES.map(entry => entry.name.toLowerCase());
         assert.equal(new Set(names).size, names.length);
     });
-    it('shows the robot emoji before the name', () => {
-        assert.equal(cpuDisplayName('Hal'), '🤖 Hal');
+    it('shows the robot emoji straight after the name', () => {
+        assert.equal(cpuDisplayName('Hal'), 'Hal🤖');
     });
 });
 
@@ -38,7 +39,7 @@ describe('chooseCpuPlayers', () => {
     });
     it('chooses names whose levels average the game difficulty exactly, without repeats', () => {
         const random = createSeededRandom(1);
-        for (let count = 1; count <= 3; count++) {
+        for (let count = 1; count <= MAX_CPUS; count++) {
             for (let difficulty = 1; difficulty <= 5; difficulty++) {
                 for (let game = 0; game < 20; game++) {
                     const cpus = chooseCpuPlayers(count, difficulty, random);
@@ -58,6 +59,25 @@ describe('chooseCpuPlayers', () => {
             const cpus = chooseCpuPlayers(3, 3, random, 'hal', /** @type {any} */ (names));
             assert.ok(cpus.every(cpu => cpu.name !== 'Hal'));
         }
+    });
+    it('warns and uses the nearest mix when the names cannot average the difficulty', () => {
+        const names = [{ name: 'Hal', level: 3 }, { name: 'Ava', level: 3 }, { name: 'Roy', level: 4 }];
+        const warnings = [];
+        const cpus = chooseCpuPlayers(2, 5, createSeededRandom(1), '', /** @type {any} */ (names), message => warnings.push(message));
+        assert.deepEqual(cpus.map(cpu => cpu.level).sort(), [3, 4]);
+        assert.equal(warnings.length, 1);
+    });
+    it('uses fewer CPUs when there are not enough names', () => {
+        const names = [{ name: 'Hal', level: 3 }];
+        const warnings = [];
+        const cpus = chooseCpuPlayers(3, 3, createSeededRandom(1), '', /** @type {any} */ (names), message => warnings.push(message));
+        assert.deepEqual(cpus.map(cpu => cpu.name), ['Hal']);
+        assert.equal(warnings.length, 1);
+    });
+    it('does not warn when it matches exactly', () => {
+        const warnings = [];
+        chooseCpuPlayers(5, 5, createSeededRandom(1), '', undefined, message => warnings.push(message));
+        assert.equal(warnings.length, 0);
     });
     it('gives every valid level mix a chance', () => {
         const random = createSeededRandom(3);
@@ -89,8 +109,20 @@ describe('chooseBaseChunk', () => {
         const { chunks } = flatTerrain();
         const random = createSeededRandom(5);
         for (let i = 0; i < 20; i++) {
+            // The farthest free chunk is 97 (edges kept clear), 87 chunks from the base at 10
             const index = chooseBaseChunk(chunks, [10], random);
-            assert.ok(index >= 90, `chose ${index}`);
+            assert.ok(index - 10 >= 87 * BASE_SPREAD_SHARE && index <= 97, `chose ${index}`);
+        }
+    });
+    it('spreads many bases across the map, never bunched together', () => {
+        for (let seed = 1; seed <= 10; seed++) {
+            const random = createSeededRandom(seed);
+            const { chunks } = flatTerrain(() => 700 - Math.round(random() * 200));
+            const occupied = [30];
+            for (let i = 1; i < 10; i++) occupied.push(chooseBaseChunk(chunks, occupied, random));
+            const xs = occupied.map(i => i * 40).sort((a, b) => a - b);
+            const closest = Math.min(...xs.slice(1).map((x, i) => x - xs[i]));
+            assert.ok(closest >= 200, `seed ${seed}: bases ${closest}px apart`);
         }
     });
     it('prefers low ground when distance is equal', () => {
@@ -162,6 +194,17 @@ describe('aiming', () => {
             const ideal = findIdealShot(gameState, 'player2', 'player1', terrain);
             assert.ok(ideal.miss < 25, `wind ${wind}: missed by ${ideal.miss}`);
             assert.ok(ideal.angle < -Math.PI / 2, 'aims left, towards the target');
+        }
+    });
+    it('keeps each level\'s ideal shot within its arc: flat for weak CPUs, high for strong ones', () => {
+        for (const level of [1, 5]) {
+            const { gameState, terrain } = makeGame({ levels: [level, 3] });
+            const ideal = findIdealShot(gameState, 'player2', 'player1', terrain);
+            // Aiming left, so the angle above the horizontal is 180° less the angle's size
+            const steep = 180 - Math.abs(ideal.angle) * 180 / Math.PI;
+            const [minSteep, maxSteep] = CPU_SKILL[level].arc;
+            assert.ok(steep >= minSteep - 6 && steep <= maxSteep + 6, `level ${level}: ${steep.toFixed(1)}°`);
+            assert.ok(ideal.miss < 25, `level ${level}: missed by ${ideal.miss}`);
         }
     });
     it('starts with a random aim error within the level\'s range, then shrinks it on the same target', () => {

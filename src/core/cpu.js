@@ -10,9 +10,6 @@ import { alivePlayerKeys, gunTipPosition, roundWorld } from './players.js';
 import { flightConditions, simulateShot } from './trajectory.js';
 import { listSelectableChunkIndices } from './terrain.js';
 
-/** Shown before every CPU name, e.g. "🤖 Hal". */
-export const CPU_EMOJI = '🤖';
-
 /** @typedef {1 | 2 | 3 | 4 | 5} Level */
 
 /** What a CPU remembers between rounds. @typedef {{ targetKey: string|null, aimError: { angle: number, power: number } }} CpuMemory */
@@ -31,28 +28,25 @@ export const LOCK_IN_WINDOWS = {
 
 /**
  * How well each level aims. Angles in degrees, power in power units (0.1 to 1, so 0.2 is 20%).
+ * arc: the range of launch angles above the horizontal the CPU considers. Weak CPUs only
+ * think of flat, direct shots, which run into hills; strong ones only of high arcs, which
+ * clear them. Every range includes 45 degrees, so every level can reach the whole world.
  * startAngle/startPower: largest aim error for a new target; correction: share of last
  * round's error removed when shooting at the same target again; wobble: random error added to
  * every shot.
- * @type {Record<Level, { startAngle: number, startPower: number, correction: number, wobbleAngle: number, wobblePower: number }>}
+ * @type {Record<Level, { arc: [number, number], startAngle: number, startPower: number, correction: number, wobbleAngle: number, wobblePower: number }>}
  */
 export const CPU_SKILL = {
-    1: { startAngle: 15, startPower: 0.20, correction: 0.3, wobbleAngle: 4, wobblePower: 0.05 },
-    2: { startAngle: 12.5, startPower: 0.16, correction: 0.4, wobbleAngle: 3, wobblePower: 0.04 },
-    3: { startAngle: 10, startPower: 0.12, correction: 0.5, wobbleAngle: 2, wobblePower: 0.03 },
-    4: { startAngle: 8, startPower: 0.10, correction: 0.6, wobbleAngle: 1.5, wobblePower: 0.02 },
-    5: { startAngle: 6, startPower: 0.08, correction: 0.7, wobbleAngle: 1, wobblePower: 0.015 }
+    1: { arc: [15, 45], startAngle: 25, startPower: 0.30, correction: 0.2, wobbleAngle: 6, wobblePower: 0.08 },
+    2: { arc: [15, 55], startAngle: 18, startPower: 0.22, correction: 0.3, wobbleAngle: 4, wobblePower: 0.05 },
+    3: { arc: [20, 65], startAngle: 10, startPower: 0.12, correction: 0.5, wobbleAngle: 2, wobblePower: 0.03 },
+    4: { arc: [30, 75], startAngle: 9, startPower: 0.11, correction: 0.6, wobbleAngle: 1.5, wobblePower: 0.02 },
+    5: { arc: [45, 85], startAngle: 7, startPower: 0.09, correction: 0.7, wobbleAngle: 1, wobblePower: 0.015 }
 };
 
-/** Starting target weights, shared among the choices that apply. */
-export const TARGET_WEIGHTS = { lastTarget: 0.50, nearest: 0.25, weakest: 0.15, other: 0.10 };
-
 /** Power range for a shot. */
-export const MIN_POWER = 0.1;
-export const MAX_POWER = 1;
-
-/** A CPU avoids shots landing this close to itself, in pixels. */
-const SELF_SAFE_DISTANCE = 150;
+const MIN_POWER = 0.1;
+const MAX_POWER = 1;
 
 const DEG = Math.PI / 180;
 
@@ -78,46 +72,63 @@ function pickOne(items, random) {
 }
 
 /**
- * Display name for a CPU, e.g. "🤖 Hal".
+ * Display name for a CPU, e.g. "Hal🤖".
  * @param {string} name
  * @returns {string}
  */
 export function cpuDisplayName(name) {
-    return `${CPU_EMOJI} ${name}`;
+    /** Shown straight after every CPU name, e.g. "Hal🤖". */
+    const CPU_EMOJI = '🤖';
+
+    return `${name}${CPU_EMOJI}`;
 }
 
 /**
- * Every way to give `count` CPUs a level each (in order) so the levels average `difficulty`.
+ * Every way to give `count` CPUs a level each (in order) so the levels average `difficulty`,
+ * or every way at all without a difficulty.
  * @param {number} count
- * @param {number} difficulty
+ * @param {number} [difficulty]
  * @returns {Level[][]}
  */
-export function levelCombinations(count, difficulty) {
+export function levelCombinations(count, difficulty = undefined) {
     /** @type {Level[][]} */
     let combos = [[]];
     for (let i = 0; i < count; i++) {
         combos = combos.flatMap(combo => [1, 2, 3, 4, 5].map(level => [...combo, /** @type {Level} */ (level)]));
     }
+    if (difficulty === undefined) return combos;
     return combos.filter(combo => combo.reduce((sum, level) => sum + level, 0) === count * difficulty);
 }
 
 /**
  * Choose the CPU players for a game: their levels average the game difficulty exactly, no
- * two share a name, and none has the human's name.
- * @param {number} count - 1 to 3
+ * two share a name, and none has the human's name. If the names can't do that (say the list
+ * has been cut down), it warns and uses the nearest it can: the average closest to the
+ * difficulty, and fewer CPUs only if there aren't enough names.
+ * @param {number} count - How many CPUs
  * @param {number} difficulty - Game difficulty, 1 to 5
  * @param {import('./random.js').RandomSource} [random=Math.random]
  * @param {string} [humanName=''] - Left out of the names (case ignored)
  * @param {import('./cpuNames.js').CpuName[]} [names=CPU_NAMES]
+ * @param {(message: string) => void} [warn] - Told when it can't match exactly
  * @returns {import('./cpuNames.js').CpuName[]} In player order
  */
-export function chooseCpuPlayers(count, difficulty, random = Math.random, humanName = '', names = CPU_NAMES) {
+export function chooseCpuPlayers(count, difficulty, random = Math.random, humanName = '', names = CPU_NAMES, warn = () => {}) {
     const human = humanName.trim().toLowerCase();
     const available = names.filter(entry => entry.name.toLowerCase() !== human);
     const countAt = level => available.filter(entry => entry.level === level).length;
-    const combos = levelCombinations(count, difficulty).filter(combo =>
-        combo.every(level => combo.filter(l => l === level).length <= countAt(level)));
-    if (combos.length === 0) throw new Error(`No CPU names for ${count} CPUs at difficulty ${difficulty}`);
+    const possible = (/** @type {Level[]} */ combo) => combo.every(level => combo.filter(l => l === level).length <= countAt(level));
+
+    let combos = levelCombinations(count, difficulty).filter(possible);
+    if (combos.length === 0) {
+        const cpus = Math.min(count, available.length);
+        const all = levelCombinations(cpus).filter(possible);
+        const gap = (/** @type {Level[]} */ combo) => Math.abs(combo.reduce((sum, level) => sum + level, 0) - cpus * difficulty);
+        const nearest = Math.min(...all.map(gap));
+        combos = all.filter(combo => gap(combo) === nearest);
+        warn(`No CPU names for ${count} CPUs averaging level ${difficulty}: using ${cpus} CPUs as close to it as the names allow`);
+    }
+    if (combos.length === 0) return [];
 
     const chosen = [];
     for (const level of pickOne(combos, random)) {
@@ -139,9 +150,14 @@ export function plannedLockInTime(level, planningTimeLimit, random = Math.random
     return (from + (to - from) * random()) * planningTimeLimit * 1000;
 }
 
+/** A CPU only considers base spots at least this share as far from other bases as the farthest spot. */
+export const BASE_SPREAD_SHARE = 0.75;
+
 /**
- * Choose where a CPU puts its base. Prefers chunks far from the other bases (weighted
- * strongly), then low ones, then flat ones, and picks at random among the best few.
+ * Choose where a CPU puts its base. Bases spread across the map first: only chunks at least
+ * BASE_SPREAD_SHARE as far from the nearest other base as the farthest free chunk are
+ * considered. Among those it prefers low chunks with neighbours of a similar height, and
+ * picks at random among the best few.
  * @param {import('./terrain.js').TerrainChunk[]} chunks
  * @param {number[]} occupiedIndices - Chunks with a base on already
  * @param {import('./random.js').RandomSource} [random=Math.random]
@@ -156,20 +172,20 @@ export function chooseBaseChunk(chunks, occupiedIndices, random = Math.random, b
     if (candidates.length === 0) return -1;
 
     const centre = i => chunks[i].x + chunks[i].width / 2;
-    const worldWidth = chunks.length * chunks[0].width;
-    const ys = candidates.map(i => chunks[i].y);
+    const nearestBase = i => (occupiedIndices.length === 0 ? Infinity
+        : Math.min(...occupiedIndices.map(o => Math.abs(centre(i) - centre(o)))));
+    const farthest = Math.max(...candidates.map(nearestBase));
+    const spread = candidates.filter(i => nearestBase(i) >= farthest * BASE_SPREAD_SHARE);
+
+    const ys = spread.map(i => chunks[i].y);
     const highest = Math.min(...ys);
     const lowest = Math.max(...ys);
-
-    const scored = candidates.map(i => {
-        const nearestBase = occupiedIndices.length === 0 ? worldWidth
-            : Math.min(...occupiedIndices.map(o => Math.abs(centre(i) - centre(o))));
-        const far = nearestBase / worldWidth;
+    const scored = spread.map(i => {
         const low = lowest > highest ? (chunks[i].y - highest) / (lowest - highest) : 1;
         const neighbours = [chunks[i - 1], chunks[i + 1]].filter(Boolean);
         const bump = Math.max(0, ...neighbours.map(n => Math.abs(n.y - chunks[i].y)));
         const flat = 1 / (1 + bump / 10);
-        return { i, score: 4 * far + low + flat };
+        return { i, score: low + flat };
     });
     scored.sort((a, b) => b.score - a.score);
     return pickOne(scored.slice(0, bestFew), random).i;
@@ -204,6 +220,9 @@ export function chooseTarget(gameState, cpuKey, random = Math.random) {
  * @returns {Record<string, number>} Opponent key to chance, adding up to 1
  */
 export function targetWeights(gameState, cpuKey) {
+    /** Starting target weights, shared among the choices that apply. */
+    const TARGET_WEIGHTS = { lastTarget: 0.50, nearest: 0.25, weakest: 0.15, other: 0.10 };
+
     const self = gameState[cpuKey].turret;
     const opponents = alivePlayerKeys(gameState).filter(key => key !== cpuKey && gameState[key].health > 0);
     if (opponents.length === 0) return {};
@@ -241,6 +260,7 @@ export function targetWeights(gameState, cpuKey) {
 /**
  * Find the shot that lands closest to a target, by simulating candidate angles and powers
  * against the current terrain and wind: a coarse search, then a finer one around the best.
+ * A CPU only searches its level's arc (see CPU_SKILL).
  * @param {Record<string, any>} gameState
  * @param {string} cpuKey
  * @param {string} targetKey
@@ -248,12 +268,18 @@ export function targetWeights(gameState, cpuKey) {
  * @returns {{ angle: number, power: number, miss: number }} Angle in radians; miss is how far from the target it lands, in pixels
  */
 export function findIdealShot(gameState, cpuKey, targetKey, terrain) {
+    /** Launch angles a player without a level (the human, in tests) considers. */
+    const FULL_ARC = /** @type {[number, number]} */ ([15, 85]);
+
     const self = gameState[cpuKey].turret;
     const target = gameState[targetKey].turret;
     const { world } = roundWorld(gameState, terrain);
     const conditions = flightConditions(gameState.gravity, gameState.wind.current);
 
     const score = (angleDeg, power) => {
+        /** A CPU avoids shots landing this close to itself, in pixels. */
+        const SELF_SAFE_DISTANCE = 150;
+
         const angle = angleDeg * DEG;
         const outcome = simulateShot({ ...gunTipPosition(self, angle), angle, power }, conditions, world);
         const miss = outcome.type === 'turret' && outcome.turret === target
@@ -263,11 +289,12 @@ export function findIdealShot(gameState, cpuKey, targetKey, terrain) {
         return { angleDeg, power, miss, rank: miss + (tooClose ? 10000 : 0) };
     };
 
-    // Aim up and towards the target's side, from nearly flat to nearly straight up
+    // Aim up and towards the target's side, within the level's arc
     const facing = target.x >= self.x ? 1 : -1;
     const toAngle = steep => (facing > 0 ? -steep : -180 + steep);
+    const [minSteep, maxSteep] = CPU_SKILL[gameState.players?.[cpuKey]?.level]?.arc ?? FULL_ARC;
     let best = null;
-    for (let steep = 15; steep <= 85; steep += 10) {
+    for (let steep = minSteep; steep <= maxSteep; steep += 5) {
         for (let power = 0.2; power <= 1.0001; power += 0.1) {
             const candidate = score(toAngle(steep), power);
             if (!best || candidate.rank < best.rank) best = candidate;

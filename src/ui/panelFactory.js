@@ -5,28 +5,6 @@ import { isTouchDevice } from '../deviceDetection.js';
 import { trace, warn } from '../logger.js';
 
 /**
- * Default panel styling options
- */
-const DEFAULT_PANEL_STYLES = {
-    background: {
-        color: 0x000000,
-        alpha: 0.8
-    },
-    border: {
-        color: 0xffffff,
-        alpha: 0.6,
-        width: 2
-    },
-    cornerRadius: 8,
-    padding: {
-        top: 10,
-        right: 10,
-        bottom: 10,
-        left: 10
-    }
-};
-
-/**
  * Create a base floating panel with common styling
  * @param {Phaser.Scene} scene - The Phaser scene
  * @param {Object} [options] - Panel configuration options
@@ -36,6 +14,28 @@ const DEFAULT_PANEL_STYLES = {
  * @returns {Phaser.GameObjects.Container & {panelWidth?: number, panelHeight?: number, updateSize: Function}}
  */
 export function createBasePanel(scene, options = {}) {
+    /**
+     * Default panel styling options
+     */
+    const DEFAULT_PANEL_STYLES = {
+        background: {
+            color: 0x000000,
+            alpha: 0.8
+        },
+        border: {
+            color: 0xffffff,
+            alpha: 0.6,
+            width: 2
+        },
+        cornerRadius: 8,
+        padding: {
+            top: 10,
+            right: 10,
+            bottom: 10,
+            left: 10
+        }
+    };
+
     const styles = { ...DEFAULT_PANEL_STYLES, ...options.styles };
     
     // Create main container

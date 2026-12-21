@@ -5,7 +5,7 @@
  * Input method enumeration
  * @readonly
  */
-export const InputMethod = Object.freeze({
+const InputMethod = Object.freeze({
     MOUSE: 'mouse',
     TOUCH: 'touch',
     HYBRID: 'hybrid'
@@ -17,7 +17,7 @@ export const InputMethod = Object.freeze({
  * Device category enumeration
  * @readonly
  */
-export const DeviceCategory = Object.freeze({
+const DeviceCategory = Object.freeze({
     DESKTOP: 'desktop',
     TABLET: 'tablet',
     MOBILE: 'mobile'
@@ -40,7 +40,7 @@ export function isTouchDevice() {
  * Detect if the device likely has a physical keyboard
  * @returns {boolean} True if device likely has a proper keyboard
  */
-export function hasPhysicalKeyboard() {
+function hasPhysicalKeyboard() {
     // Desktop devices typically have keyboards
     if (!isTouchDevice()) {
         return true;
@@ -60,7 +60,7 @@ export function hasPhysicalKeyboard() {
  * Detect the primary input method for the device
  * @returns {InputMethodValue} Primary input method
  */
-export function getPrimaryInputMethod() {
+function getPrimaryInputMethod() {
     // Check CSS media queries for pointer precision
     if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
         // Fine pointer = mouse/trackpad
@@ -81,7 +81,7 @@ export function getPrimaryInputMethod() {
  * Get device category based on size and capabilities
  * @returns {DeviceCategoryValue} Device category
  */
-export function getDeviceCategory() {
+function getDeviceCategory() {
     const screenWidth = window.innerWidth;
     const screenHeight = window.innerHeight;
     const minDimension = Math.min(screenWidth, screenHeight);
@@ -104,7 +104,7 @@ export function getDeviceCategory() {
  * Check if the device should show touch-optimized UI
  * @returns {boolean} True if touch UI should be used
  */
-export function shouldUseTouchUI() {
+function shouldUseTouchUI() {
     const inputMethod = getPrimaryInputMethod();
     const deviceCategory = getDeviceCategory();
     

@@ -1,7 +1,6 @@
 // keyboardInput.js
 // Keyboard input handling for Rocket Wars
 
-import { getCurrentPlayer } from '../turnManager.js';
 import { info, trace } from '../logger.js';
 import { getFrameScale } from '../frameTime.js';
 
@@ -109,8 +108,7 @@ export function setupKeyboardInput(scene, cameraControls) {
                     // Not in teleport mode - enter it
                     const success = scene.enterTeleportMode();
                     if (success) {
-                        const currentPlayerNum = getCurrentPlayer(scene.gameState);
-                        info(`✅ Player ${currentPlayerNum} entered teleport mode via T key`);
+                        info('✅ Entered teleport mode via T key');
                     }
                 }
             }

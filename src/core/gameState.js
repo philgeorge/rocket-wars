@@ -11,7 +11,7 @@ export const MAX_WIND_CHANGE = 10;
  * @param {number} variation - Wind variation percentage (0-100)
  * @returns {number} Maximum wind strength (0-100)
  */
-export function maxWindFor(variation) {
+function maxWindFor(variation) {
     return variation;
 }
 
@@ -20,10 +20,9 @@ export function maxWindFor(variation) {
  * @param {Object} [config] - Game configuration from the setup form
  * @param {number} [config.numPlayers=2]
  * @param {number} [config.rounds=10]
- * @param {number} [config.turnTime=30] - Seconds per turn
  * @param {number} [config.windVariation=50] - Percentage (0-100)
  * @param {number} [config.gravity=60]
- * @param {number} [config.planningTime] - Seconds of planning per round (defaults to turnTime)
+ * @param {number} [config.planningTime=30] - Seconds of planning per round
  * @param {number} [config.difficulty=3] - Game difficulty, 1 to 5
  * @param {Array<{kind: 'human'|'cpu', name: string, level?: number}>} [config.players] - Who plays, in player order
  * @param {import('./random.js').RandomSource} [random=Math.random] - Random source for the starting wind
@@ -48,25 +47,18 @@ export function createGameState(config = {}, random = Math.random) {
         gravity: config.gravity ?? 60,
         numPlayers,
 
-        // Rounds and turns
+        // Rounds
         currentRound: 1,
         maxRounds: config.rounds ?? 10,
-        currentPlayerIndex: 0, // 0-based index into playersAlive
         playersAlive,
-        turnTimeLimit: config.turnTime ?? 30, // Seconds
-        turnStartTime: null, // Timestamp when the current turn began (null = no active turn)
-        hasPlayerFiredThisTurn: false, // Prevents multiple shots per turn
-        turnTimer: null, // Timer ID for the countdown
-        lastRemainingTime: null, // Remaining time when the timer was last stopped
 
         // Teleport
-        teleportMode: false, // True when the current player is choosing where to teleport
-        teleportPlayerNum: null, // Player who started teleporting (for validation)
+        teleportMode: false, // True while the human is choosing where to teleport
 
         // Plan-then-resolve rounds (see core/rounds.js)
         phase: null, // 'planning' | 'resolving' | null between rounds
         planningStartTime: null, // Clock time when planning started, in milliseconds
-        planningTimeLimit: config.planningTime ?? config.turnTime ?? 30, // Seconds
+        planningTimeLimit: config.planningTime ?? 30, // Seconds
         lockedActions: {}, // Player key to locked-in action, cleared each round
         cpuPlans: {}, // CPU key to { lockAt, action } for this round
         players: {}, // Player key to { kind: 'human'|'cpu', name, level? }

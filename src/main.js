@@ -1,22 +1,20 @@
 // main.js
 // Entry point for Rocket Wars game logic
 
-import { setupChunkedLandscape } from './chunkedLandscape.js';
+import { setupChunkedLandscape, updateChunkAnimations } from './chunkedLandscape.js';
 import { placeTurretsOnChunks } from './turret.js';
-import { createProjectile } from './projectile.js';
 import { createEnvironmentPanel, createPlayerStatsPanel, positionEnvironmentPanel, positionPlayerStatsPanel, createAimingInstructionsPanel, showAimingInstructionsIfNeeded, positionPanel } from './ui/index.js';
 import { createGameState } from './core/gameState.js';
-import { startPlayerTurn, getCurrentPlayer, stopTurnTimer, enterTeleportMode, exitTeleportMode, completeTeleport, isTeleportMode } from './turnManager.js';
-import { progressTurn } from './turnFlow.js';
+import { startRounds, updateRoundFlow, lockInHumanShot, enterTeleportMode, exitTeleportMode, isTeleportMode } from './roundFlow.js';
 import { updateGameUI } from './ui/updateUI.js';
-import { focusCameraOnActivePlayer } from './projectileManager.js';
 import { initializeGameSetup, showFormHideGame } from './gameSetup.js';
+import { setSky } from './sky.js';
 import { initializeBaseSelection } from './baseSelection.js';
-import { WORLD_HEIGHT, calculateWorldWidth } from './constants.js';
+import { WORLD_HEIGHT } from './constants.js';
+import { worldWidthFor } from './core/worldSize.js';
 import { setupCameraAndInput, updateKeyboardCamera, setupWorldBounds } from './camera.js';
-import { updateProjectiles } from './projectileManager.js';
 import { logDeviceInfo } from './deviceDetection.js';
-import { info, trace, warn, error } from './logger.js';
+import { info, trace, error } from './logger.js';
 import { setFrameDelta } from './frameTime.js';
 
 // Game configuration and world dimensions will be set from form
@@ -27,7 +25,7 @@ let gameInstance = null; // Track the Phaser.Game instance for teardown on resta
 // Initialize game setup and wait for form submission
 initializeGameSetup().then((config) => {
     gameConfig = config;
-    WORLD_WIDTH = calculateWorldWidth(gameConfig.numPlayers);
+    WORLD_WIDTH = worldWidthFor(gameConfig.numPlayers, gameConfig.gravity);
     info(`World width calculated: ${WORLD_WIDTH} pixels for ${gameConfig.numPlayers} players`);
     info(`Gravity set to: ${gameConfig.gravity} (effective: ${gameConfig.gravity * 5} pixels/sec²)`);
     startGame();
@@ -56,7 +54,7 @@ initializeGameSetup().then((config) => {
         const detail = /** @type {CustomEvent} */ (ev).detail || {};
         if (detail && typeof detail === 'object') {
             gameConfig = detail;
-            WORLD_WIDTH = calculateWorldWidth(gameConfig.numPlayers);
+            WORLD_WIDTH = worldWidthFor(gameConfig.numPlayers, gameConfig.gravity);
             info(`World width recalculated: ${WORLD_WIDTH} pixels for ${gameConfig.numPlayers} players`);
             info(`Gravity set to: ${gameConfig.gravity} (effective: ${gameConfig.gravity * 5} pixels/sec²)`);
             startGame();
@@ -164,58 +162,19 @@ function preload() {
 }
 
 /**
- * Handle shooting logic when a turret fires
- * @param {Phaser.Scene & {projectiles?: any[], gameState?: any, environmentPanel?: any, playerStatsPanel?: any}} scene - The Phaser scene
- * @param {any} turret - The turret that is firing
- * @param {Object} shootData - The shooting data (angle, power, etc.)
+ * The human fired: lock in the shot for this round. It flies during the resolution.
+ * @param {any} scene - The Phaser scene
+ * @param {any} turret - The turret that fired
+ * @param {{angle: number, power: number}} shootData - Angle (radians) and power
  */
 function shootFromTurret(scene, turret, shootData) {
-    // Check if this player is allowed to shoot
-    if (scene.gameState && scene.gameState.playersAlive) {
-        const currentPlayerNum = getCurrentPlayer(scene.gameState);
-        const currentPlayerKey = `player${currentPlayerNum}`;
-        
-        // Verify this is the active player's turret
-        if (turret.team !== currentPlayerKey) {
-            warn(`🚫 Shooting blocked: ${turret.team} tried to shoot but it's Player ${currentPlayerNum}'s turn`);
-            return;
-        }
-        
-        // Check if player has already fired this turn
-        if (scene.gameState.hasPlayerFiredThisTurn) {
-            warn(`🚫 Shooting blocked: Player ${currentPlayerNum} has already fired this turn`);
-            return;
-        }
-        
-        // Mark that this player has fired this turn and stop the turn timer
-        scene.gameState.hasPlayerFiredThisTurn = true;
-        stopTurnTimer(scene.gameState);
-        info(`✅ Player ${currentPlayerNum} fired their shot this turn - timer stopped`);
-    }
-    
-    // Launch projectile from turret gun tip
-    const tipPosition = turret.getGunTipPosition();
-    const projectile = createProjectile(scene, tipPosition.x, tipPosition.y, shootData.angle, shootData.power, turret.team);
-
-    // Store reference to firing turret for tooltip management
-    projectile.firingTurret = turret;
-
-    // Add projectile to scene's projectile list for tracking
-    if (!scene.projectiles) {
-        scene.projectiles = [];
-    }
-    scene.projectiles.push(projectile);
-
-    trace(`Projectile launched from (${Math.round(tipPosition.x)}, ${Math.round(tipPosition.y)})`);
-
-    // Update teleport button since projectiles are now in flight
-    scene.environmentPanel?.updateTeleportButton?.(scene.gameState, scene);
-
+    trace(`🔒 ${turret.team} fired: locking in angle ${shootData.angle.toFixed(2)}, power ${shootData.power.toFixed(2)}`);
+    lockInHumanShot(scene, shootData);
 }
 
 /**
  * Create the game scene
- * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, projectiles: any[], landscapeData: any, landscapeGraphics: any, gameState: any, environmentPanel: any, playerStatsPanel: any, aimingInstructionsPanel: any, cameraControls: any}}
+ * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, landscapeData: any, landscapeGraphics: any, gameState: any, environmentPanel: any, playerStatsPanel: any, aimingInstructionsPanel: any, cameraControls: any}}
  */
 function create() {
     // Set up world bounds (camera and physics)
@@ -239,7 +198,7 @@ function create() {
                 positionEnvironmentPanel(this.environmentPanel, newWidth, newHeight);
             }
             if (this.playerStatsPanel) {
-                positionPlayerStatsPanel(this.playerStatsPanel, newWidth, newHeight);
+                positionPlayerStatsPanel(this.playerStatsPanel, newWidth, newHeight, this.environmentPanel);
             }
             if (this.aimingInstructionsPanel) {
                 // Re-center the aiming instructions panel using the utility function
@@ -264,8 +223,6 @@ function create() {
     this.landscapeData = landscapeData;
     this.landscapeGraphics = graphics;
 
-    this.projectiles = [];
-
     // Set up camera controls and input BEFORE player setup so scrolling works during setup
     this.cameraControls = setupCameraAndInput(this, (turret, shootData) => {
         shootFromTurret(this, turret, shootData);
@@ -273,6 +230,7 @@ function create() {
 
     // Start base selection stage instead of immediately placing turrets
     info('🎮 Starting base selection stage...');
+    setSky(this, 'placement', 0);
     initializeBaseSelection(this, gameConfig).then((setupResult) => {
         info('✅ Base selection complete, starting combat phase...');
 
@@ -313,10 +271,9 @@ function create() {
         });
         
         // Add teleport management functions to scene for easy access
-        /** @type {any} */ (this).enterTeleportMode = () => enterTeleportMode(this.gameState, this);
-        /** @type {any} */ (this).exitTeleportMode = () => exitTeleportMode(this.gameState, this);
-        /** @type {any} */ (this).completeTeleport = () => completeTeleport(this.gameState, this);
-        /** @type {any} */ (this).isTeleportMode = () => isTeleportMode(this.gameState);
+        /** @type {any} */ (this).enterTeleportMode = () => enterTeleportMode(this);
+        /** @type {any} */ (this).exitTeleportMode = () => exitTeleportMode(this);
+        /** @type {any} */ (this).isTeleportMode = () => isTeleportMode(this);
         
         this.environmentPanel = createEnvironmentPanel(this, this.gameState);
         this.playerStatsPanel = createPlayerStatsPanel(this, this.gameState, playerData);
@@ -327,43 +284,18 @@ function create() {
 
         // Position panels at fixed screen locations
         positionEnvironmentPanel(this.environmentPanel, this.cameras.main.width, this.cameras.main.height);
-        positionPlayerStatsPanel(this.playerStatsPanel, this.cameras.main.width, this.cameras.main.height);
+        positionPlayerStatsPanel(this.playerStatsPanel, this.cameras.main.width, this.cameras.main.height, this.environmentPanel);
 
         // Initialize panel displays (single centralized call)
         updateGameUI(this, this.gameState, { updateEnvironment: true, updatePlayers: true, updateTeleport: true });
 
-        // Create timeout handler for turn time limits
-        // Attach unified turn progression helper to scene
-        /** @type {any} */ (this).progressTurn = (reason, opts) => progressTurn(this, reason, opts);
-
-        // Helper function to start a turn with conditional timer delay
-        const startTurnWithInstructions = () => {
-            // Check if aiming instructions need to be shown
-            const instructionsShown = showAimingInstructionsIfNeeded(this, () => {
-                const sceneAny = /** @type {any} */ (this);
-                startPlayerTurn(this.gameState, () => sceneAny.progressTurn('timeout'));
-                info('🎯 Turn timer started after aiming instructions dismissed');
-            });
-            
-            if (!instructionsShown) {
-                const sceneAny = /** @type {any} */ (this);
-                startPlayerTurn(this.gameState, () => sceneAny.progressTurn('timeout'));
-            }
-        };
-
-        // Start the first player's turn (with conditional timer delay for instructions)
-        startTurnWithInstructions();
-
-        // Start camera focused on the active player's turret with smooth pan
-        if (turrets.length > 0) {
-            // Add a small delay to ensure everything is initialized, then focus on first player
-            this.time.delayedCall(500, () => {
-                focusCameraOnActivePlayer(this.gameState, this);
-            });
+        // Planning starts once the aiming instructions (shown in a player's first game) are dismissed
+        const instructionsShown = showAimingInstructionsIfNeeded(this, () => startRounds(this));
+        if (!instructionsShown) {
+            startRounds(this);
         }
 
         info('🚀 Combat phase ready!');
-        info(`Game started: Player ${this.gameState.playersAlive[0]} begins Round 1`);
     }).catch((err) => {
         error('❌ Player setup failed:', err);
     });
@@ -373,26 +305,25 @@ function create() {
  * Update the game scene
  * @param {number} time - Current game time in ms
  * @param {number} delta - Milliseconds since the previous frame
- * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, projectiles: any[], landscapeData: any, landscapeGraphics: any, gameState: any, environmentPanel: any, playerStatsPanel: any, cameraControls: any, resultsPanel?: any, gameEnded?: boolean}}
+ * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, landscapeData: any, landscapeGraphics: any, gameState: any, environmentPanel: any, playerStatsPanel: any, cameraControls: any, resultsPanel?: any, gameEnded?: boolean}}
  */
 function update(time, delta) {
     // Record frame timing so per-frame tuning behaves the same at any refresh rate
     setFrameDelta(delta);
 
-    // Update projectiles (now handled by projectile manager)
-    if (this.projectiles) {
-        updateProjectiles(this, this.projectiles, this.gameState, 
-            this.landscapeData, this.turrets, this.cameraControls);
+    // Sink damaged terrain chunks
+    if (this.landscapeData?.chunks && this.landscapeGraphics) {
+        updateChunkAnimations(this, this.landscapeData.chunks, this.landscapeGraphics);
     }
-    
-    // Only update timer if it's active
+
+    // Lock in CPUs and start the resolution when planning is over
+    updateRoundFlow(this);
+
+    // Planning countdown
     if (this.environmentPanel && this.gameState) {
-        const hasActiveTimer = this.gameState.turnTimeLimit > 0 && this.gameState.turnStartTime;
-        if (hasActiveTimer) {
-            this.environmentPanel.updateTimer(this.gameState);
-        }
+        this.environmentPanel.updateTimer(this.gameState, this.time.now);
     }
-    
+
     // Handle keyboard camera movement
     updateKeyboardCamera(this);
 }

@@ -2,10 +2,10 @@
 // Chunked terrain system for destructible landscape in Rocket Wars
 
 import { generateLandscapePoints } from './core/landscape.js';
+import { landscapeSectionCount } from './core/worldSize.js';
 import { loadDebugSetting } from './debugSettings.js';
-import { applyDamage } from './core/damage.js';
-import { info, trace, warn } from './logger.js';
-import { advanceChunkDamage, createChunks, findImpactChunkIndex, resolveTurretSupport, startChunkDamage, CHUNK_WIDTH } from './core/terrain.js';
+import { info } from './logger.js';
+import { advanceChunkDamage, createChunks, CHUNK_WIDTH } from './core/terrain.js';
 
 /** @typedef {import('./core/terrain.js').TerrainChunk} TerrainChunk */
 
@@ -18,7 +18,7 @@ import { advanceChunkDamage, createChunks, findImpactChunkIndex, resolveTurretSu
  * @param {number} [chunkWidth=30] - Width of each chunk in pixels (aligned with landscape points)
  * @returns {{chunks: TerrainChunk[], graphics: Phaser.GameObjects.Graphics}} Chunk data and graphics
  */
-export function createChunkedLandscape(scene, points, worldWidth, worldHeight, chunkWidth = CHUNK_WIDTH) {
+function createChunkedLandscape(scene, points, worldWidth, worldHeight, chunkWidth = CHUNK_WIDTH) {
     const chunks = createChunks(points, worldWidth, worldHeight, chunkWidth);
 
     const graphics = scene.add.graphics();
@@ -176,63 +176,6 @@ export function drawChunkedLandscape(graphics, chunks) {
 }
 
 /**
- * After the terrain changes, check what is holding each turret up: apply collapse or fall
- * damage and move turrets down onto lowered chunks. The rules are in core/terrain.js.
- * @param {Phaser.Scene} scene
- * @param {TerrainChunk[]} chunks
- * @param {any[]} turrets
- * @param {any} gameState
- * @returns {boolean} True if any turret collapsed or fell
- */
-export function handleTurretFalling(scene, chunks, turrets, gameState) {
-    let anyTurretFell = false;
-    turrets.forEach(turret => {
-        const support = resolveTurretSupport(turret, chunks);
-        if (support.kind === 'unsupported') {
-            trace(`⚠️ No supporting chunk found for turret ${turret.team} at x=${turret.x}`);
-            return;
-        }
-        if (support.kind === 'steady') return;
-
-        if (support.damage > 0) {
-            applyDamage(gameState, turret.team, support.damage);
-            if (turret.updateHealthDisplay) turret.updateHealthDisplay(gameState[turret.team].health);
-        }
-        if (support.kind === 'collapse') {
-            info(`🪂 Turret ${turret.team} lost its chunk and took ${support.damage} collapse damage`);
-        } else {
-            info(`🪂 Turret ${turret.team} falling from y=${turret.y.toFixed(1)} to y=${support.targetY.toFixed(1)} (${support.damage} damage)`);
-            scene.tweens.add({
-                targets: turret,
-                y: support.targetY,
-                duration: 400,
-                ease: 'Sine.easeIn'
-            });
-        }
-        anyTurretFell = true;
-    });
-    return anyTurretFell;
-}
-
-/**
- * Create explosion damage to terrain chunks with animated reduction
- * @param {Phaser.Scene} scene - The Phaser scene
- * @param {TerrainChunk[]} chunks - Array of terrain chunks
- * @param {Phaser.GameObjects.Graphics} graphics - Graphics object for redrawing
- * @param {number} impactX - X coordinate of projectile impact
- * @param {number} impactY - Y coordinate of projectile impact
- */
-export function createTerrainDestruction(scene, chunks, graphics, impactX, impactY) {
-    const idx = findImpactChunkIndex(chunks, impactX, impactY);
-    if (idx === -1) {
-        warn(`⚠️ No chunk in line with impact at (${impactX.toFixed(1)}, ${impactY.toFixed(1)})`);
-        return;
-    }
-    const { targetHeight, willBeDestroyed } = startChunkDamage(chunks[idx], scene.time.now);
-    info(`💥 Impact at (${impactX.toFixed(1)}, ${impactY.toFixed(1)}) wears chunk ${idx} down to ${targetHeight.toFixed(1)}px${willBeDestroyed ? ' (will be destroyed)' : ''}`);
-}
-
-/**
  * Update animations for damaged chunks
  * @param {Phaser.Scene} scene - The Phaser scene
  * @param {TerrainChunk[]} chunks - Array of terrain chunks
@@ -264,8 +207,9 @@ export function setupChunkedLandscape(scene, worldWidth, worldHeight, gameConfig
     const baseY = worldHeight - 100;
     const chunkWidth = CHUNK_WIDTH;
     const numPoints = Math.floor(worldWidth / chunkWidth);
-    const points = generateLandscapePoints({ width: worldWidth, worldHeight, baseY, numPoints, numPlayers: gameConfig.numPlayers });
-    info(`📊 Generated ${points.length} landscape points across ${2 * gameConfig.numPlayers} sections`);
+    const numSections = landscapeSectionCount(worldWidth);
+    const points = generateLandscapePoints({ width: worldWidth, worldHeight, baseY, numPoints, numSections });
+    info(`📊 Generated ${points.length} landscape points across ${numSections} sections`);
     
     // Convert to chunks with perfect 1:1 alignment
     const { chunks, graphics } = createChunkedLandscape(scene, points, worldWidth, worldHeight, chunkWidth);

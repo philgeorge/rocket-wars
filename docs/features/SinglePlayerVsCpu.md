@@ -1,7 +1,7 @@
 # Single Player + CPU Players: Plan-then-Resolve Rounds
 
 ## Summary
-Change from 2 to 4 local players taking turns to **one human player against 1 to 3 CPU players**, playing in rounds with two phases:
+Change from 2 to 4 local players taking turns to **one human player against multiple CPU players**, playing in rounds with two phases:
 1. **Planning**: everyone aims at the same time, against the same terrain and wind, and locks in one action (a shot or a teleport). Nothing flies yet.
 2. **Resolution**: once everyone has locked in, or the round timer runs out, the actions play out one after another while everyone watches, with the camera following each shot.
 
@@ -38,7 +38,7 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
 ## Proposed Model
 | Aspect | Current | New |
 |--------|---------|-----|
-| Players | 2 to 4 humans | 1 human + 1 to 3 CPU players |
+| Players | 2 to 4 humans | 1 human + multiple CPU players |
 | Who can act | Only the current player | Everyone, during the planning phase |
 | When actions happen | Immediately, on your turn | Locked in during planning, played out during resolution |
 | Timer | Per player | One planning countdown per round |
@@ -47,23 +47,38 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
 | Next round | After the last player has had a turn | After the resolution finishes |
 
 ## Game Setup
-- **Configuration form**: number of CPU players (1 to 3), rounds, planning time (the current turn time setting, renamed), wind variation, gravity.
-- **Players form**: the human's name, plus one **game difficulty from 1 to 5** (default 3).
-- **CPU names and skill**: the robot emoji, a space, then a name from a fixed list, for example "🤖 Hal" or "🤖 Vader". Each name in the list has its own **skill level** from 1 to 5, judged by how menacing the character is: a toaster or a friendly droid is a 1, Palpatine is a 5. A CPU plays at its name's level, so its name tells the human what they're up against. Each CPU's level is shown alongside its name in the panels.
+- **Configuration form**: rounds, planning time (the current turn time setting, renamed), wind variation, gravity.
+- **Players form**: the human's name, the number of CPU opponents (up to `MAX_CPUS` in `src/core/settings.js`), and one **game difficulty from 1 to 5** (default 3). Keeping who plays on one form should carry over naturally to online multiplayer later.
+- **Team colours**: one per player (blue, yellow, orange, green, purple and pink so far), in `TEAM_COLORS` in `src/constants.js`. A unit test checks there's one for every player `MAX_CPUS` allows.
+- **CPU names and skill**: a name from a fixed list followed straight away by the robot emoji, for example "Hal🤖" or "Vader🤖". Each name in the list has its own **skill level** from 1 to 5, judged by how menacing the character is: a toaster or a friendly droid is a 1, Palpatine is a 5. A CPU plays at its name's level, so its name tells the human what they're up against. Each CPU's level is shown alongside its name in the panels.
   - Terms: **difficulty** is the human's game setting; **level** is a CPU's skill. They use the same 1 to 5 scale.
   - The CPUs for a game are chosen so that **the average of their levels equals the game difficulty exactly**. With 3 CPUs at game difficulty 3, that might be levels 3, 3 and 3, or 1, 3 and 5, or 2, 3 and 4. With one CPU, it is always a name whose level equals the game difficulty.
-  - How to choose (`chooseCpuPlayers` in core): list every combination of levels, one per CPU, whose total is the number of CPUs times the game difficulty; pick one combination at random; then pick a random unused name at each level. There are at most 125 combinations (5 levels for 3 CPUs), so listing them all is simple and every valid mix has a fair chance.
-  - Every level needs at least 3 names, so that game difficulty 1 or 5 with 3 CPUs (which needs three names at that level) always works. A unit test checks this, and more names per level gives more variety.
+  - How to choose (`chooseCpuPlayers` in core): list every combination of levels, one per CPU, whose total is the number of CPUs times the game difficulty; pick one combination at random; then pick a random unused name at each level. There are 5 to the power of the number of CPUs combinations (3,125 for 5 CPUs), so listing them all is simple and every valid mix has a fair chance.
+  - If the names can't make an exact match (for example after names are removed from the list), it logs an error and carries on with the nearest set: the average closest to the game difficulty, and fewer CPUs only if there aren't enough names at all. A game always starts.
+  - Every level needs at least `MAX_CPUS` names, so that game difficulty 1 or 5 with the most CPUs (which needs that many names at one level) always works. A unit test checks this, and more names per level gives more variety.
   - The list lives in `src/core/cpuNames.js` as `{ name, level }` entries: robots, computers and characters from sci-fi books, comics and films, plus a few joke names.
   - Pick without repeats, so no two CPUs in a game share a name, and skip any name matching the human's.
   - Keep names to about 10 characters so the panels stay tidy. The emoji is drawn with each system's emoji font and is wider than a letter in the panels' monospace font, so allow a little extra width for CPU rows.
 - Saved settings (`storage.js`) store the human's name and the game difficulty. Older saved settings with several player names still load: keep player 1's name and default the difficulty to 3.
 
+## World Size
+The world is sized by how far a shot can reach, not by a fixed amount per player (`src/core/worldSize.js`), so players stay in range of each other:
+- **Shot reach**: how far a full-power shot travels across flat ground with no wind, at the best angle. It depends on the gravity setting: about 2,770px at the default gravity of 60, more in low gravity and less in high gravity.
+- **Width**: one reach for 2 players, so they can always hit each other, growing evenly to two reaches for 10 players (and no wider beyond that), where a shot covers about half the world. A player in the middle can always reach both edges, while a player at an edge can't expect to shoot right across. Teleporting moves players into or out of range.
+- **Landscape**: alternating flat stretches and mountains about 550px wide each, always an odd number so the world starts and ends flat. The count depends on the width, not the number of players, so mountains keep their shape as players are added.
+
+| Players | Width at gravity 60 | Sections |
+|---------|---------------------|----------|
+| 2 | 2,760px | 5 |
+| 4 | 3,480px | 7 |
+| 6 | 4,160px | 7 |
+| 10 | 5,560px | 11 |
+
 ## Base Placement
 - The human places their base first, as today.
-- Each CPU then places automatically, with a short pause so the player can see each base appear. A CPU prefers spots that are:
-  1. **Far from other bases**: weighted strongly, so bases spread across the map.
-  2. **Low and flat**: favour lower chunks whose neighbours are a similar height, as the design document suggests.
+- Each CPU then places automatically: the camera pans to its spot and a panel says it is choosing, with a short pause so the player can see each base appear. A CPU prefers spots that are:
+  1. **Far from other bases**: it only considers spots at least 75% as far from the nearest base as the farthest free spot, so bases spread across the map.
+  2. **Low and flat**: among those, it favours lower chunks whose neighbours are a similar height, as the design document suggests.
 - Pick randomly among the best few candidates rather than always the single best, so games vary.
 
 ## Planning Phase
@@ -82,7 +97,7 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
 
   Even a level 5 CPU never decides instantly, so the human always has time to aim. A quick human beats the weaker CPUs to the first shot, but can't count on firing before a strong one. CPU players don't see what anyone else has locked in.
 - While the human is still planning, each CPU shows as **Locked in** when its planned time arrives (on Phaser's clock).
-- The player panel shows each player's status: **Planning**, **Locked in** or **Destroyed**.
+- The player panel shows each player's status after their health bar: **…** while planning, a green **✓** once locked in, and the row dimmed when destroyed. Marks rather than words keep each player to one short row on a phone.
 - **Planning ends as soon as the human locks in**, or when the planning timer runs out. CPUs still thinking at that moment lock in straight away, at every level, so the human never waits for them. A human who hasn't locked in by the time limit does nothing that round.
 - **Firing order still uses each CPU's planned time, not the moment it was cut short.** If the human locks in at 10 seconds and a CPU was planned for 18 seconds, the human fires first; a CPU planned for 7 seconds fires before the human. So ending planning early never changes who fires first, it only removes the wait. Online, the same works if each CPU's planned time is decided when the round starts.
 
@@ -93,12 +108,12 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
 4. **Floating damage numbers** (such as "−24") appear over turrets as they're hit.
 5. Turret falls and collapses are applied after each impact, as today.
 6. **Every locked-in shot fires**, even if its player is destroyed by an earlier shot in the same resolution. Everyone committed at the same time, so it's fairest, and it allows dramatic last shots.
-7. At the end, an optional one-line summary of the round, for example "🤖 Hal destroyed 🤖 Ava".
+7. At the end, a summary of up to three lines: who destroyed whom, then the biggest hits, for example "Hal🤖 destroyed Ava🤖" and "Pat hit Hal🤖 for 12". Lines about the human are always kept. It shows for 1 second plus 1 second per line, then the next round's planning starts.
 
 Presentation:
-- The whole resolution is simulated up front when it starts, which is deterministic, so the game knows which shots miss. Misses can play faster (for example at 3× speed) and hits at normal speed.
+- The whole resolution is simulated up front when it starts, which is deterministic. Playback overlaps the shots: each launches when the one before is about halfway through its flight, and the camera follows one shot at a time, zooming out mid-flight and back in for the impact. The rules still resolve shots one at a time, so a later shot can occasionally be seen passing through terrain that an earlier one is about to remove.
 - A tap or key press speeds up or skips the rest of the resolution. Online, this would be local only: it doesn't affect anyone else.
-- Aim to keep a resolution under about 10 seconds with four players.
+- Aim to keep a resolution under about 10 seconds with four players, and not much longer with six.
 
 ## State Changes
 Remove:
@@ -142,7 +157,7 @@ Each round, a CPU picks a random living opponent (the human or another CPU), wei
 
 ### Aiming: bracketing with random error
 CPU players close in on a target over several rounds like a human would, but can still miss once they've found the range:
-1. **Find the ideal shot**: simulate candidate angles and powers with the trajectory function, using the round's wind and the terrain at the start of planning, and keep the one that lands closest to the target. Recalculate every round, because the wind changes.
+1. **Find the ideal shot**: simulate candidate angles and powers with the trajectory function, using the round's wind and the terrain at the start of planning, and keep the one that lands closest to the target. Recalculate every round, because the wind changes. Each level only considers its own **range of arcs**: weak CPUs think of flat, direct shots, which run into hills between them and the target, while strong ones only lob high arcs, which clear them. Every range includes 45°, so every level can reach the whole world.
 2. **Aim error carried between rounds**: the CPU locks in the ideal shot plus an aim error.
    - New target (or first shot): the error starts at a random value up to the level's starting error.
    - Same target as last round: the error shrinks towards zero by the level's correction rate. For example at 50%, half of last round's error remains.
@@ -152,13 +167,13 @@ Like the human, a CPU aims at the terrain as it is during planning, so shots ear
 
 Starting values, to tune in play-testing:
 
-| Level | Starting error (angle / power) | Correction per round | Wobble every shot (angle / power) |
-|------------|-------------------------------|----------------------|-----------------------------------|
-| 1 | up to ±15° / ±20% | 30% | ±4° / ±5% |
-| 2 | up to ±12.5° / ±16% | 40% | ±3° / ±4% |
-| 3 | up to ±10° / ±12% | 50% | ±2° / ±3% |
-| 4 | up to ±8° / ±10% | 60% | ±1.5° / ±2% |
-| 5 | up to ±6° / ±8% | 70% | ±1° / ±1.5% |
+| Level | Arcs considered | Starting error (angle / power) | Correction per round | Wobble every shot (angle / power) |
+|-------|-----------------|-------------------------------|----------------------|-----------------------------------|
+| 1 | 15° to 45° | up to ±25° / ±30% | 20% | ±6° / ±8% |
+| 2 | 15° to 55° | up to ±18° / ±22% | 30% | ±4° / ±5% |
+| 3 | 20° to 65° | up to ±10° / ±12% | 50% | ±2° / ±3% |
+| 4 | 30° to 75° | up to ±9° / ±11% | 60% | ±1.5° / ±2% |
+| 5 | 45° to 85° | up to ±7° / ±9% | 70% | ±1° / ±1.5% |
 
 The core functions take a random source, so these behaviours can be unit tested with a seeded one.
 
@@ -198,7 +213,7 @@ Computing the whole round in core and playing back its timeline keeps the rules 
 2. Setup forms and saved settings for one human and the game difficulty.
 3. CPU base placement.
 4. Planning phase in the scene: lock-in for the human and CPUs, countdown, status panel. Remove the sequential turn code and its state.
-5. Resolution playback: camera, faster misses, skip, damage numbers, round summary.
+5. Resolution playback: overlapped shots with a zooming camera, skip, damage numbers, round summary.
 6. Play-test and tune the CPU weights, aim errors and lock-in windows.
 
 ## Decisions
@@ -211,7 +226,7 @@ Settled before building (previously open questions):
 | Risk | Impact | Mitigation |
 |------|--------|------------|
 | Simulated and played-back flight differ | Shots look wrong | Play back the core timeline instead of re-simulating in Phaser |
-| Resolution feels slow with four players | Player experience | Faster misses, tap to skip, about 10 seconds as a target |
+| Resolution feels slow with four to six players | Player experience | Faster misses, tap to skip, about 10 seconds as a target |
 | Leftover references to `currentPlayerIndex` | Logic errors | Remove the field outright so any leftover use fails loudly |
 | Losing the chance to dodge feels less dynamic | Player experience | Teleports resolve first, so a teleport is a planned dodge |
 | CPU players too easy or too hard | Player experience | Game difficulty 1 to 5, a skill table to tune in play-testing, and names that can be moved between levels |

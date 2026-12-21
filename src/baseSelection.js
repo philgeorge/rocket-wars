@@ -3,9 +3,10 @@
 
 import { createGunTurret } from './turret.js';
 import { createBaseSelectionPanel, hideBaseSelectionPanel, positionBaseSelectionPanel } from './ui/index.js';
-import { getCurrentPlayer } from './turnManager.js';
+import { humanPlayerKey } from './core/players.js';
 import { info, trace, warn, error as logError } from './logger.js';
 import { findChunkIndexAtX as findChunkIndexInChunks, getTurretPositionForChunk, listSelectableChunkIndices } from './core/terrain.js';
+import { chooseBaseChunk } from './core/cpu.js';
 
 /**
  * Base selection stage state management
@@ -37,6 +38,7 @@ export function initializeBaseSelection(scene, gameConfig) {
             const playerData = {
                 id: playerKey,
                 name: gameConfig.playerNames?.[playerKey] || `Player ${i}`, // Use name from game config
+                kind: gameConfig.players?.[i - 1]?.kind ?? 'human',
                 team: playerKey,
                 chunkIndex: null,
                 health: 100,
@@ -59,6 +61,8 @@ export function initializeBaseSelection(scene, gameConfig) {
  * @param {Function} resolve - Promise resolve function
  */
 function startBaseSelection(scene, players, resolve) {
+    const CPU_BASE_PAUSE_MS = 700;
+
     // Chunk-based selection path
     const chunks = scene.landscapeData?.chunks;
     if (!chunks) {
@@ -69,33 +73,64 @@ function startBaseSelection(scene, players, resolve) {
     let availableChunkIndices = listSelectableChunkIndices(chunks, []);
     const setupTurrets = [];
     
+    const occupiedChunks = () => players.filter(p => p.chunkIndex !== null && p.chunkIndex !== undefined).map(p => p.chunkIndex);
+
+    function placeBase(player, chunkIndex, position) {
+        info(`🎯 Player ${player.name} selected chunk ${chunkIndex}`);
+        player.chunkIndex = chunkIndex;
+        player.basePosition = position;
+        const turret = createGunTurret(scene, position.x, position.y, player.team);
+        player.turret = turret;
+        setupTurrets.push(turret);
+        trace(`🏭 Placed turret for ${player.name} at chunk ${chunkIndex} (${position.x}, ${position.y})`);
+        availableChunkIndices = listSelectableChunkIndices(chunks, occupiedChunks());
+
+        // Move to next player or complete setup
+        currentPlayerIndex++;
+        if (currentPlayerIndex < players.length) {
+            showBaseSelection(currentPlayerIndex);
+        } else {
+            completeSetup();
+        }
+    }
+
+    /**
+     * A CPU chooses its base: pan the camera there, pause so the player sees it, then place it.
+     * @param {PlayerData} player
+     */
+    function placeCpuBase(player) {
+        /** How long the camera takes to pan to a CPU's base, and how long it then shows it, in milliseconds. */
+        const CPU_BASE_PAN_MS = 600;
+
+        const chunkIndex = chooseBaseChunk(chunks, occupiedChunks());
+        if (chunkIndex === -1) {
+            logError(`❌ No free chunk for ${player.name}'s base`);
+            return;
+        }
+        const position = getTurretPositionForChunk(chunks[chunkIndex]);
+        const panel = createBaseSelectionPanel(scene, player, true);
+        scene.cameras.main.pan(position.x, position.y, CPU_BASE_PAN_MS, 'Power2');
+        scene.time.delayedCall(CPU_BASE_PAN_MS, () => {
+            placeBase(player, chunkIndex, position);
+            // Keep the panel up a moment so the new base is seen
+            scene.time.delayedCall(CPU_BASE_PAUSE_MS, () => panel.destroy());
+        });
+    }
+
     function showBaseSelection(playerIndex) {
         const player = players[playerIndex];
         
         info(`🎯 Starting base selection for ${player.name} (${playerIndex + 1}/${players.length})`);
+
+        if (player.kind === 'cpu') {
+            // Wait a moment after the previous base appears before the CPU chooses
+            scene.time.delayedCall(currentPlayerIndex === 0 ? 0 : CPU_BASE_PAUSE_MS, () => placeCpuBase(player));
+            return;
+        }
         
         // Use the shared single-player base selection logic
         startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIndices, {
-            onBaseSelected: (chunkIndex, position) => {
-                info(`🎯 Player ${player.name} selected chunk ${chunkIndex}`);
-                player.chunkIndex = chunkIndex;
-                player.basePosition = position;
-                const turret = createGunTurret(scene, position.x, position.y, player.team);
-                player.turret = turret;
-                setupTurrets.push(turret);
-                trace(`🏭 Placed turret for ${player.name} at chunk ${chunkIndex} (${position.x}, ${position.y})`);
-                // Recompute available chunk indices excluding occupied
-                const occupied = players.filter(p => p.chunkIndex !== null && p.chunkIndex !== undefined).map(p => p.chunkIndex);
-                availableChunkIndices = listSelectableChunkIndices(chunks, occupied);
-                
-                // Move to next player or complete setup
-                currentPlayerIndex++;
-                if (currentPlayerIndex < players.length) {
-                    showBaseSelection(currentPlayerIndex);
-                } else {
-                    completeSetup();
-                }
-            },
+            onBaseSelected: (chunkIndex, position) => placeBase(player, chunkIndex, position),
             onCancelled: () => {
                 warn('🚫 Base selection cancelled - this should not happen in initial setup');
                 // In initial setup, cancellation shouldn't happen, but we could handle it
@@ -498,8 +533,8 @@ export function initializeTeleportBaseSelection(scene, gameState) {
             logError('❌ No chunks available in scene');
             return reject(new Error('No chunks available'));
         }
-        const currentPlayerNum = getCurrentPlayer(gameState);
-        const currentPlayerKey = `player${currentPlayerNum}`;
+        const currentPlayerKey = humanPlayerKey(gameState);
+        const currentPlayerNum = Number(currentPlayerKey.replace('player', ''));
         const playerName = scene.playerData?.[currentPlayerNum - 1]?.name || `Player ${currentPlayerNum}`;
         /** @type {PlayerData} */
         const mockPlayer = { id: currentPlayerKey, name: playerName, team: currentPlayerKey, chunkIndex: null, health: 100, turret: null };

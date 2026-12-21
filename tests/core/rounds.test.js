@@ -6,7 +6,7 @@ import { gunTipPosition, humanPlayerKey } from '../../src/core/players.js';
 import { createSeededRandom } from '../../src/core/random.js';
 import {
     canPlayerAct, endRound, lockInAction, lockInDueCpus, planningTimeRemaining, resolveRound,
-    shouldStartResolution, startRound
+    roundSummary, shouldStartResolution, startRound
 } from '../../src/core/rounds.js';
 import { GROUND_Y, makeGame } from './roundFixtures.js';
 
@@ -234,5 +234,40 @@ describe('endRound and the end of the game', () => {
         const other = makeGame().gameState;
         other.currentRound = other.maxRounds + 1;
         assert.equal(shouldGameEnd(other), true);
+    });
+});
+
+describe('roundSummary', () => {
+    const nameOf = key => ({ player1: 'Pat', player2: 'Hal🤖', player3: 'Ava🤖' })[key];
+    const damage = (playerKey, attackerKey, amount) => ({ type: 'damage', playerKey, attackerKey, cause: 'blast', amount, health: 50 });
+
+    const nameOf4 = key => ({ player1: 'Pat', player2: 'Hal🤖', player3: 'Ava🤖', player4: 'Max🤖' })[key];
+
+    it('names who destroyed whom first, without repeating their hits', () => {
+        const events = [
+            damage('player3', 'player2', 60),
+            { type: 'eliminated', playerKey: 'player3', killerKey: 'player2' },
+            { type: 'eliminated', playerKey: 'player1', killerKey: null }
+        ];
+        assert.deepEqual(roundSummary(/** @type {any} */ (events), nameOf), ['Hal🤖 destroyed Ava🤖', 'Pat was destroyed']);
+    });
+    it('then gives total hits, biggest first, including self damage', () => {
+        const events = [damage('player1', 'player2', 10), damage('player1', 'player2', 15), damage('player3', 'player1', 20), damage('player2', 'player2', 40)];
+        assert.deepEqual(roundSummary(/** @type {any} */ (events), nameOf), ['Hal🤖 hit themself for 40', 'Hal🤖 hit Pat for 25', 'Pat hit Ava🤖 for 20']);
+    });
+    it('keeps at most three lines', () => {
+        const events = [damage('player1', 'player2', 30), damage('player3', 'player2', 20), damage('player4', 'player3', 10), damage('player2', 'player4', 5)];
+        assert.equal(roundSummary(/** @type {any} */ (events), nameOf4).length, 3);
+    });
+    it("always keeps the human's lines, in order with the rest", () => {
+        const events = [
+            damage('player3', 'player2', 50), damage('player4', 'player3', 40),
+            damage('player2', 'player4', 30), damage('player2', 'player1', 8)
+        ];
+        assert.deepEqual(roundSummary(/** @type {any} */ (events), nameOf4, 'player1'),
+            ['Hal🤖 hit Ava🤖 for 50', 'Ava🤖 hit Max🤖 for 40', 'Pat hit Hal🤖 for 8']);
+    });
+    it('says when nobody was hit', () => {
+        assert.deepEqual(roundSummary([], nameOf), ['No hits this round']);
     });
 });

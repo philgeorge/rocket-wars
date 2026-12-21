@@ -4,10 +4,10 @@
 /**
  * Game version - updated automatically by update-version.js
  */
-export const GAME_VERSION = '20261220-2146';
+export const GAME_VERSION = '20261221-1126';
 
 /**
- * Team/Player color definitions (2-4 players max)
+ * Team/Player color definitions: one per player, up to MAX_PLAYERS in core/settings.js
  * Provides both hex format (for Phaser graphics) and CSS format (for text styling)
  */
 export const TEAM_COLORS = {
@@ -30,13 +30,18 @@ export const TEAM_COLORS = {
         hex: 0x2ecc71,     // Green - Phaser format
         css: '#2ecc71',    // Green - CSS format
         name: 'Green'
+    },
+    player5: {
+        hex: 0xa66be0,     // Purple - Phaser format
+        css: '#a66be0',    // Purple - CSS format
+        name: 'Purple'
+    },
+    player6: {
+        hex: 0xff6fae,     // Pink - Phaser format
+        css: '#ff6fae',    // Pink - CSS format
+        name: 'Pink'
     }
 };
-
-/**
- * Player team names array for easy iteration
- */
-export const PLAYER_TEAMS = ['player1', 'player2', 'player3', 'player4'];
 
 /**
  * Get team color in hex format (for Phaser graphics)
@@ -70,11 +75,3 @@ export function getTeamColorName(team) {
  */
 export const WORLD_HEIGHT = 800;
 
-/**
- * Calculate world width based on number of players
- * @param {number} numPlayers - Number of players in the game
- * @returns {number} World width in pixels
- */
-export function calculateWorldWidth(numPlayers) {
-    return 2000 + (numPlayers * 500);
-}

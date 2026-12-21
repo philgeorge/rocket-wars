@@ -1,12 +1,9 @@
 // projectile.js
 // Projectile physics and graphics for Rocket Wars
 
-import { info, trace } from './logger.js';
+import { info } from './logger.js';
 import { getTeamColorHex } from './constants.js';
-import { blastDamage, directHitDamage, velocityFactor } from './core/damage.js';
 import { launch, PROJECTILE_RADIUS } from './core/trajectory.js';
-
-const TRAIL_DURATION_MS = 250; // How much recent flight path the trail shows
 
 /**
  * Create a projectile with physics and visual trail
@@ -68,6 +65,8 @@ export function createProjectile(scene, startX, startY, angle, power, team) {
  * @param {Phaser.GameObjects.Graphics & {trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number}} projectile
  */
 export function updateProjectileTrail(projectile) {
+    const TRAIL_DURATION_MS = 250; // How much recent flight path the trail shows
+
     // Add current position to trail
     const now = Date.now();
     projectile.trail.push({
@@ -256,20 +255,6 @@ export function createExplosion(scene, x, y, radius = 80, hitType = 'turret') {
 }
 
 /**
- * Calculate area-of-effect damage for turrets within explosion radius
- * @param {number} explosionX - X coordinate of explosion center
- * @param {number} explosionY - Y coordinate of explosion center
- * @param {number} explosionRadius - Radius of the explosion
- * @param {Array<any>} turrets - Array of turret objects
- * @returns {Array<{turret: any, damage: number, distance: number}>} Array of affected turrets and damage info
- */
-export function calculateAOEDamage(explosionX, explosionY, explosionRadius, turrets) {
-    const affected = blastDamage(explosionX, explosionY, explosionRadius, turrets);
-    trace(`🎯 AOE at (${explosionX.toFixed(1)}, ${explosionY.toFixed(1)}) r=${explosionRadius.toFixed(1)}: ${affected.map(a => `${a.turret.team} ${a.damage} (d=${a.distance.toFixed(1)})`).join(', ') || 'no turrets'}`);
-    return affected;
-}
-
-/**
  * Clean up projectile and its associated graphics objects
  * @param {Phaser.GameObjects.Graphics & {trail?: Array, trailGraphics?: Phaser.GameObjects.Graphics}} projectile - The projectile to clean up
  * @returns {void}
@@ -281,26 +266,3 @@ export function cleanupProjectile(projectile) {
     projectile.destroy();
 }
 
-/**
- * Calculate damage based on impact accuracy and projectile velocity
- * @param {Phaser.GameObjects.Graphics} projectile - The projectile object
- * @param {any} turret - The turret that was hit
- * @param {number} distance - Distance from projectile to turret center
- * @returns {number} Calculated damage amount (20-50)
- */
-export function calculateDamage(projectile, turret, distance) {
-    const speedFactor = calculateVelocityFactor(projectile);
-    const damage = directHitDamage(distance, speedFactor);
-    trace(`🎯 Direct hit on ${turret.team}: ${distance.toFixed(1)}px from centre, speed ${(speedFactor * 100).toFixed(1)}% -> ${damage} damage`);
-    return damage;
-}
-
-/**
- * Calculate velocity factor from projectile speed
- * @param {Phaser.GameObjects.Graphics} projectile - The projectile object
- * @returns {number} Velocity factor (0.0-1.0)
- */
-export function calculateVelocityFactor(projectile) {
-    const flight = /** @type {any} */ (projectile).flight;
-    return flight ? velocityFactor(Math.hypot(flight.vx, flight.vy)) : 0;
-}

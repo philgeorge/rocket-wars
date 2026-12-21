@@ -5,7 +5,7 @@ import { createSeededRandom } from '../../src/core/random.js';
 
 const WORLD_HEIGHT = 800;
 const options = (overrides = {}) => ({
-    width: 1600, worldHeight: WORLD_HEIGHT, baseY: 700, numPoints: 40, numPlayers: 2,
+    width: 1600, worldHeight: WORLD_HEIGHT, baseY: 700, numPoints: 40, numSections: 4,
     random: createSeededRandom(123), ...overrides
 });
 
@@ -29,7 +29,7 @@ describe('generateLandscapePoints', () => {
     });
 
     it('keeps flat sections near the base height (away from the blended edges)', () => {
-        // 2 players = 4 sections of 10 points: sections 0 and 2 are flat
+        // 4 sections of 10 points: sections 0 and 2 are flat
         const points = generateLandscapePoints(options());
         for (const i of [1, 5, 8, 22, 25, 28]) {
             assert.ok(Math.abs(points[i].y - 700) <= 25, `point ${i} at y=${points[i].y}`);
@@ -45,10 +45,28 @@ describe('generateLandscapePoints', () => {
         }
     });
 
-    it('makes more sections for more players', () => {
-        const points = generateLandscapePoints(options({ numPlayers: 4, numPoints: 80, width: 3200 }));
-        // 4 players = 8 sections of 10 points: section 7 (points 70-79) is a mountain
+    it('gives each mountain its own height, from low hills to tall peaks', () => {
+        const peaks = [];
+        for (let seed = 1; seed <= 40; seed++) {
+            const points = generateLandscapePoints(options({ random: createSeededRandom(seed) }));
+            peaks.push(Math.min(...points.slice(10, 20).map(p => p.y)));
+        }
+        // Peaks between 35% and 80% of the world height: y from 520 up to 160
+        assert.ok(Math.max(...peaks) > 430, `lowest peak at y=${Math.max(...peaks)}`);
+        assert.ok(Math.min(...peaks) < 250, `highest peak at y=${Math.min(...peaks)}`);
+    });
+
+    it('makes the number of sections asked for', () => {
+        const points = generateLandscapePoints(options({ numSections: 8, numPoints: 80, width: 3200 }));
+        // 8 sections of 10 points: section 7 (points 70-79) is a mountain
         const peak = Math.min(...points.slice(70, 80).map(p => p.y));
         assert.ok(peak < 650);
+    });
+
+    it('ends with flat ground when the number of sections is odd, whatever the points', () => {
+        for (const numPoints of [61, 67, 69]) {
+            const points = generateLandscapePoints(options({ numSections: 5, numPoints, width: numPoints * 40 }));
+            assert.ok(Math.abs(points.at(-2).y - 700) <= 25, `${numPoints} points: ends at y=${points.at(-2).y}`);
+        }
     });
 });

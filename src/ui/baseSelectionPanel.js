@@ -10,9 +10,10 @@ import { shouldUseMobilePositioning } from '../deviceDetection.js';
  * Create a Phaser-based base selection panel for a specific player
  * @param {Phaser.Scene} scene - The Phaser scene
  * @param {Object} currentPlayer - Current player data
+ * @param {boolean} [isCpu=false] - Say the CPU is choosing, instead of showing the controls
  * @returns {Phaser.GameObjects.Container & {panelWidth?: number, panelHeight?: number}}
  */
-export function createBaseSelectionPanel(scene, currentPlayer) {
+export function createBaseSelectionPanel(scene, currentPlayer, isCpu = false) {
     info(`🎮 Creating base selection panel for ${currentPlayer.name}...`);
     
     // Get player-specific styling
@@ -20,7 +21,17 @@ export function createBaseSelectionPanel(scene, currentPlayer) {
     const playerColorCSS = getTeamColorCSS(currentPlayer.team);
 
     // Define text content for the panel
-    const textItems = [
+    const cpuTextItems = [
+        {
+            text: `${currentPlayer.name.toUpperCase()}`,
+            style: { fontSize: '1rem', color: playerColorCSS, fontStyle: 'bold' }
+        },
+        {
+            text: 'is choosing a base...',
+            style: { fontSize: '1rem', color: playerColorCSS }
+        }
+    ];
+    const humanTextItems = [
         {
             text: `${currentPlayer.name.toUpperCase()}`,
             style: {
@@ -49,7 +60,7 @@ export function createBaseSelectionPanel(scene, currentPlayer) {
     const panel = createBasePanel(scene);
     
     // Add text content and auto-size panel
-    addPanelText(scene, panel, textItems, {
+    addPanelText(scene, panel, isCpu ? cpuTextItems : humanTextItems, {
         minWidth: 280,
         maxWidth: 320,
         lineHeight: 22

@@ -30,7 +30,6 @@ export const MAX_FLIGHT_SECONDS = 10;
 export const PROJECTILE_RADIUS = 3;
 
 const AIR_RESISTANCE_PER_STEP = Math.pow(AIR_RESISTANCE_PER_SECOND, STEP_SECONDS);
-const MAX_STEPS = Math.ceil(MAX_FLIGHT_SECONDS / STEP_SECONDS);
 
 /**
  * A projectile in flight. Positions are in world pixels (y grows downwards).
@@ -206,6 +205,8 @@ export function flightDrawPosition(flight) {
  * @returns {FlightOutcome & {path?: Array<{x: number, y: number}>}}
  */
 export function simulateShot(shot, conditions, world, options = {}) {
+    const MAX_STEPS = Math.ceil(MAX_FLIGHT_SECONDS / STEP_SECONDS);
+
     const flight = launch(shot.x, shot.y, shot.angle, shot.power);
     const path = options.recordPath ? [{ x: flight.x, y: flight.y }] : null;
     for (let i = 0; i < MAX_STEPS; i++) {

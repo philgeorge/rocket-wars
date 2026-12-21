@@ -1,129 +1,120 @@
 // playerStatsPanel.js
-// Player statistics panel showing health and highlighting active player
+// Player statistics panel: one row per player with a health bar
 
 import { createBasePanel, positionPanel } from './panelFactory.js';
-import { getTeamColorCSS } from '../constants.js';
+import { getTeamColorCSS, getTeamColorHex } from '../constants.js';
 
 /**
- * Create a floating player stats panel showing all player information
+ * Create a floating player stats panel: one row per player, with the name in the team colour,
+ * a health bar, and a mark for whether they're still planning (…) or have locked in (✓).
  * @param {Phaser.Scene} scene - The Phaser scene
  * @param {Object} gameState - Game state object containing player data
  * @param {Array} [playerData] - Optional player data with names
  * @returns {Phaser.GameObjects.Container & {updateDisplay: Function, playerElements: Array}}
  */
 export function createPlayerStatsPanel(scene, gameState, playerData = null) {
-    // Create base panel
+    /** Health bar width in each row, in pixels: 60px shows health to within about 2%. */
+    const HEALTH_BAR_WIDTH = 60;
+    /** Height of each player's row, in pixels. */
+    const ROW_HEIGHT = 22;
+    /** Room after the health bar for the planning status mark, in pixels. */
+    const STATUS_WIDTH = 16;
+
     const panel = createBasePanel(scene);
-    
-    // Calculate panel dimensions
-    const numPlayers = gameState.numPlayers || 2;
-    const playerHeight = 40;
-    const padding = 10;
-    const totalHeight = (numPlayers * playerHeight) + (padding * 2);
-    const panelWidth = 160;
-    
-    // Update panel size
     const panelAny = /** @type {any} */ (panel);
-    panelAny.updateSize(panelWidth, totalHeight);
-    
-    // Create player sections dynamically
+
+    const numPlayers = gameState.numPlayers || 2;
+    const padding = 10;
+    const gap = 8;
+
+    // Names first, so the bars can line up after the longest one
     const playerElements = [];
-    
     for (let i = 1; i <= numPlayers; i++) {
-        const yOffset = padding + ((i - 1) * playerHeight);
         const playerKey = `player${i}`;
-        const playerColor = getTeamColorCSS(playerKey);
-        
-        // Use player name from playerData if available, otherwise default
-        let playerName = `PLAYER ${i}`;
-        if (playerData && playerData[i - 1] && playerData[i - 1].name) {
-            playerName = playerData[i - 1].name.toUpperCase();
-        }
-        
-        const playerTitle = scene.add.text(padding, yOffset, playerName, {
+        const name = playerData?.[i - 1]?.name ? playerData[i - 1].name.toUpperCase() : `PLAYER ${i}`;
+        const title = scene.add.text(padding, padding + (i - 1) * ROW_HEIGHT, name, {
             fontSize: '1rem',
-            color: playerColor,
+            color: getTeamColorCSS(playerKey),
             fontStyle: 'bold'
         });
-        
-        const playerHealth = scene.add.text(padding, yOffset + 18, '', {
-            fontSize: '1rem',
-            color: '#ffffff'
-        });
-
-        playerElements.push({
-            playerKey,
-            title: playerTitle,
-            health: playerHealth
-        });
-
-        panel.add([playerTitle, playerHealth]);
+        const bar = scene.add.graphics();
+        const status = scene.add.text(0, title.y, '', { fontSize: '1rem', color: '#ffffff', fontStyle: 'bold' });
+        playerElements.push({ playerKey, title, bar, status });
+        panel.add([title, bar, status]);
     }
-    
+
+    const barX = padding + Math.max(...playerElements.map(element => element.title.width)) + gap;
+    playerElements.forEach(element => element.status.setX(barX + HEALTH_BAR_WIDTH + 4));
+    panelAny.updateSize(barX + HEALTH_BAR_WIDTH + STATUS_WIDTH + padding, numPlayers * ROW_HEIGHT + padding * 2 - 4);
     panelAny.playerElements = playerElements;
-    
-    // Method to update the display with current game state
-    panelAny.updateDisplay = function(gameState) {
-        const self = /** @type {any} */ (this);
-        
-        // Get the current active player number (for turn-based highlighting)
-        let currentActivePlayer = null;
-        if (gameState.playersAlive && gameState.currentPlayerIndex !== undefined) {
-            currentActivePlayer = gameState.playersAlive[gameState.currentPlayerIndex];
+
+    /**
+     * Draw a player's health bar: a dark track, filled in the team colour up to their health.
+     * @param {{playerKey: string, title: Phaser.GameObjects.Text, bar: Phaser.GameObjects.Graphics}} element
+     * @param {number} health - 0 to 100
+     */
+    function drawHealthBar(element, health) {
+        /** Health bar height, in pixels. */
+        const HEALTH_BAR_HEIGHT = 10;
+
+        const y = element.title.y + (element.title.height - HEALTH_BAR_HEIGHT) / 2;
+        const fill = Math.round((Math.max(0, Math.min(100, health)) / 100) * HEALTH_BAR_WIDTH);
+        const color = getTeamColorHex(element.playerKey);
+        element.bar.clear();
+        element.bar.fillStyle(0x333333, 1);
+        element.bar.fillRect(barX, y, HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT);
+        if (fill > 0) {
+            element.bar.fillStyle(color, 1);
+            element.bar.fillRect(barX, y, fill, HEALTH_BAR_HEIGHT);
         }
-        
-        // Update all player stats
-        self.playerElements.forEach(playerElement => {
-            const player = gameState[playerElement.playerKey];
-            if (player) {
-                const playerNum = parseInt(playerElement.playerKey.replace('player', ''));
-                const isActivePlayer = currentActivePlayer === playerNum;
-                
-                playerElement.health.setText(`Health: ${player.health}%`);
-                
-                // Highlight active player by adjusting text styles
-                if (isActivePlayer) {
-                    // Bold and bright for active player
-                    playerElement.title.setStyle({ 
-                        fontStyle: 'bold',
-                        fontSize: '1rem',
-                        color: playerElement.title.style.color // Keep original team color
-                    });
-                    playerElement.health.setStyle({ 
-                        fontStyle: 'bold',
-                        fontSize: '1rem',
-                        color: '#ffffff' 
-                    });
-                } else {
-                    // Dimmed for inactive players
-                    playerElement.title.setStyle({ 
-                        fontStyle: 'normal',
-                        fontSize: '1rem',
-                        color: playerElement.title.style.color // Keep original team color but will appear dimmed due to alpha
-                    });
-                    playerElement.health.setStyle({ 
-                        fontStyle: 'normal',
-                        fontSize: '1rem',
-                        color: '#888888' // Dimmed gray
-                    });
-                }
-                
-                // Set alpha for overall dimming effect
-                playerElement.title.setAlpha(isActivePlayer ? 1.0 : 0.6);
-                playerElement.health.setAlpha(isActivePlayer ? 1.0 : 0.6);
-            }
+        element.bar.lineStyle(1, color, 0.8);
+        element.bar.strokeRect(barX, y, HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT);
+    }
+
+    /**
+     * Update the rows from the game state.
+     * @param {any} gameState
+     * @param {Record<string, number>|null} [shownHealth] - Health to show instead of the game
+     *   state's, while a round plays back
+     */
+    panelAny.updateDisplay = function(gameState, shownHealth = null) {
+        const self = /** @type {any} */ (this);
+
+        self.playerElements.forEach(element => {
+            /** Status marks: still planning, or locked in for this round. */
+            const STATUS_PLANNING = '…';
+            const STATUS_LOCKED_IN = '✓';
+
+            const player = gameState[element.playerKey];
+            if (!player) return;
+            const health = shownHealth?.[element.playerKey] ?? player.health;
+            drawHealthBar(element, health);
+            const locked = !!gameState.lockedActions?.[element.playerKey];
+            const status = health <= 0 ? '' : locked ? STATUS_LOCKED_IN : gameState.phase === 'planning' ? STATUS_PLANNING : '';
+            element.status.setText(status);
+            element.status.setColor(locked ? '#00ff00' : '#aaaaaa');
+            // Destroyed players are dimmed
+            const alpha = health <= 0 ? 0.35 : 1.0;
+            element.title.setAlpha(alpha);
+            element.bar.setAlpha(alpha);
         });
     };
-    
+
     return panelAny;
 }
 
 /**
- * Position player stats panel at top-right of viewport
+ * Position player stats panel at top-right of viewport, or just below the environment panel
+ * when the screen is too narrow for both side by side (phones in portrait).
  * @param {Phaser.GameObjects.Container} panel - The player stats panel
  * @param {number} viewportWidth - Viewport width
  * @param {number} viewportHeight - Viewport height
+ * @param {Phaser.GameObjects.Container} [environmentPanel] - The top-left panel to keep clear of
  */
-export function positionPlayerStatsPanel(panel, viewportWidth, viewportHeight = 600) {
+export function positionPlayerStatsPanel(panel, viewportWidth, viewportHeight = 600, environmentPanel = undefined) {
     positionPanel(panel, 'top-right', viewportWidth, viewportHeight, 20);
+    const environment = /** @type {any} */ (environmentPanel);
+    if (environment && panel.x < environment.x + (environment.panelWidth || 0) + 10) {
+        panel.y = environment.y + (environment.panelHeight || 0) + 10;
+    }
 }
