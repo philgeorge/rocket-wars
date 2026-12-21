@@ -13,8 +13,8 @@ import { getTeamColorCSS, getTeamColorHex } from '../constants.js';
  * @returns {Phaser.GameObjects.Container & {updateDisplay: Function, playerElements: Array}}
  */
 export function createPlayerStatsPanel(scene, gameState, playerData = null) {
-    /** Health bar width in each row, in pixels: 60px shows health to within about 2%. */
-    const HEALTH_BAR_WIDTH = 60;
+    /** Health bar width in each row, in pixels: 50px shows health to within 2%. */
+    const HEALTH_BAR_WIDTH = 50;
     /** Height of each player's row, in pixels. */
     const ROW_HEIGHT = 22;
     /** Room after the health bar for the planning status mark, in pixels. */
@@ -24,7 +24,7 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null) {
     const panelAny = /** @type {any} */ (panel);
 
     const numPlayers = gameState.numPlayers || 2;
-    const padding = 10;
+    const padding = 8;
     const gap = 8;
 
     // Names first, so the bars can line up after the longest one
@@ -112,7 +112,7 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null) {
  * @param {Phaser.GameObjects.Container} [environmentPanel] - The top-left panel to keep clear of
  */
 export function positionPlayerStatsPanel(panel, viewportWidth, viewportHeight = 600, environmentPanel = undefined) {
-    positionPanel(panel, 'top-right', viewportWidth, viewportHeight, 20);
+    positionPanel(panel, 'top-right', viewportWidth, viewportHeight, 10);
     const environment = /** @type {any} */ (environmentPanel);
     if (environment && panel.x < environment.x + (environment.panelWidth || 0) + 10) {
         panel.y = environment.y + (environment.panelHeight || 0) + 10;

@@ -1,5 +1,5 @@
 // environmentPanel.js
-// Environment panel showing round, wind, gravity, and timer
+// Environment panel showing round, wind, gravity, a planning timer bar and the teleport button
 
 import { createBasePanel, addPanelText, addPanelButton, positionPanel } from './panelFactory.js';
 import { info } from '../logger.js';
@@ -42,35 +42,50 @@ export function createEnvironmentPanel(scene, gameState) {
                 fontSize: '1rem',
                 color: '#ffffff'
             }
-        },
-        {
-            key: 'timer',
-            text: 'Time: --',
-            style: {
-                fontSize: '1rem',
-                fontStyle: 'bold',
-                color: '#ffff00'
-            }
-            // Removed custom Y position - let auto-layout handle it
         }
     ];
-    
-    // Add text elements and auto-size panel
+
+    /** Space between the panel edge and its contents, in pixels. */
+    const PADDING = 8;
+    /** Spacing between text lines, in pixels. */
+    const LINE_HEIGHT = 18;
+    /** Size of the square teleport button, in pixels. */
+    const BUTTON_SIZE = 24;
+    /** Space between the timer bar and the teleport button, in pixels. */
+    const BUTTON_GAP = 6;
+    /** Height of the timer bar, in pixels: its bottom lines up with the teleport button's. */
+    const TIMER_BAR_HEIGHT = 19;
+
+    // Add text elements, then size the panel ourselves to fit the timer row underneath
     const textElements = addPanelText(scene, panel, textItems, {
-        minWidth: 150,
-        maxWidth: 210
+        startX: PADDING,
+        startY: PADDING,
+        lineHeight: LINE_HEIGHT,
+        minWidth: 0
     });
-    
-    // Create teleport button using the reusable button factory
-    const buttonSize = 24;
-    const buttonX = /** @type {any} */ (panel).panelWidth - buttonSize - 8; // 8px from right edge
-    const buttonY = 8; // 8px from top edge
-    
+    const contentWidth = Math.max(...Object.values(textElements).map(text => text.width));
+    const rowY = PADDING + textItems.length * LINE_HEIGHT;
+
+    // The timer bar and teleport button together are no wider than the gravity line
+    const timerBarWidth = textElements.gravity.width - BUTTON_GAP - BUTTON_SIZE;
+    const timerBarY = rowY + BUTTON_SIZE - TIMER_BAR_HEIGHT;
+    const timerBar = scene.add.graphics();
+    const timerLabel = scene.add.text(PADDING + timerBarWidth / 2, timerBarY + TIMER_BAR_HEIGHT / 2, '', {
+        fontSize: '13px',
+        color: '#ffffff',
+        fontStyle: 'bold',
+        // A dark outline keeps the label readable on the green, yellow, red and grey bar
+        stroke: '#000000',
+        strokeThickness: 3
+    }).setOrigin(0.5, 0.5);
+    panel.add([timerBar, timerLabel]);
+    /** @type {any} */ (panel).updateSize(contentWidth + PADDING * 2, rowY + BUTTON_SIZE + PADDING);
+
     const teleportButton = addPanelButton(scene, panel, {
-        x: buttonX,
-        y: buttonY,
-        width: buttonSize,
-        height: buttonSize,
+        x: PADDING + timerBarWidth + BUTTON_GAP,
+        y: rowY,
+        width: BUTTON_SIZE,
+        height: BUTTON_SIZE,
         text: 'T',
         onClick: () => {
             // Toggle teleport mode
@@ -93,7 +108,28 @@ export function createEnvironmentPanel(scene, gameState) {
             }
         }
     });
-    
+
+    /**
+     * Draw the timer bar: a dark track filled from the left in the given colour.
+     * @param {number} fraction - 0 to 1
+     * @param {number} colour
+     * @param {string} [label='TIME']
+     */
+    function drawTimerBar(fraction, colour, label = 'TIME') {
+        const fill = Math.round(Math.max(0, Math.min(1, fraction)) * timerBarWidth);
+        timerBar.clear();
+        timerBar.fillStyle(0x333333, 1);
+        timerBar.fillRect(PADDING, timerBarY, timerBarWidth, TIMER_BAR_HEIGHT);
+        if (fill > 0) {
+            timerBar.fillStyle(colour, 1);
+            timerBar.fillRect(PADDING, timerBarY, fill, TIMER_BAR_HEIGHT);
+        }
+        timerBar.lineStyle(1, 0x888888, 0.8);
+        timerBar.strokeRect(PADDING, timerBarY, timerBarWidth, TIMER_BAR_HEIGHT);
+        if (timerLabel.text !== label) timerLabel.setText(label);
+    }
+    drawTimerBar(0, 0x888888);
+
     // Store button reference
     /** @type {any} */ (panel).teleportButton = teleportButton;
     
@@ -106,7 +142,7 @@ export function createEnvironmentPanel(scene, gameState) {
         maxRounds: null,
         windCurrent: null,
         gravity: null,
-        lastTimerValue: null
+        timerState: null
     };
     
     /**
@@ -147,28 +183,30 @@ export function createEnvironmentPanel(scene, gameState) {
     };
 
     /**
-     * Show the planning countdown: green, then yellow, then red as time runs out. While the
-     * round plays back it shows "Firing!", and dashes otherwise.
+     * Show the planning countdown as a bar that empties: green, then yellow, then red as time
+     * runs out, labelled "TIME". While the round plays back it is full red with "FIRING!", and
+     * empty otherwise.
      * @param {any} gameState
      * @param {number} [now] - Phaser clock time in milliseconds
      */
     /** @type {any} */ (panel).updateTimer = function(gameState, now) {
         const self = /** @type {any} */ (this);
-        const timer = self.textElements.timer;
-        if (gameState.phase !== 'planning' || now === undefined) {
-            const [text, colour] = gameState.phase === 'resolving' ? ['Firing!', '#ff5555'] : ['Time: --', '#888888'];
-            if (timer.text !== text) {
-                timer.setText(text);
-                timer.setColor(colour);
+        let state;
+        if (gameState.phase === 'planning' && now !== undefined) {
+            const remaining = planningTimeRemaining(gameState, now);
+            const colour = remaining <= 5 ? 0xff0000 : remaining <= 10 ? 0xffff00 : 0x00ff00;
+            const fraction = gameState.planningTimeLimit > 0 ? remaining / gameState.planningTimeLimit : 0;
+            // Redraw only when the bar moves by a whole pixel or changes colour
+            state = `${Math.round(fraction * timerBarWidth)}:${colour}`;
+            if (self.lastValues.timerState !== state) drawTimerBar(fraction, colour);
+        } else {
+            state = gameState.phase;
+            if (self.lastValues.timerState !== state) {
+                if (gameState.phase === 'resolving') drawTimerBar(1, 0xcc0000, 'FIRING!');
+                else drawTimerBar(0, 0x888888);
             }
-            self.lastValues.lastTimerValue = null;
-            return;
         }
-        const remaining = Math.ceil(planningTimeRemaining(gameState, now));
-        if (self.lastValues.lastTimerValue === remaining) return;
-        timer.setText(`Time: ${remaining}s`);
-        timer.setColor(remaining <= 5 ? '#ff0000' : remaining <= 10 ? '#ffff00' : '#00ff00');
-        self.lastValues.lastTimerValue = remaining;
+        self.lastValues.timerState = state;
     };
 
     // Method to update teleport button state
@@ -196,5 +234,5 @@ export function createEnvironmentPanel(scene, gameState) {
  * @param {number} viewportHeight - Viewport height
  */
 export function positionEnvironmentPanel(panel, viewportWidth = 800, viewportHeight = 600) {
-    positionPanel(panel, 'top-left', viewportWidth, viewportHeight, 20);
+    positionPanel(panel, 'top-left', viewportWidth, viewportHeight, 10);
 }
