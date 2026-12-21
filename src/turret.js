@@ -5,6 +5,10 @@ import { getTeamColorHex } from './constants.js';
 import { info, trace, warn } from './logger.js';
 import { getTurretPositionForChunk } from './core/terrain.js';
 
+/** Shot power range: 10% at the shortest aiming line, 100% at the longest. */
+const MIN_POWER = 0.1;
+const MAX_POWER = 1.0;
+
 /**
  * Create a gun turret with interactive aiming capabilities
  * @param {Phaser.Scene} scene - The Phaser scene instance
@@ -71,6 +75,12 @@ export function createGunTurret(scene, x, y, team = 'player1') {
     turret.isKeyboardAiming = false;
     turret.keyboardAngle = -45; // Default angle: 45 degrees upward
     turret.keyboardPower = 0.5; // Default power: 50%
+
+    // The last shot locked in ({angle, power}), shown as a ghost line while aiming
+    turret.lastShot = null;
+    turret.ghostLine = null;
+    // While aiming by dragging: added to the pointer so the aim starts from the previous one
+    turret.dragOffset = null;
 
     // Method to lock tooltip position to current screen coordinates
     turret.lockTooltipPosition = function() {
@@ -236,17 +246,55 @@ export function createGunTurret(scene, x, y, team = 'player1') {
         this.maxDistance = Math.max(120, screenSize * 0.3); // At least 120px, or 30% of screen
         trace(`🔫 Turret aiming on screenSize=${screenSize} with responsive distances: min=${this.minDistance}, max=${this.maxDistance}`);
         
+        // The ghost line first, so the aiming line draws over it
+        if (!this.ghostLine) {
+            this.ghostLine = scene.add.graphics();
+        }
+        this.drawGhostLine();
+
         // Create aiming line graphics
         if (!this.aimingLine) {
             this.aimingLine = scene.add.graphics();
         }
+    };
+
+    // Method to draw a faint line where the last shot was aimed, to adjust from
+    turret.drawGhostLine = function() {
+        /** How faded the ghost line is. */
+        const GHOST_ALPHA = 0.35;
+
+        const turret = /** @type {TurretContainer} */ (this);
+        turret.ghostLine.clear();
+        if (!turret.lastShot) return;
+        const { tipX, tipY, endX, endY } = turret.aimLineEnds(turret.lastShot.angle, turret.lastShot.power);
+        turret.ghostLine.lineStyle(3, 0xffffff, GHOST_ALPHA);
+        turret.ghostLine.lineBetween(tipX, tipY, endX, endY);
+    };
+
+    // Method to start aiming by dragging from a pointer position: the aim starts where it was
+    // last left (as keyboard aiming does) and moves with the pointer from there, so releasing
+    // without moving repeats it exactly and small moves make small changes.
+    turret.startDragAim = function(worldX, worldY) {
+        const turret = /** @type {TurretContainer} */ (this);
+        const angle = Phaser.Math.DegToRad(turret.keyboardAngle);
+        // The pointer position that gives the previous aim (the inverse of updateAim)
+        const share = (Phaser.Math.Clamp(turret.keyboardPower, MIN_POWER, MAX_POWER) - MIN_POWER) / (MAX_POWER - MIN_POWER);
+        const distance = turret.minDistance + (turret.maxDistance - turret.minDistance) * share;
+        const aimX = turret.x + Math.cos(angle) * distance;
+        const aimY = turret.y - 5 + Math.sin(angle) * distance; // -5 for barrel Y offset
+        turret.dragOffset = { x: aimX - worldX, y: aimY - worldY };
+        turret.updateAim(worldX, worldY);
     };
     
     // Method to update aim based on world coordinates
     turret.updateAim = function(worldX, worldY) {
         const turret = /** @type {TurretContainer} */ (this);
         if (!turret.isAiming) return;
-        
+        if (turret.dragOffset) {
+            worldX += turret.dragOffset.x;
+            worldY += turret.dragOffset.y;
+        }
+
         // Calculate angle from turret to target point
         const deltaX = worldX - turret.x;
         const deltaY = worldY - (turret.y - 5); // -5 for barrel Y offset
@@ -255,12 +303,10 @@ export function createGunTurret(scene, x, y, team = 'player1') {
         
         // Calculate power based on distance from turret using pre-calculated responsive distances
         const distanceFromTurret = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-        const minPower = 0.1; // Minimum power (10%)
-        const maxPower = 1.0; // Maximum power (100%)
-        
+
         // Use the responsive distances calculated when aiming started
         const clampedDistance = Math.max(turret.minDistance, Math.min(turret.maxDistance, distanceFromTurret));
-        const power = minPower + (maxPower - minPower) * ((clampedDistance - turret.minDistance) / (turret.maxDistance - turret.minDistance));
+        const power = MIN_POWER + (MAX_POWER - MIN_POWER) * ((clampedDistance - turret.minDistance) / (turret.maxDistance - turret.minDistance));
         
         // Store power for shooting
         turret.currentPower = power;
@@ -307,20 +353,23 @@ export function createGunTurret(scene, x, y, team = 'player1') {
         
         // Set line style (consistent alpha for all aiming modes)
         turret.aimingLine.lineStyle(3, colorValue, 0.9);
-        
-        const tipPos = turret.getGunTipPosition();
-        
-        // Calculate line length based on power and responsive distances
-        const lineLength = turret.minDistance + (turret.maxDistance - turret.minDistance) * power;
-        
-        // Calculate line end position
-        const lineEndX = tipPos.x + Math.cos(angle) * lineLength;
-        const lineEndY = tipPos.y + Math.sin(angle) * lineLength;
-        
-        turret.aimingLine.lineBetween(tipPos.x, tipPos.y, lineEndX, lineEndY);
-        
+
+        const { tipX, tipY, endX, endY } = turret.aimLineEnds(angle, power);
+        turret.aimingLine.lineBetween(tipX, tipY, endX, endY);
+
         // Update tooltip with current angle and power
-        turret.createOrUpdateTooltip(angle, power, lineEndX, lineEndY);
+        turret.createOrUpdateTooltip(angle, power, endX, endY);
+    };
+
+    // Method to find where an aiming line starts (the gun tip) and ends, for an angle in
+    // radians and a power: its length grows with power, within the responsive distances
+    turret.aimLineEnds = function(angle, power) {
+        const turret = /** @type {TurretContainer} */ (this);
+        const barrelLength = 25;
+        const tipX = turret.x + Math.cos(angle) * barrelLength;
+        const tipY = turret.y - 5 + Math.sin(angle) * barrelLength; // -5 for barrel Y offset
+        const lineLength = turret.minDistance + (turret.maxDistance - turret.minDistance) * power;
+        return { tipX, tipY, endX: tipX + Math.cos(angle) * lineLength, endY: tipY + Math.sin(angle) * lineLength };
     };
     
     // Method to stop aiming
@@ -329,9 +378,11 @@ export function createGunTurret(scene, x, y, team = 'player1') {
         turret.isAiming = false;
         // Otherwise arrow keys keep adjusting the aim during a later mouse aim
         turret.isKeyboardAiming = false;
+        turret.dragOffset = null;
         if (turret.aimingLine) {
             turret.aimingLine.clear();
         }
+        turret.ghostLine?.clear();
         // Lock tooltip position to current screen coordinates but don't start fade timer yet
         // Tooltip will fade when projectile finishes its flight
         turret.lockTooltipPosition();

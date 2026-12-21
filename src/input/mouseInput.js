@@ -123,6 +123,8 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
             
             // Use the helper function to start aiming
             if (startPlayerAiming(false)) {
+                // The aim starts from the previous one and moves with the pointer from here
+                scene.currentPlayerTurret.startDragAim(pointer.worldX, pointer.worldY);
                 return; // Exit early if we successfully started aiming
             }
         }

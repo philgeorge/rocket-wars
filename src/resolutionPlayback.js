@@ -11,6 +11,8 @@ import { createProjectile, updateProjectileTrail, drawProjectileTrail, cleanupPr
 import { scaleLerp } from './frameTime.js';
 import { showBanner } from './ui/banner.js';
 import { isTouchDevice } from './deviceDetection.js';
+import { humanPlayerKey } from './core/players.js';
+import { clearLastShotPath, clearLastShotPathIfMoved, showLastShotPath } from './lastShotPath.js';
 import { info, trace } from './logger.js';
 
 /** Camera pan to a shooter before its shot. */
@@ -129,6 +131,11 @@ export async function playResolution(scene, events) {
         }
     }
 
+    // The human's shot this round replaces their last one, which goes while it flies
+    const humanKey = humanPlayerKey(scene.gameState);
+    const humanShot = shots.find(({ shot }) => shot.playerKey === humanKey);
+    if (humanShot) clearLastShotPath(scene);
+
     try {
         for (const event of teleports) await playTeleport(playback, event);
         if (shots.length > 0 && !scene.gameEnded) await playShots(playback, shots);
@@ -141,6 +148,11 @@ export async function playResolution(scene, events) {
         for (const turret of scene.turrets ?? []) {
             if (turret.aimTooltip?.visible) turret.hideTooltip(0, 300);
         }
+        // Leave the human's shot on screen while they plan the next one. Without a new shot the
+        // last one stays, unless their base has moved.
+        const turret = turretOf(scene, humanKey);
+        if (humanShot && turret) showLastShotPath(scene, humanShot.shot, turret);
+        else clearLastShotPathIfMoved(scene, turret);
     }
 }
 

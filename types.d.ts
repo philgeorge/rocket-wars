@@ -95,6 +95,11 @@ declare global {
     currentPower: number;
     aimTooltip: (Phaser.GameObjects.Container & { text?: Phaser.GameObjects.Text }) | null;
     tooltipTimer: Phaser.Time.TimerEvent | null;
+    // The last shot locked in (angle in radians), shown as a ghost line while aiming
+    lastShot: { angle: number; power: number } | null;
+    ghostLine: Phaser.GameObjects.Graphics | null;
+    // Added to the pointer while drag aiming, so the aim starts from the previous one
+    dragOffset: { x: number; y: number } | null;
     
     // Keyboard aiming state properties
     isKeyboardAiming: boolean;
@@ -133,6 +138,9 @@ declare global {
     startKeyboardAiming(): void;
     drawAimingLineAndTooltip(angle: number, power: number, isKeyboardMode?: boolean): void;
     updateAim(worldX: number, worldY: number): void;
+    startDragAim(worldX: number, worldY: number): void;
+    drawGhostLine(): void;
+    aimLineEnds(angle: number, power: number): { tipX: number; tipY: number; endX: number; endY: number };
     stopAiming(): { angle: number; power: number };
     updateHealthDisplay(healthPercent: number): void;
   }

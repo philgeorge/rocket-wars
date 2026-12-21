@@ -147,6 +147,9 @@ export function lockInHumanShot(scene, shootData) {
         return false;
     }
     logLockIn(scene, key);
+    // Shown as a ghost line next time the human aims
+    const turret = humanTurret(scene);
+    if (turret) turret.lastShot = { angle: shootData.angle, power: shootData.power };
     updateGameUI(scene, gameState);
     return true;
 }
