@@ -4,7 +4,7 @@
 /**
  * Game version - updated automatically by update-version.js
  */
-export const GAME_VERSION = '20261221-0945';
+export const GAME_VERSION = '20261221-1114';
 
 /**
  * Team/Player color definitions: one per player, up to MAX_PLAYERS in core/settings.js
@@ -42,11 +42,6 @@ export const TEAM_COLORS = {
         name: 'Pink'
     }
 };
-
-/**
- * Player team names array for easy iteration
- */
-export const PLAYER_TEAMS = ['player1', 'player2', 'player3', 'player4', 'player5', 'player6'];
 
 /**
  * Get team color in hex format (for Phaser graphics)

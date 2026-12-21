@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSeededRandom } from '../../src/core/random.js';
 import { buildGameConfig, normaliseSettings, DEFAULT_SETTINGS, MAX_PLAYERS } from '../../src/core/settings.js';
-import { PLAYER_TEAMS, TEAM_COLORS } from '../../src/constants.js';
+import { TEAM_COLORS } from '../../src/constants.js';
 
 describe('normaliseSettings', () => {
     it('uses the defaults when nothing is saved', () => {
@@ -25,8 +25,9 @@ describe('normaliseSettings', () => {
 
 describe('player limits', () => {
     it('has a team colour for every player', () => {
-        assert.ok(PLAYER_TEAMS.length >= MAX_PLAYERS);
-        assert.ok(PLAYER_TEAMS.every(team => TEAM_COLORS[team]));
+        for (let number = 1; number <= MAX_PLAYERS; number++) {
+            assert.ok(TEAM_COLORS[`player${number}`], `player${number}`);
+        }
     });
 });
 

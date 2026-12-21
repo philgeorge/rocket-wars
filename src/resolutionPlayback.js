@@ -16,40 +16,8 @@ import { info, trace } from './logger.js';
 /** Camera pan to a shooter before its shot. */
 const SHOOTER_PAN_MS = 500;
 
-/** Pause on each impact before the next shot. */
-const IMPACT_PAUSE_MS = 900;
-
-/** Teleport: fade out, move, fade in. */
-const TELEPORT_FADE_MS = 300;
-
-/** A falling turret's drop. */
-const FALL_MS = 400;
-
 /** How faded a destroyed turret is until the round ends. */
 const DESTROYED_ALPHA = 0.35;
-
-/** Each shot launches when the one before is this far through its flight... */
-const LAUNCH_OVERLAP = 0.5;
-/** ...but never sooner than this after it. */
-const MIN_LAUNCH_GAP_MS = 700;
-
-/** Camera zoom at launch and impact, and at the middle of a flight. */
-const ZOOM_NEAR = 1;
-const ZOOM_FAR = 0.6;
-
-/** Share of the remaining zoom and distance the camera covers per 60fps frame. */
-const ZOOM_LERP = 0.06;
-const CAMERA_LERP = 0.08;
-
-/** How far ahead of a fast projectile the camera looks, in pixels. */
-const CAMERA_LEAD = 100;
-
-/** The camera stays on each impact this long before following the next shot. */
-const IMPACT_HOLD_MS = 700;
-
-/** Floating damage numbers: how far they rise and how long they last. */
-const DAMAGE_NUMBER_RISE = 40;
-const DAMAGE_NUMBER_MS = 1200;
 
 /**
  * State of one round's playback, shared by its steps so a skip can cut them all short.
@@ -213,6 +181,9 @@ async function playTeleport(playback, event) {
  * @returns {Promise<void>}
  */
 function fade(playback, turret, alpha) {
+    /** Teleport: fade out, move, fade in. */
+    const TELEPORT_FADE_MS = 300;
+
     if (playback.skipped) {
         turret.setAlpha(alpha);
         return Promise.resolve();
@@ -243,6 +214,11 @@ function fade(playback, turret, alpha) {
  * @returns {Promise<void>}
  */
 async function playShots(playback, shots) {
+    /** Each shot launches when the one before is this far through its flight... */
+    const LAUNCH_OVERLAP = 0.5;
+    /** ...but never sooner than this after it. */
+    const MIN_LAUNCH_GAP_MS = 700;
+
     const scene = playback.scene;
     const camera = scene.cameras.main;
 
@@ -287,6 +263,13 @@ async function playShots(playback, shots) {
          * @param {number} delta - Milliseconds since the last frame
          */
         const onUpdate = (_time, delta) => {
+            /** Camera zoom at launch and impact, and at the middle of a flight. */
+            const ZOOM_NEAR = 1;
+            const ZOOM_FAR = 0.6;
+            /** Share of the remaining zoom and distance the camera covers per 60fps frame. */
+            const ZOOM_LERP = 0.06;
+            const CAMERA_LERP = 0.08;
+
             clock += delta;
             for (const flight of flights) {
                 if (flight.state === 'waiting' && clock >= flight.launchAt) {
@@ -387,6 +370,11 @@ function moveProjectile(playback, flight, clock) {
  * @returns {{x: number, y: number, flight: ShotPlayback|null}}
  */
 function cameraFocus(flights, clock, followed) {
+    /** How far ahead of a fast projectile the camera looks, in pixels. */
+    const CAMERA_LEAD = 100;
+    /** The camera stays on each impact this long before following the next shot. */
+    const IMPACT_HOLD_MS = 700;
+
     const current = followed.flight;
     if (current?.state === 'landed' && clock < (current.landedAt ?? 0) + IMPACT_HOLD_MS) {
         return { x: current.shot.endX, y: current.shot.endY, flight: null };
@@ -417,6 +405,9 @@ function cameraFocus(flights, clock, followed) {
  * @returns {number}
  */
 function finalPause(flights) {
+    /** Pause on each impact before the next shot. */
+    const IMPACT_PAUSE_MS = 900;
+
     const last = flights.reduce((a, b) => ((b.landedAt ?? 0) > (a.landedAt ?? 0) ? b : a));
     const settle = last.effects.some(e => e.type === 'terrain') ? CHUNK_DAMAGE_DURATION_MS : 0;
     return IMPACT_PAUSE_MS + settle;
@@ -450,6 +441,9 @@ function setZoom(scene, zoom) {
  * @param {any[]} effects - The events after the shot, up to the next shot
  */
 function playEffects(playback, effects) {
+    /** A falling turret's drop. */
+    const FALL_MS = 400;
+
     const scene = playback.scene;
     for (const event of effects) {
         if (playback.applied.has(event)) continue;
@@ -514,6 +508,10 @@ function showHealth(scene, playerKey, health) {
  * @param {number} amount
  */
 function showDamageNumber(scene, playerKey, amount) {
+    /** Floating damage numbers: how far they rise and how long they last. */
+    const DAMAGE_NUMBER_RISE = 40;
+    const DAMAGE_NUMBER_MS = 1200;
+
     const turret = turretOf(scene, playerKey);
     const rounded = Math.round(amount);
     if (!turret || rounded <= 0) return;

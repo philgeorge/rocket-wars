@@ -6,15 +6,15 @@ import { info, error } from './logger.js';
 import { GAME_VERSION } from './constants.js';
 import { buildGameConfig, MAX_CPUS } from './core/settings.js';
 
-/** Words shown beside each game difficulty. */
-const DIFFICULTY_NAMES = { 1: 'Easy', 2: 'Fair', 3: 'Medium', 4: 'Hard', 5: 'Brutal' };
-
 /**
  * Text shown for a difficulty, e.g. "3 (Medium)".
  * @param {number|string} value
  * @returns {string}
  */
 function difficultyText(value) {
+    /** Words shown beside each game difficulty. */
+    const DIFFICULTY_NAMES = { 1: 'Easy', 2: 'Fair', 3: 'Medium', 4: 'Hard', 5: 'Brutal' };
+
     return `${value} (${DIFFICULTY_NAMES[value] ?? ''})`;
 }
 
@@ -109,7 +109,7 @@ function initializeFormHandlers(onGameStart) {
  * Hide the configuration form and show the game container
  * @returns {void}
  */
-export function hideFormShowGame() {
+function hideFormShowGame() {
     const formContainer = document.getElementById('config-form-container');
     const playerNamesFormContainer = document.getElementById('player-names-form-container');
     const gameContainer = document.getElementById('game-container');

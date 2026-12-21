@@ -10,9 +10,6 @@ import { alivePlayerKeys, gunTipPosition, roundWorld } from './players.js';
 import { flightConditions, simulateShot } from './trajectory.js';
 import { listSelectableChunkIndices } from './terrain.js';
 
-/** Shown straight after every CPU name, e.g. "Hal🤖". */
-export const CPU_EMOJI = '🤖';
-
 /** @typedef {1 | 2 | 3 | 4 | 5} Level */
 
 /** What a CPU remembers between rounds. @typedef {{ targetKey: string|null, aimError: { angle: number, power: number } }} CpuMemory */
@@ -47,18 +44,9 @@ export const CPU_SKILL = {
     5: { arc: [45, 85], startAngle: 7, startPower: 0.09, correction: 0.7, wobbleAngle: 1, wobblePower: 0.015 }
 };
 
-/** Launch angles a player without a level (the human, in tests) considers. */
-const FULL_ARC = /** @type {[number, number]} */ ([15, 85]);
-
-/** Starting target weights, shared among the choices that apply. */
-export const TARGET_WEIGHTS = { lastTarget: 0.50, nearest: 0.25, weakest: 0.15, other: 0.10 };
-
 /** Power range for a shot. */
-export const MIN_POWER = 0.1;
-export const MAX_POWER = 1;
-
-/** A CPU avoids shots landing this close to itself, in pixels. */
-const SELF_SAFE_DISTANCE = 150;
+const MIN_POWER = 0.1;
+const MAX_POWER = 1;
 
 const DEG = Math.PI / 180;
 
@@ -89,6 +77,9 @@ function pickOne(items, random) {
  * @returns {string}
  */
 export function cpuDisplayName(name) {
+    /** Shown straight after every CPU name, e.g. "Hal🤖". */
+    const CPU_EMOJI = '🤖';
+
     return `${name}${CPU_EMOJI}`;
 }
 
@@ -229,6 +220,9 @@ export function chooseTarget(gameState, cpuKey, random = Math.random) {
  * @returns {Record<string, number>} Opponent key to chance, adding up to 1
  */
 export function targetWeights(gameState, cpuKey) {
+    /** Starting target weights, shared among the choices that apply. */
+    const TARGET_WEIGHTS = { lastTarget: 0.50, nearest: 0.25, weakest: 0.15, other: 0.10 };
+
     const self = gameState[cpuKey].turret;
     const opponents = alivePlayerKeys(gameState).filter(key => key !== cpuKey && gameState[key].health > 0);
     if (opponents.length === 0) return {};
@@ -274,12 +268,18 @@ export function targetWeights(gameState, cpuKey) {
  * @returns {{ angle: number, power: number, miss: number }} Angle in radians; miss is how far from the target it lands, in pixels
  */
 export function findIdealShot(gameState, cpuKey, targetKey, terrain) {
+    /** Launch angles a player without a level (the human, in tests) considers. */
+    const FULL_ARC = /** @type {[number, number]} */ ([15, 85]);
+
     const self = gameState[cpuKey].turret;
     const target = gameState[targetKey].turret;
     const { world } = roundWorld(gameState, terrain);
     const conditions = flightConditions(gameState.gravity, gameState.wind.current);
 
     const score = (angleDeg, power) => {
+        /** A CPU avoids shots landing this close to itself, in pixels. */
+        const SELF_SAFE_DISTANCE = 150;
+
         const angle = angleDeg * DEG;
         const outcome = simulateShot({ ...gunTipPosition(self, angle), angle, power }, conditions, world);
         const miss = outcome.type === 'turret' && outcome.turret === target

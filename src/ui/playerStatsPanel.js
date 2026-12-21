@@ -4,20 +4,6 @@
 import { createBasePanel, positionPanel } from './panelFactory.js';
 import { getTeamColorCSS, getTeamColorHex } from '../constants.js';
 
-/** Health bar size in each row, in pixels: 60px wide shows health to within about 2%. */
-const HEALTH_BAR_WIDTH = 60;
-const HEALTH_BAR_HEIGHT = 10;
-
-/** Height of each player's row, in pixels. */
-const ROW_HEIGHT = 22;
-
-/** Room after the health bar for the planning status mark, in pixels. */
-const STATUS_WIDTH = 16;
-
-/** Status marks: still planning, or locked in for this round. */
-const STATUS_PLANNING = '…';
-const STATUS_LOCKED_IN = '✓';
-
 /**
  * Create a floating player stats panel: one row per player, with the name in the team colour,
  * a health bar, and a mark for whether they're still planning (…) or have locked in (✓).
@@ -27,6 +13,13 @@ const STATUS_LOCKED_IN = '✓';
  * @returns {Phaser.GameObjects.Container & {updateDisplay: Function, playerElements: Array}}
  */
 export function createPlayerStatsPanel(scene, gameState, playerData = null) {
+    /** Health bar width in each row, in pixels: 60px shows health to within about 2%. */
+    const HEALTH_BAR_WIDTH = 60;
+    /** Height of each player's row, in pixels. */
+    const ROW_HEIGHT = 22;
+    /** Room after the health bar for the planning status mark, in pixels. */
+    const STATUS_WIDTH = 16;
+
     const panel = createBasePanel(scene);
     const panelAny = /** @type {any} */ (panel);
 
@@ -61,6 +54,9 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null) {
      * @param {number} health - 0 to 100
      */
     function drawHealthBar(element, health) {
+        /** Health bar height, in pixels. */
+        const HEALTH_BAR_HEIGHT = 10;
+
         const y = element.title.y + (element.title.height - HEALTH_BAR_HEIGHT) / 2;
         const fill = Math.round((Math.max(0, Math.min(100, health)) / 100) * HEALTH_BAR_WIDTH);
         const color = getTeamColorHex(element.playerKey);
@@ -85,6 +81,10 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null) {
         const self = /** @type {any} */ (this);
 
         self.playerElements.forEach(element => {
+            /** Status marks: still planning, or locked in for this round. */
+            const STATUS_PLANNING = '…';
+            const STATUS_LOCKED_IN = '✓';
+
             const player = gameState[element.playerKey];
             if (!player) return;
             const health = shownHealth?.[element.playerKey] ?? player.health;

@@ -11,10 +11,10 @@ const __warn = (...a) => { try { __console.warn?.(...a); } catch { /* noop */ } 
 const __error = (...a) => { try { __console.error?.(...a); } catch { /* noop */ } };
 
 // Numeric log levels (lower = more severe)
-export const LOG_LEVEL_ERROR = 1;
-export const LOG_LEVEL_WARNING = 2;
-export const LOG_LEVEL_INFO = 3;
-export const LOG_LEVEL_TRACE = 4;
+const LOG_LEVEL_ERROR = 1;
+const LOG_LEVEL_WARNING = 2;
+const LOG_LEVEL_INFO = 3;
+const LOG_LEVEL_TRACE = 4;
 
 /**
  * Resolve a stored log level (string/number) to numeric level via mapping.
@@ -49,18 +49,10 @@ function normalizeLevel(lvl) {
  * Set global minimum log output level.
  * @param {number} level One of LOG_LEVEL_*
  */
-export function setLogLevel(level) {
+function setLogLevel(level) {
     currentLevel = normalizeLevel(level);
     // Print using cached native console to guarantee visibility
     __log(`Log level set to: ${currentLevel}`);
-}
-
-/**
- * Get current minimum log output level.
- * @returns {number}
- */
-export function getLogLevel() {
-    return currentLevel;
 }
 
 /**
@@ -68,7 +60,7 @@ export function getLogLevel() {
  * @param {number} level One of LOG_LEVEL_*
  * @param {...any} args Values to log
  */
-export function log(level, ...args) {
+function log(level, ...args) {
     currentLevel = normalizeLevel(currentLevel);
     if (level > currentLevel) return; // filtered out
     switch (level) {

@@ -5,9 +5,6 @@
 /** Distance from a turret's centre within which a projectile counts as a direct hit, in pixels. */
 export const TURRET_HIT_RADIUS = 25;
 
-/** Projectile speed (pixels per second) that counts as full speed for damage and explosion size. */
-export const FULL_SPEED = 1500;
-
 /** Direct hit damage range. */
 export const DIRECT_HIT_MIN_DAMAGE = 20;
 export const DIRECT_HIT_MAX_DAMAGE = 50;
@@ -15,12 +12,6 @@ export const DIRECT_HIT_MAX_DAMAGE = 50;
 /** Blast damage range, from the edge of the explosion to its centre. */
 export const BLAST_MIN_DAMAGE = 3;
 export const BLAST_MAX_DAMAGE = 15;
-
-/** Explosion radius ranges in pixels, from a slow projectile to one at full speed. */
-export const EXPLOSION_RADIUS = {
-    terrain: { min: 75, max: 150 },
-    turret: { min: 90, max: 180 }
-};
 
 /**
  * Straight-line distance between two points.
@@ -40,6 +31,9 @@ export function distanceBetween(x1, y1, x2, y2) {
  * @returns {number}
  */
 export function velocityFactor(speed) {
+    /** Projectile speed (pixels per second) that counts as full speed for damage and explosion size. */
+    const FULL_SPEED = 1500;
+
     if (!(speed > 0)) return 0;
     return Math.min(1, speed / FULL_SPEED);
 }
@@ -51,6 +45,12 @@ export function velocityFactor(speed) {
  * @returns {number}
  */
 export function explosionRadius(kind, speedFactor) {
+    /** Explosion radius ranges in pixels, from a slow projectile to one at full speed. */
+    const EXPLOSION_RADIUS = {
+        terrain: { min: 75, max: 150 },
+        turret: { min: 90, max: 180 }
+    };
+
     const { min, max } = EXPLOSION_RADIUS[kind];
     return min + (max - min) * speedFactor;
 }

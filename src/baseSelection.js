@@ -8,10 +8,6 @@ import { info, trace, warn, error as logError } from './logger.js';
 import { findChunkIndexAtX as findChunkIndexInChunks, getTurretPositionForChunk, listSelectableChunkIndices } from './core/terrain.js';
 import { chooseBaseChunk } from './core/cpu.js';
 
-/** How long the camera takes to pan to a CPU's base, and how long it then shows it, in milliseconds. */
-const CPU_BASE_PAN_MS = 600;
-const CPU_BASE_PAUSE_MS = 700;
-
 /**
  * Base selection stage state management
  * @typedef {Object} SetupState
@@ -65,6 +61,8 @@ export function initializeBaseSelection(scene, gameConfig) {
  * @param {Function} resolve - Promise resolve function
  */
 function startBaseSelection(scene, players, resolve) {
+    const CPU_BASE_PAUSE_MS = 700;
+
     // Chunk-based selection path
     const chunks = scene.landscapeData?.chunks;
     if (!chunks) {
@@ -101,6 +99,9 @@ function startBaseSelection(scene, players, resolve) {
      * @param {PlayerData} player
      */
     function placeCpuBase(player) {
+        /** How long the camera takes to pan to a CPU's base, and how long it then shows it, in milliseconds. */
+        const CPU_BASE_PAN_MS = 600;
+
         const chunkIndex = chooseBaseChunk(chunks, occupiedChunks());
         if (chunkIndex === -1) {
             logError(`❌ No free chunk for ${player.name}'s base`);

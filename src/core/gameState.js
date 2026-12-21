@@ -11,7 +11,7 @@ export const MAX_WIND_CHANGE = 10;
  * @param {number} variation - Wind variation percentage (0-100)
  * @returns {number} Maximum wind strength (0-100)
  */
-export function maxWindFor(variation) {
+function maxWindFor(variation) {
     return variation;
 }
 

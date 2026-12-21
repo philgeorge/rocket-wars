@@ -5,7 +5,7 @@
 // plays it back, and the next round starts. The rules are all in core/rounds.js.
 
 import {
-    endRound, lockInAction, lockInDueCpus, planningTimeRemaining, resolveRound, roundSummary, shouldStartResolution, startRound
+    endRound, lockInAction, lockInDueCpus, resolveRound, roundSummary, shouldStartResolution, startRound
 } from './core/rounds.js';
 import { setSky } from './sky.js';
 import { getRankedPlayers, shouldGameEnd } from './core/gameState.js';
@@ -20,17 +20,6 @@ import { canHumanAct, humanTurret } from './humanPlayer.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { showBanner } from './ui/banner.js';
 import { info, trace, warn } from './logger.js';
-
-/** Pause after planning ends, so the last lock-in is seen before the shots start. */
-const RESOLUTION_START_DELAY_MS = 600;
-
-/** How long the round summary shows: a base time plus some for each line. The next round's
- * planning starts after it. */
-const SUMMARY_BASE_MS = 1000;
-const SUMMARY_LINE_MS = 1000;
-
-/** How faded the marker for a locked-in teleport destination is. */
-const TELEPORT_MARKER_ALPHA = 0.35;
 
 /**
  * The terrain the round is played on, as core/rounds.js expects it.
@@ -68,7 +57,7 @@ function planningSeconds(scene) {
  * @param {any} turret
  * @param {number} [durationMs]
  */
-export function panCameraToTurret(scene, turret, durationMs = 1200) {
+function panCameraToTurret(scene, turret, durationMs = 1200) {
     if (!turret) return;
     scene.cameras.main.pan(turret.x, turret.y, durationMs, 'Power2');
 }
@@ -214,6 +203,9 @@ export function isTeleportMode(scene) {
  * @param {number} chunkIndex
  */
 function lockInHumanTeleport(scene, chunkIndex) {
+    /** How faded the marker for a locked-in teleport destination is. */
+    const TELEPORT_MARKER_ALPHA = 0.35;
+
     const gameState = scene.gameState;
     gameState.teleportMode = false;
     const key = humanPlayerKey(gameState);
@@ -253,6 +245,9 @@ function stopHumanPlanning(scene) {
  * @param {'human_locked'|'timeout'} reason
  */
 function beginResolution(scene, reason) {
+    /** Pause after planning ends, so the last lock-in is seen before the shots start. */
+    const RESOLUTION_START_DELAY_MS = 600;
+
     const gameState = scene.gameState;
     stopHumanPlanning(scene);
     setSky(scene, 'playback');
@@ -313,6 +308,11 @@ function logImpacts(events) {
  * @param {import('./core/rounds.js').RoundEvent[]} events - The round's timeline, for its summary
  */
 function finishRound(scene, plannedTerrain, roundStart, events) {
+    /** How long the round summary shows: a base time plus some for each line. The next round's
+     * planning starts after it. */
+    const SUMMARY_BASE_MS = 1000;
+    const SUMMARY_LINE_MS = 1000;
+
     const gameState = scene.gameState;
 
     // The playback animated the same changes, but copy them to be sure the two never drift apart
@@ -354,11 +354,3 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
     });
 }
 
-/**
- * Seconds of planning left, for the countdown.
- * @param {any} scene
- * @returns {number}
- */
-export function planningSecondsLeft(scene) {
-    return planningTimeRemaining(scene.gameState, scene.time.now);
-}

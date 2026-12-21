@@ -18,7 +18,7 @@ import { advanceChunkDamage, createChunks, CHUNK_WIDTH } from './core/terrain.js
  * @param {number} [chunkWidth=30] - Width of each chunk in pixels (aligned with landscape points)
  * @returns {{chunks: TerrainChunk[], graphics: Phaser.GameObjects.Graphics}} Chunk data and graphics
  */
-export function createChunkedLandscape(scene, points, worldWidth, worldHeight, chunkWidth = CHUNK_WIDTH) {
+function createChunkedLandscape(scene, points, worldWidth, worldHeight, chunkWidth = CHUNK_WIDTH) {
     const chunks = createChunks(points, worldWidth, worldHeight, chunkWidth);
 
     const graphics = scene.add.graphics();

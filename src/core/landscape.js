@@ -2,9 +2,6 @@
 // Landscape shape generation: alternating flat and mountainous sections.
 // Plain JavaScript with no Phaser or browser dependencies.
 
-/** Largest height step allowed between neighbouring points before they are smoothed, in pixels. */
-export const MAX_HEIGHT_STEP = 25;
-
 /**
  * Generate landscape surface points with alternating flat and mountainous sections, starting
  * with a flat one (see landscapeSectionCount in worldSize.js).
@@ -19,6 +16,9 @@ export const MAX_HEIGHT_STEP = 25;
  * @returns {Array<{x: number, y: number}>} Surface points from left to right
  */
 export function generateLandscapePoints({ width, worldHeight, baseY, numPoints, numSections = 5, random = Math.random }) {
+    /** Largest height step allowed between neighbouring points before they are smoothed, in pixels. */
+    const MAX_HEIGHT_STEP = 25;
+
     const points = [];
 
     // Mountain peaks reach 50-80% of the world height
