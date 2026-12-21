@@ -21,9 +21,12 @@ export function generateLandscapePoints({ width, worldHeight, baseY, numPoints, 
 
     const points = [];
 
-    // Mountain peaks reach 50-80% of the world height
-    const minMountainHeight = worldHeight * 0.5;
+    // Each mountain's peak reaches 35-80% of the world height, chosen once per mountain so they
+    // range from low hills to tall peaks
+    const minMountainHeight = worldHeight * 0.35;
     const maxMountainHeight = worldHeight * 0.8;
+    const mountainHeights = Array.from({ length: numSections },
+        () => minMountainHeight + random() * (maxMountainHeight - minMountainHeight));
 
     // 1. Rough shape: flat sections (even) alternate with mountains (odd)
     for (let i = 0; i < numPoints; i++) {
@@ -37,8 +40,7 @@ export function generateLandscapePoints({ width, worldHeight, baseY, numPoints, 
         if (sectionIndex % 2 === 0) {
             y = baseY + Math.floor(random() * 40 - 20); // ±20px variation
         } else {
-            const mountainHeight = minMountainHeight + random() * (maxMountainHeight - minMountainHeight);
-            const mountainDepth = baseY - (worldHeight - mountainHeight);
+            const mountainDepth = baseY - (worldHeight - mountainHeights[sectionIndex]);
             // Sine-shaped mountain with a little noise
             y = baseY - mountainDepth * Math.sin(Math.PI * sectionProgress) + Math.floor(random() * 20 - 10); // ±10px noise
         }

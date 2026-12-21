@@ -45,6 +45,17 @@ describe('generateLandscapePoints', () => {
         }
     });
 
+    it('gives each mountain its own height, from low hills to tall peaks', () => {
+        const peaks = [];
+        for (let seed = 1; seed <= 20; seed++) {
+            const points = generateLandscapePoints(options({ random: createSeededRandom(seed) }));
+            peaks.push(Math.min(...points.slice(10, 20).map(p => p.y)));
+        }
+        // Peaks between 35% and 80% of the world height: y from 520 up to 160
+        assert.ok(Math.max(...peaks) > 430, `lowest peak at y=${Math.max(...peaks)}`);
+        assert.ok(Math.min(...peaks) < 250, `highest peak at y=${Math.min(...peaks)}`);
+    });
+
     it('makes the number of sections asked for', () => {
         const points = generateLandscapePoints(options({ numSections: 8, numPoints: 80, width: 3200 }));
         // 8 sections of 10 points: section 7 (points 70-79) is a mountain
