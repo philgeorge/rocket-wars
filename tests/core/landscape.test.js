@@ -47,7 +47,7 @@ describe('generateLandscapePoints', () => {
 
     it('gives each mountain its own height, from low hills to tall peaks', () => {
         const peaks = [];
-        for (let seed = 1; seed <= 20; seed++) {
+        for (let seed = 1; seed <= 40; seed++) {
             const points = generateLandscapePoints(options({ random: createSeededRandom(seed) }));
             peaks.push(Math.min(...points.slice(10, 20).map(p => p.y)));
         }

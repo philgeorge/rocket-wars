@@ -25,8 +25,14 @@ export function generateLandscapePoints({ width, worldHeight, baseY, numPoints, 
     // range from low hills to tall peaks
     const minMountainHeight = worldHeight * 0.35;
     const maxMountainHeight = worldHeight * 0.8;
-    const mountainHeights = Array.from({ length: numSections },
-        () => minMountainHeight + random() * (maxMountainHeight - minMountainHeight));
+    // Each mountain also gets its own shape: its peak off centre, and a ripple along its slopes
+    const mountains = Array.from({ length: numSections }, () => ({
+        height: minMountainHeight + random() * (maxMountainHeight - minMountainHeight),
+        peakAt: 0.3 + random() * 0.4, // How far across the section the peak is
+        ripple: 0.08 + random() * 0.12, // Share of the height the ripple adds or takes away
+        rippleWaves: 2 + random() * 2,
+        ripplePhase: random() * Math.PI * 2
+    }));
 
     // 1. Rough shape: flat sections (even) alternate with mountains (odd)
     for (let i = 0; i < numPoints; i++) {
@@ -40,9 +46,17 @@ export function generateLandscapePoints({ width, worldHeight, baseY, numPoints, 
         if (sectionIndex % 2 === 0) {
             y = baseY + Math.floor(random() * 40 - 20); // ±20px variation
         } else {
-            const mountainDepth = baseY - (worldHeight - mountainHeights[sectionIndex]);
-            // Sine-shaped mountain with a little noise
-            y = baseY - mountainDepth * Math.sin(Math.PI * sectionProgress) + Math.floor(random() * 20 - 10); // ±10px noise
+            const mountain = mountains[sectionIndex];
+            const mountainDepth = baseY - (worldHeight - mountain.height);
+            // Stretch one side and squash the other so the peak sits at peakAt
+            const t = sectionProgress < mountain.peakAt
+                ? 0.5 * sectionProgress / mountain.peakAt
+                : 0.5 + 0.5 * (sectionProgress - mountain.peakAt) / (1 - mountain.peakAt);
+            const rise = Math.sin(Math.PI * t);
+            // A ripple along the slopes (gone at the foot and the peak), then rough noise on top
+            const ripple = mountain.ripple * Math.sin(Math.PI * 2 * t) ** 2 * Math.sin(mountain.rippleWaves * Math.PI * t + mountain.ripplePhase);
+            const roughness = rise * (random() * 0.12 - 0.06); // Up to ±6% of the height, most near the top
+            y = baseY - mountainDepth * Math.min(1, rise + ripple + roughness) + Math.floor(random() * 20 - 10); // ±10px noise
         }
 
         points.push({ x, y });
