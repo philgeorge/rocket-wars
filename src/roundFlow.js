@@ -83,6 +83,7 @@ export function startRounds(scene) {
  */
 function beginPlanning(scene) {
     const gameState = scene.gameState;
+    scene.shownRound = null;
     startRound(gameState, scene.time.now, Math.random, roundTerrain(scene));
     info(`TLM ROUND_START r=${gameState.currentRound} wind=${gameState.wind.current} limit=${gameState.planningTimeLimit}s alive=${gameState.playersAlive.length}`);
     for (const [key, plan] of Object.entries(gameState.cpuPlans)) {
@@ -323,6 +324,8 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
     scene.teleportMarker?.destroy();
     scene.teleportMarker = null;
     const round = gameState.currentRound;
+    // The round panel keeps showing this round through its summary, until the next one starts
+    scene.shownRound = round;
     const removed = endRound(gameState);
     for (const key of removed) {
         const index = scene.turrets.findIndex(turret => turret.team === key);

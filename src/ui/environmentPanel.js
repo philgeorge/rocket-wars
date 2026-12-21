@@ -109,17 +109,23 @@ export function createEnvironmentPanel(scene, gameState) {
         lastTimerValue: null
     };
     
-    // Method to update the display with current game state (optimized)
-    /** @type {any} */ (panel).updateDisplay = function(gameState, now = undefined) {
+    /**
+     * Update the display from the game state, changing only what has changed.
+     * @param {any} gameState
+     * @param {number} [now] - Phaser clock time in milliseconds
+     * @param {number|null} [shownRound] - Round to show instead of the current one, between rounds
+     */
+    /** @type {any} */ (panel).updateDisplay = function(gameState, now = undefined, shownRound = null) {
         const self = /** @type {any} */ (this);
         const elements = self.textElements;
         const lastValues = self.lastValues;
-        
+        const round = Math.min(shownRound ?? gameState.currentRound, gameState.maxRounds);
+
         // Only update round if it changed
-        if (lastValues.round !== gameState.currentRound || lastValues.maxRounds !== gameState.maxRounds) {
+        if (lastValues.round !== round || lastValues.maxRounds !== gameState.maxRounds) {
             // The round number moves past the last round when the game ends
-            elements.title.setText(`ROUND ${Math.min(gameState.currentRound, gameState.maxRounds)}/${gameState.maxRounds}`);
-            lastValues.round = gameState.currentRound;
+            elements.title.setText(`ROUND ${round}/${gameState.maxRounds}`);
+            lastValues.round = round;
             lastValues.maxRounds = gameState.maxRounds;
         }
         
