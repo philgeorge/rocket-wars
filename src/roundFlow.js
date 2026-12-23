@@ -10,26 +10,16 @@ import {
 import { setSky } from './sky.js';
 import { getRankedPlayers, shouldGameEnd } from './core/gameState.js';
 import { alivePlayerKeys, humanPlayerKey, isCpuPlayer, placeTurret } from './core/players.js';
-import { getTurretPositionForChunk } from './core/terrain.js';
+import { copyTerrain, turretPositionForSlot } from './core/terrain.js';
 import { createGunTurret } from './turret.js';
 import { initializeTeleportBaseSelection } from './baseSelection.js';
 import { playResolution } from './resolutionPlayback.js';
 import { handleGameEnd } from './gameLifecycle.js';
-import { drawChunkedLandscape } from './chunkedLandscape.js';
+import { setGround } from './landscape.js';
 import { canHumanAct, humanTurret } from './humanPlayer.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { showBanner } from './ui/banner.js';
 import { info, trace, warn } from './logger.js';
-
-/**
- * The terrain the round is played on, as core/rounds.js expects it.
- * @param {any} scene
- * @returns {import('./core/players.js').RoundTerrain}
- */
-function roundTerrain(scene) {
-    const bounds = scene.physics.world.bounds;
-    return { chunks: scene.landscapeData.chunks, width: bounds.width, height: bounds.height };
-}
 
 /**
  * A player's display name.
@@ -69,10 +59,8 @@ function panCameraToTurret(scene, turret, durationMs = 1200) {
 export function startRounds(scene) {
     const gameState = scene.gameState;
     for (const key of alivePlayerKeys(gameState)) {
-        const chunkIndex = gameState[key].chunkIndex;
-        if (chunkIndex !== null && chunkIndex !== undefined) {
-            placeTurret(gameState, key, scene.landscapeData.chunks, chunkIndex);
-        }
+        const slot = gameState[key].slot;
+        if (slot !== null && slot !== undefined) placeTurret(gameState, key, scene.terrain, slot);
     }
     beginPlanning(scene);
 }
@@ -84,7 +72,7 @@ export function startRounds(scene) {
 function beginPlanning(scene) {
     const gameState = scene.gameState;
     scene.shownRound = null;
-    startRound(gameState, scene.time.now, Math.random, roundTerrain(scene));
+    startRound(gameState, scene.time.now, Math.random, scene.terrain);
     info(`TLM ROUND_START r=${gameState.currentRound} wind=${gameState.wind.current} limit=${gameState.planningTimeLimit}s alive=${gameState.playersAlive.length}`);
     for (const [key, plan] of Object.entries(gameState.cpuPlans)) {
         trace(`🤖 ${nameOf(gameState, key)} plans to lock in at ${(plan.lockAt / 1000).toFixed(1)}s`);
@@ -122,7 +110,7 @@ function logLockIn(scene, playerKey) {
     const action = gameState.lockedActions[playerKey];
     const t = (action.lockedAt / 1000).toFixed(2);
     if (action.type === 'teleport') {
-        info(`TLM LOCK player=${playerKey} type=teleport t=${t} chunk=${action.chunkIndex}`);
+        info(`TLM LOCK player=${playerKey} type=teleport t=${t} slot=${action.slot}`);
         return;
     }
     const angle = Math.round(-action.angle * 180 / Math.PI);
@@ -170,7 +158,7 @@ export function enterTeleportMode(scene) {
     info('🔄 Choosing a teleport destination');
 
     initializeTeleportBaseSelection(scene, gameState)
-        .then((selection) => lockInHumanTeleport(scene, selection.chunkIndex))
+        .then((selection) => lockInHumanTeleport(scene, selection.slot))
         .catch((err) => {
             info(`🚫 Teleport cancelled: ${err.message}`);
             exitTeleportMode(scene);
@@ -202,30 +190,27 @@ export function isTeleportMode(scene) {
 }
 
 /**
- * Lock in a teleport to the chosen chunk, and mark the destination.
+ * Lock in a teleport to the chosen slot, and mark the destination.
  * @param {any} scene
- * @param {number} chunkIndex
+ * @param {number} slot
  */
-function lockInHumanTeleport(scene, chunkIndex) {
+function lockInHumanTeleport(scene, slot) {
     /** How faded the marker for a locked-in teleport destination is. */
     const TELEPORT_MARKER_ALPHA = 0.35;
 
     const gameState = scene.gameState;
     gameState.teleportMode = false;
     const key = humanPlayerKey(gameState);
-    if (!key || !lockInAction(gameState, key, { type: 'teleport', chunkIndex }, scene.time.now)) {
+    if (!key || !lockInAction(gameState, key, { type: 'teleport', slot }, scene.time.now)) {
         warn('🚫 Teleport not locked in: the human cannot act now');
         updateGameUI(scene, gameState);
         return;
     }
     logLockIn(scene, key);
-    const chunk = scene.landscapeData.chunks[chunkIndex];
-    if (chunk) {
-        const { x, y } = getTurretPositionForChunk(chunk);
-        scene.teleportMarker = createGunTurret(scene, x, y, key);
-        scene.teleportMarker.setAlpha(TELEPORT_MARKER_ALPHA);
-        scene.teleportMarker.disableInteractive();
-    }
+    const { x, y } = turretPositionForSlot(scene.terrain, slot);
+    scene.teleportMarker = createGunTurret(scene, x, y, key);
+    scene.teleportMarker.setAlpha(TELEPORT_MARKER_ALPHA);
+    scene.teleportMarker.disableInteractive();
     updateGameUI(scene, gameState);
 }
 
@@ -262,8 +247,7 @@ function beginResolution(scene, reason) {
     scene.shownHealth = Object.fromEntries(alivePlayerKeys(gameState).map(key => [key, gameState[key].health]));
 
     // Resolve on a copy of the terrain: the real one changes as the playback reaches each impact
-    const terrain = roundTerrain(scene);
-    const plannedTerrain = { ...terrain, chunks: terrain.chunks.map(chunk => ({ ...chunk })) };
+    const plannedTerrain = copyTerrain(scene.terrain);
     const lockedBefore = new Set(Object.keys(gameState.lockedActions));
     const events = resolveRound(gameState, plannedTerrain);
     // CPUs still thinking were locked in by resolveRound, with their planned times
@@ -307,7 +291,7 @@ function logImpacts(events) {
  * After the playback: make the terrain match the resolved round, remove destroyed players and
  * start the next round or end the game.
  * @param {any} scene
- * @param {import('./core/players.js').RoundTerrain} plannedTerrain
+ * @param {import('./core/terrain.js').Terrain} plannedTerrain
  * @param {number} roundStart - Clock time planning started
  * @param {import('./core/rounds.js').RoundEvent[]} events - The round's timeline, for its summary
  */
@@ -320,8 +304,7 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
     const gameState = scene.gameState;
 
     // The playback animated the same changes, but copy them to be sure the two never drift apart
-    scene.landscapeData.chunks.forEach((chunk, i) => Object.assign(chunk, plannedTerrain.chunks[i], { animating: false }));
-    drawChunkedLandscape(scene.landscapeGraphics, scene.landscapeData.chunks);
+    setGround(scene, plannedTerrain);
 
     scene.shownHealth = null;
     scene.teleportMarker?.destroy();

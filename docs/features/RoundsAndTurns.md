@@ -1,5 +1,7 @@
 # Rounds and Turns Feature
 
+Status: discarded. It was built, then replaced by plan-then-resolve rounds (see [SinglePlayerVsCpu.md](SinglePlayerVsCpu.md)). See the [feature index](../Features.md).
+
 ## Feature Overview
 
 Currently the game implementation allows any player's turret to be fired at any time. Instead,
@@ -82,6 +84,4 @@ Implement the core turn management mechanics:
 
 ## Future Enhancement Ideas
 
-- Rotating "active player" arrow next to active player's name
-- Screen border colour matching active player's colour
-- Allow player to teleport turret to another flat base (including bases vacated by killed players) instead of taking a shot within their turn
+Teleporting was built (see [TurretTeleport.md](TurretTeleport.md)). The active player arrow and border colour were discarded along with turns.

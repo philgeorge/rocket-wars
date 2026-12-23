@@ -56,6 +56,23 @@ export function explosionRadius(kind, speedFactor) {
 }
 
 /**
+ * Radius of the crater an impact digs. It is smaller than the explosion looks, and smaller again
+ * for a direct hit, where the turret takes most of the blast.
+ * @param {'terrain'|'turret'} kind - What the projectile hit
+ * @param {number} speedFactor - Result of velocityFactor(), 0 to 1
+ * @returns {number}
+ */
+export function craterRadius(kind, speedFactor) {
+    /** Crater size as a share of the explosion on terrain. */
+    const CRATER_SHARE = 0.4;
+    /** A direct hit's crater, as a share of one from the same shot hitting terrain. */
+    const DIRECT_HIT_SHARE = 0.55;
+
+    const radius = CRATER_SHARE * explosionRadius('terrain', speedFactor);
+    return kind === 'turret' ? radius * DIRECT_HIT_SHARE : radius;
+}
+
+/**
  * Damage for a direct hit on a turret. Accuracy counts for 60% and speed for 40%.
  * The square root makes accuracy fall off gently, so near misses still hurt.
  * @param {number} distance - Distance from the projectile to the turret's centre
@@ -116,7 +133,7 @@ export function blastDamage(x, y, radius, turrets) {
  * @param {string} playerKey - Player taking damage, e.g. 'player3'
  * @param {number} damage - Damage amount (0-100)
  * @param {string|null} [attackerKey=null] - Player whose shot caused the damage, if any. Gets the
- *   kill credit when this damage is fatal. Null for fall or collapse damage, and no kill is
+ *   kill credit when this damage is fatal. Null for fall damage, and no kill is
  *   credited when players destroy themselves.
  */
 export function applyDamage(gameState, playerKey, damage, attackerKey = null) {

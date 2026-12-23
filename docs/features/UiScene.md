@@ -1,6 +1,6 @@
-# Separate UI scene (future)
+# Separate UI scene
 
-Status: proposed, not started.
+Status: next up, not started. See the [feature index](../Features.md).
 
 ## Why
 

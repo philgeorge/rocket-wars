@@ -17,7 +17,7 @@ declare global {
     health: number; // Player health (0-100)
     kills: number; // Number of kills
     deaths: number; // Number of deaths
-  chunkIndex?: number | null; // Index into landscapeData.chunks for current base (null if eliminated/not placed)
+    slot?: number | null; // Base slot (null if eliminated or not placed)
   }
   
   interface GameState {
@@ -51,15 +51,10 @@ declare global {
     kind?: 'human' | 'cpu'; // Who controls this player
     color?: string; // Player color
     team?: string; // Team identifier for colors
-    chunkIndex?: number | null; // Chosen chunk index for base
+    slot?: number | null; // Base slot chosen
     basePosition?: { x: number; y: number }; // Calculated base center position
     health?: number; // Player health
     turret?: TurretContainer | null; // Turret object reference
-  }
-  
-  interface LandscapeData {
-    points: Array<{ x: number; y: number }>;
-    chunks?: import('./src/core/terrain.js').TerrainChunk[];
   }
   
   // UI Panel interfaces
@@ -125,8 +120,6 @@ declare global {
     playerName?: string;
     playerId?: string;
     playerData?: any;
-    // Index of supporting terrain chunk (for simplified support/falling logic)
-    chunkIndex?: number;
     
     // Custom methods
     createOrUpdateTooltip(angle: number, power: number, mouseX: number, mouseY: number): void;
@@ -155,7 +148,7 @@ declare global {
     // Game objects and landscape
     turrets?: TurretContainer[];
     currentPlayerTurret?: TurretContainer | null;
-    landscapeData?: LandscapeData;
+    terrain?: import('./src/core/terrain.js').Terrain; // The ground as shown on screen
     
     // UI panels
     environmentPanel?: EnvironmentPanel;

@@ -3,7 +3,7 @@
 // turret positions and what a projectile can hit. Plain JavaScript with no Phaser or browser
 // dependencies.
 
-import { getTurretPositionForChunk } from './terrain.js';
+import { levelPad, turretPositionForSlot } from './terrain.js';
 
 /** Length of a turret's gun barrel, in pixels. Matches the drawing in turret.js. */
 export const GUN_BARREL_LENGTH = 25;
@@ -16,16 +16,7 @@ export const GUN_PIVOT_OFFSET_Y = 5;
  * @typedef {Object} TurretState
  * @property {number} x - Centre
  * @property {number} y
- * @property {number} chunkIndex - Chunk it stands over
- * @property {number} [collapsedChunkIndex] - Set once collapse damage has been charged for this chunk
- */
-
-/**
- * The terrain a round is played on.
- * @typedef {Object} RoundTerrain
- * @property {import('./terrain.js').TerrainChunk[]} chunks
- * @property {number} width - World width in pixels
- * @property {number} height - World height in pixels
+ * @property {number} slot - Base slot it stands in (see terrain.js)
  */
 
 /**
@@ -67,19 +58,19 @@ export function isCpuPlayer(gameState, playerKey) {
 }
 
 /**
- * Stand a player's turret on a chunk (base placement or a teleport).
+ * Stand a player's turret in a slot (base placement or a teleport), levelling the ground there.
  * @param {Record<string, any>} gameState
  * @param {string} playerKey
- * @param {import('./terrain.js').TerrainChunk[]} chunks
- * @param {number} chunkIndex
+ * @param {import('./terrain.js').Terrain} terrain - Changed in place
+ * @param {number} slot
  * @returns {TurretState}
  */
-export function placeTurret(gameState, playerKey, chunks, chunkIndex) {
-    const { x, y } = getTurretPositionForChunk(chunks[chunkIndex]);
+export function placeTurret(gameState, playerKey, terrain, slot) {
+    levelPad(terrain, slot);
     /** @type {TurretState} */
-    const turret = { x, y, chunkIndex };
+    const turret = { ...turretPositionForSlot(terrain, slot), slot };
     gameState[playerKey].turret = turret;
-    gameState[playerKey].chunkIndex = chunkIndex;
+    gameState[playerKey].slot = slot;
     return turret;
 }
 
@@ -100,7 +91,7 @@ export function gunTipPosition(turret, angle) {
  * Everything a projectile can hit this round: the terrain and every turret still on the map.
  * Turrets destroyed earlier in the round stay until the round ends.
  * @param {Record<string, any>} gameState
- * @param {RoundTerrain} terrain
+ * @param {import('./terrain.js').Terrain} terrain
  * @returns {{ world: import('./trajectory.js').FlightWorld, turrets: TurretState[], keyOfTurret: Map<TurretState, string> }}
  */
 export function roundWorld(gameState, terrain) {
@@ -111,7 +102,7 @@ export function roundWorld(gameState, terrain) {
     }
     const turrets = [...keyOfTurret.keys()];
     return {
-        world: { chunks: terrain.chunks, turrets, width: terrain.width, height: terrain.height },
+        world: { terrain, turrets, width: terrain.width, height: terrain.height },
         turrets,
         keyOfTurret
     };

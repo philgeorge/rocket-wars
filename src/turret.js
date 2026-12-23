@@ -2,8 +2,7 @@
 // Player gun turret graphics and logic for Rocket Wars
 
 import { getTeamColorHex } from './constants.js';
-import { info, trace, warn } from './logger.js';
-import { getTurretPositionForChunk } from './core/terrain.js';
+import { trace } from './logger.js';
 
 /** Shot power range: 10% at the shortest aiming line, 100% at the longest. */
 const MIN_POWER = 0.1;
@@ -447,49 +446,6 @@ export function createGunTurret(scene, x, y, team = 'player1') {
     turret.setGunAngle(-15);
     
     return turret;
-}
-
-
-/**
- * Place turrets on chunk indices stored in player.chunkIndex (chunk-based system)
- * @param {Phaser.Scene} scene
- * @param {Array<any>} chunks
- * @param {Array<PlayerData>} playerData
- * @returns {Array<TurretContainer>}
- */
-export function placeTurretsOnChunks(scene, chunks, playerData = []) {
-    const turrets = [];
-    info(`🎯 Placing turrets for ${playerData.length} players using chunk indices...`);
-    playerData.forEach(player => {
-        const idx = player.chunkIndex;
-        if (idx === null || idx === undefined) {
-            warn(`⚠️ Player ${player.name} missing chunkIndex`);
-            return;
-        }
-        if (idx < 0 || idx >= chunks.length) {
-            warn(`⚠️ Player ${player.name} invalid chunk index: ${idx}`);
-            return;
-        }
-        const chunk = chunks[idx];
-        if (!chunk || chunk.destroyed) {
-            warn(`⚠️ Player ${player.name} chunk ${idx} unavailable (destroyed or missing)`);
-            return;
-        }
-        const pos = getTurretPositionForChunk(chunk);
-        const turret = createGunTurret(scene, pos.x, pos.y, player.team);
-        turret.playerName = player.name;
-        turret.playerId = player.id;
-        turret.playerData = player;
-        // Store the supporting chunk index directly for simplified falling/support logic
-        turret.chunkIndex = idx;
-        const randomAngle = -180 + Math.random() * 180;
-        turret.setGunAngle(randomAngle);
-        player.turret = turret;
-        turrets.push(turret);
-        trace(`✅ Placed ${player.name}'s (${player.team}) turret on chunk ${idx} at (${Math.round(pos.x)}, ${Math.round(pos.y)})`);
-    });
-    info(`🏁 Placed ${turrets.length} turrets via chunk-based system`);
-    return turrets;
 }
 
 /**

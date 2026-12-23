@@ -1,5 +1,7 @@
 # Accessibility Enhancements
 
+Status: implemented. See the [feature index](../Features.md).
+
 This is a list of accesibility enhancements that will make the game easier to interact with.
 They should be implemented one at a time.
 

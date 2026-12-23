@@ -1,0 +1,66 @@
+# Feature Index
+
+Every feature of Rocket Wars, built or not, in one line each. A feature gets its own document in [`features/`](features) when it needs a detailed plan, linked from its name here. For the overall vision, see the [Game Design Document](GameDesignDocument.md).
+
+**Statuses**
+- **Next up**: agreed as the next things to work on, in order
+- **Future**: an idea we may build, listed in rough priority order
+- **Implemented**: in the game now
+- **Discarded**: replaced, or decided against
+
+## Next up
+
+| Feature | Description |
+|---------|-------------|
+| [Separate UI scene](features/UiScene.md) | Draw the panels in their own Phaser scene so camera effects don't affect them. |
+| Sound effects | Optional launch and explosion sounds, with a mute button. |
+
+## Future
+
+| Feature | Description |
+|---------|-------------|
+| Online multiplayer | Play against other people through a server that runs the same core rules. |
+| Landscape power-ups | Shoot a shield or base repair placed on the landscape to win it, with some bonuses lasting the rest of the game. |
+| Special weapons | Limited-use rocket types, such as a heavy rocket or a cluster that splits in flight. |
+| Scoring and personal bests | Points for damage dealt and for base health left at the end, with best scores saved. |
+| Opponent ladder | A series of games against tougher and tougher CPU players. |
+| CPU personality | CPU players that teleport under fire, hold grudges and taunt in character. |
+| Daily challenge | The same landscape and opponents for everyone each day. |
+| Game balance | Tune damage, number of rounds and CPU skill, so more games end in a knockout and difficulty rises evenly. |
+| Mini-map | A small overview of the whole landscape and where each base is. |
+| Cosmetic customisation | Custom base graphics and funny-looking weapons that are no more powerful. |
+| Smarter base suggestions | Rate base spots by wind exposure, elevation and slope. |
+| Wider bases | Bases two or three times as wide. |
+
+## Implemented
+
+| Feature | Description |
+|---------|-------------|
+| [Single player against CPUs](features/SinglePlayerVsCpu.md) | One human against up to five CPU players, with five difficulty levels. |
+| [Plan-then-resolve rounds](features/SinglePlayerVsCpu.md) | Everyone locks in an action at the same time, then the round plays out in order. |
+| [Smooth landscape](features/SmoothLandscape.md) | One smooth ground line that explosions dig round craters in, with turrets that always sit on the ground. |
+| [Base selection](features/BaseSelection.md) | Place your base almost anywhere on the landscape. |
+| [Player setup](features/PlayerSetup.md) | Enter your name and choose your base before the game starts. |
+| [Turret teleport](features/TurretTeleport.md) | Move your base to a new spot instead of firing. |
+| [Keyboard controls and instructions](features/Accessibility.md) | Choose a base, aim and fire with the keyboard, with on-screen help. |
+| Projectile flight | Rockets affected by gravity and wind, landing in the same place at any frame rate. |
+| Generated landscapes | Random flat stretches and mountains, with the world sized to how far a shot can reach. |
+| Damage and explosions | Direct hits and near misses do damage based on accuracy and speed. |
+| Aiming aids | A tooltip while aiming, and a dotted line showing where your last shot went. |
+| Mobile support | Touch controls, compact panels and a camera that follows each shot. |
+| Results table | Players ranked by remaining health at the end of the game. |
+
+## Discarded
+
+| Feature | Description |
+|---------|-------------|
+| [Turn-by-turn play](features/RoundsAndTurns.md) | Two to four people taking turns on one device, replaced by plan-then-resolve rounds. |
+| Active player highlights | An arrow and a screen border in the active player's colour, no longer relevant now that nobody takes turns. |
+| [Chunked terrain](features/DestructibleTerrain.md) | A landscape made of 40px columns that explosions wore down, replaced by the smooth landscape. |
+| Fixed flat bases | Bases limited to pre-calculated flat areas, replaced by placing a base almost anywhere. |
+
+## Keeping this up to date
+
+- Add a new idea as one row under Future. It doesn't need its own document yet.
+- When planning a feature in detail, add `features/FeatureName.md` with a `Status:` line under its title, and link it from its row.
+- When a feature's status changes, move its row and update the `Status:` line in its document.

@@ -8,7 +8,7 @@ import { CPU_NAMES } from './cpuNames.js';
 import { distanceBetween } from './damage.js';
 import { alivePlayerKeys, gunTipPosition, roundWorld } from './players.js';
 import { flightConditions, simulateShot } from './trajectory.js';
-import { listSelectableChunkIndices } from './terrain.js';
+import { listFreeSlots, slotGroundY } from './terrain.js';
 
 /** @typedef {1 | 2 | 3 | 4 | 5} Level */
 
@@ -154,41 +154,42 @@ export function plannedLockInTime(level, planningTimeLimit, random = Math.random
 export const BASE_SPREAD_SHARE = 0.75;
 
 /**
- * Choose where a CPU puts its base. Bases spread across the map first: only chunks at least
- * BASE_SPREAD_SHARE as far from the nearest other base as the farthest free chunk are
- * considered. Among those it prefers low chunks with neighbours of a similar height, and
+ * Choose where a CPU puts its base. Bases spread across the map first: only slots at least
+ * BASE_SPREAD_SHARE as far from the nearest other base as the farthest free slot are
+ * considered. Among those it prefers low slots with neighbours of a similar height, and
  * picks at random among the best few.
- * @param {import('./terrain.js').TerrainChunk[]} chunks
- * @param {number[]} occupiedIndices - Chunks with a base on already
+ * @param {import('./terrain.js').Terrain} terrain
+ * @param {number[]} occupied - Slots with a base in already
  * @param {import('./random.js').RandomSource} [random=Math.random]
- * @param {number} [bestFew=4] - How many of the best chunks to choose among
- * @returns {number} Chunk index, or -1 if none is free
+ * @param {number} [bestFew=4] - How many of the best slots to choose among
+ * @returns {number} Slot, or -1 if none is free
  */
-export function chooseBaseChunk(chunks, occupiedIndices, random = Math.random, bestFew = 4) {
-    let candidates = listSelectableChunkIndices(chunks, occupiedIndices);
+export function chooseBaseSlot(terrain, occupied, random = Math.random, bestFew = 4) {
+    const slots = listFreeSlots(terrain);
+    let candidates = listFreeSlots(terrain, occupied);
     // Keep away from the very edges when there is room, so shots have somewhere to land
-    const inland = candidates.filter(i => i >= 2 && i < chunks.length - 2);
+    const inland = candidates.filter(slot => slot >= 2 && slot < slots.length - 2);
     if (inland.length > 0) candidates = inland;
     if (candidates.length === 0) return -1;
 
-    const centre = i => chunks[i].x + chunks[i].width / 2;
-    const nearestBase = i => (occupiedIndices.length === 0 ? Infinity
-        : Math.min(...occupiedIndices.map(o => Math.abs(centre(i) - centre(o)))));
+    const nearestBase = slot => (occupied.length === 0 ? Infinity
+        : Math.min(...occupied.map(other => Math.abs(slot - other))));
     const farthest = Math.max(...candidates.map(nearestBase));
-    const spread = candidates.filter(i => nearestBase(i) >= farthest * BASE_SPREAD_SHARE);
+    const spreadOut = candidates.filter(slot => nearestBase(slot) >= farthest * BASE_SPREAD_SHARE);
 
-    const ys = spread.map(i => chunks[i].y);
+    const groundY = slots.map(slot => slotGroundY(terrain, slot));
+    const ys = spreadOut.map(slot => groundY[slot]);
     const highest = Math.min(...ys);
     const lowest = Math.max(...ys);
-    const scored = spread.map(i => {
-        const low = lowest > highest ? (chunks[i].y - highest) / (lowest - highest) : 1;
-        const neighbours = [chunks[i - 1], chunks[i + 1]].filter(Boolean);
-        const bump = Math.max(0, ...neighbours.map(n => Math.abs(n.y - chunks[i].y)));
+    const scored = spreadOut.map(slot => {
+        const low = lowest > highest ? (groundY[slot] - highest) / (lowest - highest) : 1;
+        const neighbours = [groundY[slot - 1], groundY[slot + 1]].filter(y => y !== undefined);
+        const bump = Math.max(0, ...neighbours.map(y => Math.abs(y - groundY[slot])));
         const flat = 1 / (1 + bump / 10);
-        return { i, score: low + flat };
+        return { slot, score: low + flat };
     });
     scored.sort((a, b) => b.score - a.score);
-    return pickOne(scored.slice(0, bestFew), random).i;
+    return pickOne(scored.slice(0, bestFew), random).slot;
 }
 
 /**
@@ -264,7 +265,7 @@ export function targetWeights(gameState, cpuKey) {
  * @param {Record<string, any>} gameState
  * @param {string} cpuKey
  * @param {string} targetKey
- * @param {import('./players.js').RoundTerrain} terrain
+ * @param {import('./terrain.js').Terrain} terrain
  * @returns {{ angle: number, power: number, miss: number }} Angle in radians; miss is how far from the target it lands, in pixels
  */
 export function findIdealShot(gameState, cpuKey, targetKey, terrain) {
@@ -340,7 +341,7 @@ export function updateAimError(gameState, cpuKey, targetKey, random = Math.rando
  * @param {Record<string, any>} gameState
  * @param {string} cpuKey
  * @param {string} targetKey
- * @param {import('./players.js').RoundTerrain} terrain
+ * @param {import('./terrain.js').Terrain} terrain
  * @param {import('./random.js').RandomSource} [random=Math.random]
  * @returns {{ angle: number, power: number, ideal: { angle: number, power: number, miss: number } }} Angles in radians
  */
@@ -361,7 +362,7 @@ export function chooseShot(gameState, cpuKey, targetKey, terrain, random = Math.
  * Choose a CPU's action for this round. v1 CPUs always fire.
  * @param {Record<string, any>} gameState
  * @param {string} cpuKey
- * @param {import('./players.js').RoundTerrain} terrain
+ * @param {import('./terrain.js').Terrain} terrain
  * @param {import('./random.js').RandomSource} [random=Math.random]
  * @returns {{ type: 'fire', angle: number, power: number, targetKey: string } | null} Null if there is nobody to shoot at
  */

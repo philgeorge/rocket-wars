@@ -39,6 +39,7 @@ A browser-based artillery game where players fire rockets at each other's bases.
 - [`src/core/`](./src/core) – Game rules with no Phaser or browser code (projectile flight, damage, terrain, landscape, game state), so they can be unit tested and later run on a server. ESLint stops anything in here importing from outside it.
 - [`tests/`](./tests) – Unit tests for `src/core`
 - [`docs/`](./docs) – General documentation (design, refactors, syntax notes)
+- [`docs/Features.md`](./docs/Features.md) – Index of every feature and its status
 - [`docs/features/`](./docs/features) – Feature design & implementation notes
 - [`docs/GameDesignDocument.md`](./docs/GameDesignDocument.md) – Full game design document
 - [`update-version.js`](./update-version.js) – Cache-busting utility for deployments

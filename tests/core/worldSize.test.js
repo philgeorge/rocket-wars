@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHUNK_WIDTH } from '../../src/core/terrain.js';
+import { SLOT_WIDTH } from '../../src/core/terrain.js';
 import { landscapeSectionCount, shotReach, worldWidthFor } from '../../src/core/worldSize.js';
 
 describe('shotReach', () => {
@@ -16,20 +16,20 @@ describe('shotReach', () => {
 
 describe('worldWidthFor', () => {
     it('is one shot\'s reach wide for 2 players, so they are always in range', () => {
-        assert.ok(Math.abs(worldWidthFor(2, 60) - shotReach(60)) <= CHUNK_WIDTH / 2);
+        assert.ok(Math.abs(worldWidthFor(2, 60) - shotReach(60)) <= SLOT_WIDTH / 2);
     });
     it('grows to two reaches wide for 10 players, so a shot covers about half the world', () => {
-        assert.ok(Math.abs(worldWidthFor(10, 60) - 2 * shotReach(60)) <= CHUNK_WIDTH / 2);
+        assert.ok(Math.abs(worldWidthFor(10, 60) - 2 * shotReach(60)) <= SLOT_WIDTH / 2);
         assert.ok(worldWidthFor(6, 60) > worldWidthFor(4, 60));
     });
     it('is never more than two reaches wide, so a player in the middle can reach both edges', () => {
         for (const gravity of [20, 60, 100]) {
-            assert.ok(worldWidthFor(20, gravity) <= 2 * shotReach(gravity) + CHUNK_WIDTH / 2);
+            assert.ok(worldWidthFor(20, gravity) <= 2 * shotReach(gravity) + SLOT_WIDTH / 2);
         }
     });
-    it('is a whole number of chunks wide', () => {
+    it('is a whole number of base slots wide', () => {
         for (let players = 2; players <= 10; players++) {
-            assert.equal(worldWidthFor(players, 45) % CHUNK_WIDTH, 0);
+            assert.equal(worldWidthFor(players, 45) % SLOT_WIDTH, 0);
         }
     });
 });

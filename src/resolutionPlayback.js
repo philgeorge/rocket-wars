@@ -6,7 +6,7 @@
 // decides anything: the outcome is already known.
 
 import { STEP_SECONDS } from './core/trajectory.js';
-import { startChunkDamage, CHUNK_DAMAGE_DURATION_MS } from './core/terrain.js';
+import { finishGroundMoves, moveGround, GROUND_MOVE_MS } from './landscape.js';
 import { createProjectile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
 import { scaleLerp } from './frameTime.js';
 import { showBanner } from './ui/banner.js';
@@ -80,13 +80,12 @@ function skip(playback) {
     playback.timers.clear();
     for (const done of [...playback.waiting]) done();
 
-    // Falls and fades already under way jump to where they end
+    // Fades already under way jump to where they end
     for (const event of playback.applied) {
         const turret = turretOf(playback.scene, event.playerKey);
-        if (!turret || (event.type !== 'fall' && event.type !== 'eliminated')) continue;
+        if (!turret || event.type !== 'eliminated') continue;
         playback.scene.tweens.killTweensOf(turret);
-        if (event.type === 'fall') turret.y = event.toY;
-        else turret.setAlpha(DESTROYED_ALPHA);
+        turret.setAlpha(DESTROYED_ALPHA);
     }
 }
 
@@ -141,6 +140,7 @@ export async function playResolution(scene, events) {
         if (shots.length > 0 && !scene.gameEnded) await playShots(playback, shots);
     } finally {
         setZoom(scene, 1);
+        finishGroundMoves(scene);
         scene.input.keyboard?.off('keydown', onSkip);
         scene.input.off('pointerdown', onSkip);
         hint.destroy();
@@ -169,7 +169,7 @@ async function playTeleport(playback, event) {
     }
     const turret = turretOf(scene, event.playerKey);
     if (!turret || event.type === 'teleport-blocked') {
-        trace(`🚫 ${event.playerKey}'s teleport to chunk ${event.chunkIndex} was blocked`);
+        trace(`🚫 ${event.playerKey}'s teleport to slot ${event.slot} was blocked`);
         return;
     }
     if (!playback.skipped) {
@@ -177,6 +177,7 @@ async function playTeleport(playback, event) {
         await wait(playback, SHOOTER_PAN_MS);
         await fade(playback, turret, 0);
     }
+    if (event.ground) moveGround(scene, event.ground);
     turret.setPosition(event.toX, event.toY);
     if (!playback.skipped) {
         scene.cameras.main.pan(event.toX, event.toY, SHOOTER_PAN_MS, 'Power2');
@@ -421,7 +422,7 @@ function finalPause(flights) {
     const IMPACT_PAUSE_MS = 900;
 
     const last = flights.reduce((a, b) => ((b.landedAt ?? 0) > (a.landedAt ?? 0) ? b : a));
-    const settle = last.effects.some(e => e.type === 'terrain') ? CHUNK_DAMAGE_DURATION_MS : 0;
+    const settle = last.effects.some(e => e.type === 'terrain') ? GROUND_MOVE_MS : 0;
     return IMPACT_PAUSE_MS + settle;
 }
 
@@ -448,14 +449,12 @@ function setZoom(scene, zoom) {
 }
 
 /**
- * Show what a shot did when it landed: explosion, terrain damage, then falls and hits.
+ * Show what a shot did when it landed: explosion, crater and hits. Turrets that fall need nothing
+ * here: they ride on the ground as it sinks (see landscape.js).
  * @param {Playback} playback
  * @param {any[]} effects - The events after the shot, up to the next shot
  */
 function playEffects(playback, effects) {
-    /** A falling turret's drop. */
-    const FALL_MS = 400;
-
     const scene = playback.scene;
     for (const event of effects) {
         if (playback.applied.has(event)) continue;
@@ -464,23 +463,11 @@ function playEffects(playback, effects) {
             case 'explosion':
                 if (!playback.skipped) createExplosion(scene, event.x, event.y, event.radius, event.kind);
                 break;
-            case 'terrain': {
-                const chunk = scene.landscapeData.chunks[event.chunkIndex];
-                if (chunk) startChunkDamage(chunk, scene.time.now);
+            case 'terrain':
+                moveGround(scene, event);
                 break;
-            }
-            case 'fall': {
-                const turret = turretOf(scene, event.playerKey);
-                if (!turret) break;
-                if (playback.skipped) {
-                    turret.y = event.toY;
-                } else {
-                    scene.tweens.add({ targets: turret, y: event.toY, duration: FALL_MS, delay: CHUNK_DAMAGE_DURATION_MS, ease: 'Sine.easeIn' });
-                }
-                break;
-            }
             case 'damage': {
-                const delay = event.cause === 'fall' || event.cause === 'collapse' ? CHUNK_DAMAGE_DURATION_MS : 0;
+                const delay = event.cause === 'fall' ? GROUND_MOVE_MS : 0;
                 later(playback, delay, () => {
                     showHealth(scene, event.playerKey, event.health);
                     if (!playback.skipped) showDamageNumber(scene, event.playerKey, event.amount);
@@ -493,7 +480,7 @@ function playEffects(playback, effects) {
                 if (playback.skipped) {
                     turret.setAlpha(DESTROYED_ALPHA);
                 } else {
-                    scene.tweens.add({ targets: turret, alpha: DESTROYED_ALPHA, duration: 400, delay: CHUNK_DAMAGE_DURATION_MS });
+                    scene.tweens.add({ targets: turret, alpha: DESTROYED_ALPHA, duration: 400, delay: GROUND_MOVE_MS });
                 }
                 break;
             }

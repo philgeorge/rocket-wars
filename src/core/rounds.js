@@ -5,19 +5,16 @@
 // Plain JavaScript with no Phaser or browser dependencies. Times are clock milliseconds passed
 // in as `now`, so there are no timers here.
 
-import { applyDamage, blastDamage, directHitDamage, explosionRadius, velocityFactor } from './damage.js';
+import { applyDamage, blastDamage, craterRadius, directHitDamage, explosionRadius, velocityFactor } from './damage.js';
 import { updateWind } from './gameState.js';
 import { flightConditions, simulateShot } from './trajectory.js';
-import {
-    advanceChunkDamage, findImpactChunkIndex, isChunkSelectable, resolveTurretSupport, startChunkDamage,
-    CHUNK_DAMAGE_DURATION_MS
-} from './terrain.js';
+import { digCrater, fallDamage, groundChange, groundYAt, isSlotFree, levelPad, turretPositionForSlot } from './terrain.js';
 import { chooseCpuAction, plannedLockInTime } from './cpu.js';
 import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurret, playerKeyOf, roundWorld } from './players.js';
 
 /**
  * An action as chosen during planning, before it is locked in.
- * @typedef {{ type: 'fire', angle: number, power: number } | { type: 'teleport', chunkIndex: number }} PlannedAction
+ * @typedef {{ type: 'fire', angle: number, power: number } | { type: 'teleport', slot: number }} PlannedAction
  *   angle: radians, 0 = right, -π/2 = straight up; power: 0.1 to 1
  */
 
@@ -35,13 +32,14 @@ import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurr
 
 /**
  * One thing that happens during a round's resolution, in the order it happens.
- * @typedef {{ type: 'teleport', playerKey: string, chunkIndex: number, fromX: number, fromY: number, toX: number, toY: number }
- *   | { type: 'teleport-blocked', playerKey: string, chunkIndex: number }
+ * @typedef {{ type: 'teleport', playerKey: string, slot: number, fromX: number, fromY: number, toX: number, toY: number,
+ *       ground: import('./terrain.js').GroundChange|null }
+ *   | { type: 'teleport-blocked', playerKey: string, slot: number }
  *   | { type: 'shot', playerKey: string, angle: number, power: number, x: number, y: number, outcome: string,
  *       endX: number, endY: number, speed: number, duration: number, hitPlayerKey: string|null, path: Array<{x: number, y: number}> }
  *   | { type: 'explosion', playerKey: string, kind: 'terrain'|'turret', x: number, y: number, radius: number }
- *   | { type: 'terrain', chunkIndex: number, fromY: number, toY: number, destroyed: boolean }
- *   | { type: 'damage', playerKey: string, attackerKey: string|null, cause: 'direct'|'blast'|'fall'|'collapse', amount: number, health: number }
+ *   | { type: 'terrain' } & import('./terrain.js').GroundChange
+ *   | { type: 'damage', playerKey: string, attackerKey: string|null, cause: 'direct'|'blast'|'fall', amount: number, health: number }
  *   | { type: 'fall', playerKey: string, fromY: number, toY: number }
  *   | { type: 'eliminated', playerKey: string, killerKey: string|null }} RoundEvent
  */
@@ -53,7 +51,7 @@ import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurr
  * @param {Record<string, any>} gameState
  * @param {number} now - Clock time in milliseconds
  * @param {import('./random.js').RandomSource} [random=Math.random]
- * @param {import('./players.js').RoundTerrain} [terrain] - Needed for CPUs to choose their actions
+ * @param {import('./terrain.js').Terrain} [terrain] - Needed for CPUs to choose their actions
  */
 export function startRound(gameState, now, random = Math.random, terrain = undefined) {
     updateWind(/** @type {any} */ (gameState), random);
@@ -167,26 +165,16 @@ export function shouldStartResolution(gameState, now) {
 }
 
 /**
- * Sink a chunk to its damaged height straight away, using the same rules as the animated
- * version.
- * @param {import('./terrain.js').TerrainChunk} chunk
- */
-function damageChunkNow(chunk) {
-    startChunkDamage(chunk, 0);
-    advanceChunkDamage(chunk, CHUNK_DAMAGE_DURATION_MS);
-}
-
-/**
  * Work out a whole round: CPUs still thinking lock in (keeping their planned times), then
  * every teleport happens, then every shot flies one at a time in lock-in order (ties in player
  * order), each against the terrain as earlier shots left it. Shots from players destroyed
  * earlier in the round still fire.
  *
- * Changes gameState (health, kills, deaths, turret positions) and terrain.chunks to how they
+ * Changes gameState (health, kills, deaths, turret positions) and the terrain to how they
  * are after the round. Pass copies if the scene still needs the state from before the round
  * to play back the timeline. Destroyed players stay in playersAlive: endRound removes them.
  * @param {Record<string, any>} gameState
- * @param {import('./players.js').RoundTerrain} terrain
+ * @param {import('./terrain.js').Terrain} terrain
  * @returns {RoundEvent[]}
  */
 export function resolveRound(gameState, terrain) {
@@ -207,14 +195,16 @@ export function resolveRound(gameState, terrain) {
     for (const { key, action } of actions) {
         if (action.type !== 'teleport') continue;
         const turret = gameState[key].turret;
-        const occupied = playerOrder.some(other => other !== key && gameState[other].turret?.chunkIndex === action.chunkIndex);
-        if (!turret || occupied || !isChunkSelectable(terrain.chunks[action.chunkIndex])) {
-            events.push({ type: 'teleport-blocked', playerKey: key, chunkIndex: action.chunkIndex });
+        const occupied = playerOrder.filter(other => other !== key && gameState[other].turret).map(other => gameState[other].turret.slot);
+        if (!turret || !isSlotFree(terrain, action.slot, occupied)) {
+            events.push({ type: 'teleport-blocked', playerKey: key, slot: action.slot });
             continue;
         }
         const from = { x: turret.x, y: turret.y };
-        const moved = placeTurret(gameState, key, terrain.chunks, action.chunkIndex);
-        events.push({ type: 'teleport', playerKey: key, chunkIndex: action.chunkIndex, fromX: from.x, fromY: from.y, toX: moved.x, toY: moved.y });
+        const before = [...terrain.heights];
+        const moved = placeTurret(gameState, key, terrain, action.slot);
+        const ground = groundChange(before, terrain.heights);
+        events.push({ type: 'teleport', playerKey: key, slot: action.slot, fromX: from.x, fromY: from.y, toX: moved.x, toY: moved.y, ground });
     }
 
     const conditions = flightConditions(gameState.gravity, gameState.wind.current);
@@ -256,24 +246,24 @@ export function resolveRound(gameState, terrain) {
             hurt(keyOfTurret.get(turret), damage, 'blast', key);
         }
 
-        if (kind === 'terrain') {
-            const chunkIndex = findImpactChunkIndex(terrain.chunks, outcome.x, outcome.y);
-            if (chunkIndex !== -1) {
-                const chunk = terrain.chunks[chunkIndex];
-                const fromY = chunk.y;
-                damageChunkNow(chunk);
-                events.push({ type: 'terrain', chunkIndex, fromY, toY: chunk.y, destroyed: chunk.destroyed });
+        // Dig the crater. A direct hit lands above the ground, so its crater goes in the ground below
+        const before = [...terrain.heights];
+        const craterY = kind === 'turret' ? groundYAt(terrain, outcome.x) : outcome.y;
+        digCrater(terrain, outcome.x, craterY, craterRadius(kind, velocityFactor(outcome.speed)));
+        // Pads the crater reached settle level again, and their turrets drop with them
+        for (const turret of turrets) levelPad(terrain, turret.slot);
+        const ground = groundChange(before, terrain.heights);
+        if (ground) events.push({ type: 'terrain', ...ground });
 
-                for (const turret of turrets) {
-                    const victimKey = keyOfTurret.get(turret);
-                    const support = resolveTurretSupport(turret, terrain.chunks);
-                    if (support.kind === 'fall') {
-                        events.push({ type: 'fall', playerKey: victimKey, fromY: turret.y, toY: support.targetY });
-                        turret.y = support.targetY;
-                    }
-                    if (support.damage > 0) hurt(victimKey, support.damage, support.kind === 'collapse' ? 'collapse' : 'fall', null);
-                }
-            }
+        for (const turret of turrets) {
+            const victimKey = keyOfTurret.get(turret);
+            const { y } = turretPositionForSlot(terrain, turret.slot);
+            if (y === turret.y) continue;
+            // A turret hit directly has already taken its damage: it drops without any more
+            const damage = turret === outcome.turret ? 0 : fallDamage(y - turret.y);
+            events.push({ type: 'fall', playerKey: victimKey, fromY: turret.y, toY: y });
+            turret.y = y;
+            if (damage > 0) hurt(victimKey, damage, 'fall', null);
         }
 
         for (const victimKey of playerOrder) {
@@ -297,7 +287,7 @@ export function endRound(gameState) {
     gameState.playersAlive = gameState.playersAlive.filter(num => gameState[playerKeyOf(num)].health > 0);
     for (const key of removed) {
         gameState[key].turret = null;
-        gameState[key].chunkIndex = null;
+        gameState[key].slot = null;
     }
     gameState.lockedActions = {};
     gameState.cpuPlans = {};

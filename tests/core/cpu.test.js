@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    BASE_SPREAD_SHARE, chooseBaseChunk, chooseCpuAction, chooseCpuPlayers, chooseShot, chooseTarget, cpuDisplayName, findIdealShot,
+    BASE_SPREAD_SHARE, chooseBaseSlot, chooseCpuAction, chooseCpuPlayers, chooseShot, chooseTarget, cpuDisplayName, findIdealShot,
     levelCombinations, plannedLockInTime, targetWeights, updateAimError, CPU_SKILL, LOCK_IN_WINDOWS
 } from '../../src/core/cpu.js';
 import { CPU_NAMES } from '../../src/core/cpuNames.js';
@@ -104,22 +104,22 @@ describe('plannedLockInTime', () => {
     });
 });
 
-describe('chooseBaseChunk', () => {
-    it('chooses a free, standing chunk far from the other bases', () => {
-        const { chunks } = flatTerrain();
+describe('chooseBaseSlot', () => {
+    it('chooses a free slot far from the other bases', () => {
+        const terrain = flatTerrain();
         const random = createSeededRandom(5);
         for (let i = 0; i < 20; i++) {
-            // The farthest free chunk is 97 (edges kept clear), 87 chunks from the base at 10
-            const index = chooseBaseChunk(chunks, [10], random);
-            assert.ok(index - 10 >= 87 * BASE_SPREAD_SHARE && index <= 97, `chose ${index}`);
+            // The farthest free slot is 97 (edges kept clear), 87 slots from the base at 10
+            const slot = chooseBaseSlot(terrain, [10], random);
+            assert.ok(slot - 10 >= 87 * BASE_SPREAD_SHARE && slot <= 97, `chose ${slot}`);
         }
     });
     it('spreads many bases across the map, never bunched together', () => {
         for (let seed = 1; seed <= 10; seed++) {
             const random = createSeededRandom(seed);
-            const { chunks } = flatTerrain(() => 700 - Math.round(random() * 200));
+            const terrain = flatTerrain(() => 700 - Math.round(random() * 200));
             const occupied = [30];
-            for (let i = 1; i < 10; i++) occupied.push(chooseBaseChunk(chunks, occupied, random));
+            for (let i = 1; i < 10; i++) occupied.push(chooseBaseSlot(terrain, occupied, random));
             const xs = occupied.map(i => i * 40).sort((a, b) => a - b);
             const closest = Math.min(...xs.slice(1).map((x, i) => x - xs[i]));
             assert.ok(closest >= 200, `seed ${seed}: bases ${closest}px apart`);
@@ -127,19 +127,19 @@ describe('chooseBaseChunk', () => {
     });
     it('prefers low ground when distance is equal', () => {
         // A deep valley in the middle and high ground everywhere else, with no other bases
-        const { chunks } = flatTerrain(i => (i >= 48 && i <= 52 ? 750 : 300));
-        assert.ok([48, 49, 50, 51, 52].includes(chooseBaseChunk(chunks, [], createSeededRandom(6), 3)));
+        const terrain = flatTerrain(i => (i >= 48 && i <= 53 ? 750 : 300));
+        assert.ok([48, 49, 50, 51, 52].includes(chooseBaseSlot(terrain, [], createSeededRandom(6), 3)));
     });
     it('returns -1 when nowhere is free', () => {
-        const { chunks } = flatTerrain();
-        assert.equal(chooseBaseChunk(chunks.slice(0, 1), [0], Math.random), -1);
+        const everySlot = Array.from({ length: 100 }, (_, i) => i);
+        assert.equal(chooseBaseSlot(flatTerrain(), everySlot, Math.random), -1);
     });
 });
 
 describe('chooseTarget', () => {
     it('shares the weights among the choices that apply on the first round', () => {
-        // player2 is at chunk 50; player1 (chunk 10) is weakest, player3 (chunk 60) is nearest
-        const { gameState } = makeGame({ levels: [3, 3, 3], chunks: [10, 50, 60, 90] });
+        // player2 is in slot 50; player1 (slot 10) is weakest, player3 (slot 60) is nearest
+        const { gameState } = makeGame({ levels: [3, 3, 3], slots: [10, 50, 60, 90] });
         gameState.player1.health = 40;
         const weights = targetWeights(gameState, 'player2');
         assert.ok(Math.abs(sum(Object.values(weights)) - 1) < 1e-9);
@@ -148,7 +148,7 @@ describe('chooseTarget', () => {
         assert.ok(Math.abs(weights.player4 - 0.10 / 0.5) < 1e-9); // any other
     });
     it('combines weights when one opponent fits several choices', () => {
-        const { gameState } = makeGame({ levels: [3, 3], chunks: [10, 50, 90] });
+        const { gameState } = makeGame({ levels: [3, 3], slots: [10, 50, 90] });
         gameState.player3.health = 50; // player3 is last round's target and the weakest
         gameState.cpuMemory.player2 = { targetKey: 'player3', aimError: { angle: 0, power: 0 } };
         const weights = targetWeights(gameState, 'player2');
@@ -156,7 +156,7 @@ describe('chooseTarget', () => {
         assert.ok(Math.abs(sum(Object.values(weights)) - 1) < 1e-9);
     });
     it('mostly keeps shooting at last round\'s target', () => {
-        const { gameState } = makeGame({ levels: [3, 3, 3], chunks: [10, 50, 60, 90] });
+        const { gameState } = makeGame({ levels: [3, 3, 3], slots: [10, 50, 60, 90] });
         gameState.cpuMemory.player2 = { targetKey: 'player4', aimError: { angle: 0, power: 0 } };
         const random = createSeededRandom(7);
         const counts = { player1: 0, player3: 0, player4: 0 };
@@ -167,8 +167,8 @@ describe('chooseTarget', () => {
         assert.ok(counts.player1 > 400 && counts.player1 < 600, JSON.stringify(counts));
     });
     it('gives the weakest choice to anyone else when no single opponent is weakest', () => {
-        // player3 (chunk 60) is nearest; player1 and player4 tie on the lowest health
-        const { gameState } = makeGame({ levels: [3, 3, 3], chunks: [10, 50, 60, 90] });
+        // player3 (slot 60) is nearest; player1 and player4 tie on the lowest health
+        const { gameState } = makeGame({ levels: [3, 3, 3], slots: [10, 50, 60, 90] });
         gameState.player1.health = 40;
         gameState.player4.health = 40;
         const weights = targetWeights(gameState, 'player2');
@@ -241,7 +241,7 @@ describe('aiming', () => {
         const { gameState, terrain } = makeGame({ levels: [5, 5] });
         const random = createSeededRandom(11);
         const conditions = flightConditions(gameState.gravity, 0);
-        const world = { chunks: terrain.chunks, turrets: [], width: terrain.width, height: terrain.height };
+        const world = { terrain, turrets: [], width: terrain.width, height: terrain.height };
         const misses = [];
         for (let round = 0; round < 6; round++) {
             const { angle, power } = chooseShot(gameState, 'player2', 'player1', terrain, random);

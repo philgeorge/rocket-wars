@@ -1,7 +1,6 @@
 # Chunk-Based Base Selection Refactor
 
-## Status
-Completed (Implemented & merged to main on 2025-08-10)
+Status: implemented (merged to main on 2025-08-10). Chunks have since been replaced by base slots, see [SmoothLandscape.md](SmoothLandscape.md). See the [feature index](../Features.md).
 
 ## Motivation
 Originally, base placement relied on precomputed `flatBases` derived from landscape point runs. The system is now fully chunk-based (chunk width = 40px = turret width). Retaining a separate flat base abstraction previously:
@@ -83,10 +82,7 @@ Potential future unit tests (deferred): pure helper tests for `isChunkSelectable
 | Destroyed chunk still referenced by player | TODO: Add periodic validation & UI feedback |
 
 ## Future Enhancements (Not Phase 1)
-- Multi-width bases spanning 2–3 chunks for large structures.
-- Dynamic suitability scoring (wind exposure, elevation advantage).
-- Procedural removal of unnatural narrow spires before selection.
-- Visual mini-map of chunk occupancy.
+Wider bases, smarter base suggestions and the mini-map are now in the [feature index](../Features.md). Also noted: procedural removal of unnatural narrow spires before selection.
 
 ## Remaining TODOs / Nice-to-Haves
 1. Add runtime validation that a player's `chunkIndex` still points to a non-destroyed, sufficiently tall chunk; if invalid, trigger re-selection or mark player as falling/needs relocation.
@@ -94,7 +90,6 @@ Potential future unit tests (deferred): pure helper tests for `isChunkSelectable
 3. Visual differentiation for recently destroyed vs intact neighboring chunks during teleport selection.
 4. Add unit tests for helper functions (`isChunkSelectable`, `listSelectableChunkIndices`, position calc) to lock behavior.
 5. Consider mild inward shift for extreme edge chunks (reduce off-screen risk).
-6. Future enhancement list (multi-chunk bases, scoring, mini-map) remains open.
 
 ## Rollback Plan
 No longer applicable: legacy flat base path removed. Re-introduction would require restoring prior generator & selection code (not planned).

@@ -1,200 +1,193 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    advanceChunkDamage, circleHitsTerrain, createChunks, findChunkIndexAtX, findImpactChunkIndex,
-    getTurretPositionForChunk, isChunkSelectable, listSelectableChunkIndices, resolveTurretSupport,
-    startChunkDamage, CHUNK_DAMAGE_DURATION_MS, COLLAPSE_DAMAGE, MAX_FALL_DAMAGE
+    circleHitsTerrain, copyTerrain, createTerrain, digCrater, fallDamage, findGroundHit, groundChange, groundYAt,
+    isSlotFree, levelPad, listFreeSlots, slotAtX, slotCount, slotGroundY, turretPositionForSlot,
+    BEDROCK_HEIGHT, MAX_FALL_DAMAGE, TURRET_HEIGHT_ABOVE_GROUND
 } from '../../src/core/terrain.js';
 import { createSeededRandom } from '../../src/core/random.js';
 
-const WORLD_HEIGHT = 800;
+const HEIGHT = 800;
 
-/** Three 40px chunks with their tops at the given heights. */
-function makeChunks(...tops) {
-    const points = tops.map((y, i) => ({ x: i * 40, y }));
-    return createChunks(points, tops.length * 40, WORLD_HEIGHT, 40);
+/** Ground 400px wide (10 slots, 51 points), flat unless given a height for each x. */
+function makeTerrain(yAt = () => 700) {
+    const points = Array.from({ length: 51 }, (_, i) => ({ x: i * 8, y: yAt(i * 8) }));
+    return createTerrain(points, 400, HEIGHT);
 }
 
-describe('createChunks', () => {
-    it('makes one chunk per point, reaching down to the bottom of the world', () => {
-        const chunks = makeChunks(700, 600, 650);
-        assert.equal(chunks.length, 3);
-        assert.deepEqual(chunks.map(c => [c.x, c.y, c.width, c.height]), [[0, 700, 40, 100], [40, 600, 40, 200], [80, 650, 40, 150]]);
-        assert.ok(chunks.every(c => !c.destroyed && !c.animating));
+const close = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message ?? ''} ${actual} should be ${expected}`);
+
+describe('createTerrain', () => {
+    it('fills in points along straight lines between the landscape points', () => {
+        const terrain = createTerrain([{ x: 0, y: 700 }, { x: 40, y: 600 }, { x: 80, y: 600 }], 80, HEIGHT);
+        assert.deepEqual(terrain.heights, [700, 680, 660, 640, 620, 600, 600, 600, 600, 600, 600]);
     });
-    it('stretches the chunk width so the chunks fill the world exactly', () => {
-        const points = Array.from({ length: 10 }, (_, i) => ({ x: i * 40, y: 700 }));
-        const chunks = createChunks(points, 410, WORLD_HEIGHT, 40);
-        assert.equal(chunks.length, 10);
-        assert.equal(chunks[0].width, 41);
-        assert.equal(chunks.at(-1).x + chunks.at(-1).width, 410);
+    it('keeps the ground above bedrock', () => {
+        assert.equal(makeTerrain(() => 799).heights[0], HEIGHT - BEDROCK_HEIGHT);
+    });
+    it('copies without sharing heights', () => {
+        const terrain = makeTerrain();
+        copyTerrain(terrain).heights[0] = 1;
+        assert.equal(terrain.heights[0], 700);
     });
 });
 
-describe('findChunkIndexAtX', () => {
-    const chunks = makeChunks(700, 700, 700);
-    it('finds the chunk containing a position, left edge included', () => {
-        assert.equal(findChunkIndexAtX(chunks, 0), 0);
-        assert.equal(findChunkIndexAtX(chunks, 39.9), 0);
-        assert.equal(findChunkIndexAtX(chunks, 40), 1);
+describe('groundYAt', () => {
+    const terrain = makeTerrain(x => 700 - x);
+    it('follows the straight line between points', () => {
+        assert.equal(groundYAt(terrain, 8), 692);
+        assert.equal(groundYAt(terrain, 11), 689);
     });
-    it('counts the right edge of the last chunk as inside it', () => {
-        assert.equal(findChunkIndexAtX(chunks, 120), 2);
-    });
-    it('returns -1 outside the terrain', () => {
-        assert.equal(findChunkIndexAtX(chunks, -1), -1);
-        assert.equal(findChunkIndexAtX(chunks, 121), -1);
-    });
-});
-
-describe('base placement', () => {
-    it('places a turret centred above its chunk', () => {
-        assert.deepEqual(getTurretPositionForChunk({ x: 40, y: 600, width: 40 }), { x: 60, y: 575 });
-    });
-    it('only allows standing chunks that are tall enough', () => {
-        assert.equal(isChunkSelectable({ destroyed: false, height: 16 }), true);
-        assert.equal(isChunkSelectable({ destroyed: false, height: 15 }), false);
-        assert.equal(isChunkSelectable({ destroyed: true, height: 200 }), false);
-        assert.equal(isChunkSelectable(undefined), false);
-    });
-    it('lists selectable chunks, leaving out occupied ones', () => {
-        const chunks = makeChunks(700, 700, 700, 790);
-        chunks[1].destroyed = true;
-        assert.deepEqual(listSelectableChunkIndices(chunks), [0, 2]);
-        assert.deepEqual(listSelectableChunkIndices(chunks, [0]), [2]);
+    it('covers both edges and carries on level beyond them', () => {
+        assert.equal(groundYAt(terrain, 0), 700);
+        assert.equal(groundYAt(terrain, 400), 300);
+        assert.equal(groundYAt(terrain, -50), 700);
+        assert.equal(groundYAt(terrain, 450), 300);
     });
 });
 
 describe('circleHitsTerrain', () => {
-    const chunks = makeChunks(700, 600, 700);
-    it('detects a projectile touching the surface or inside a chunk', () => {
-        assert.equal(circleHitsTerrain(chunks, 60, 598, 3), true);
-        assert.equal(circleHitsTerrain(chunks, 60, 650, 3), true);
+    it('touches flat ground at its radius, and is inside anywhere below', () => {
+        const terrain = makeTerrain();
+        assert.equal(circleHitsTerrain(terrain, 200, 696.9, 3), false);
+        assert.equal(circleHitsTerrain(terrain, 200, 697, 3), true);
+        assert.equal(circleHitsTerrain(terrain, 200, 790, 3), true);
     });
-    it('detects touching the side of a taller chunk', () => {
-        assert.equal(circleHitsTerrain(chunks, 38, 650, 3), true);
+    it('touches a slope sideways as well as from above', () => {
+        const terrain = makeTerrain(x => 700 - x); // 45 degrees: 3px away is 4.24px above
+        assert.equal(circleHitsTerrain(terrain, 100, 600 - 4.2, 3), true);
+        assert.equal(circleHitsTerrain(terrain, 100, 600 - 4.3, 3), false);
     });
-    it('misses when clear of the terrain', () => {
-        assert.equal(circleHitsTerrain(chunks, 60, 590, 3), false);
-        assert.equal(circleHitsTerrain(chunks, 20, 650, 3), false);
+    it('touches the side of a cliff', () => {
+        const terrain = makeTerrain(x => (x < 200 ? 700 : 400));
+        assert.equal(circleHitsTerrain(terrain, 188, 410, 3), false);
+        assert.equal(circleHitsTerrain(terrain, 198, 410, 3), true);
     });
-    it('passes through destroyed chunks', () => {
-        const holed = makeChunks(700, 600, 700);
-        holed[1].destroyed = true;
-        assert.equal(circleHitsTerrain(holed, 60, 650, 3), false);
-    });
-});
-
-describe('findImpactChunkIndex', () => {
-    it('picks the chunk under the impact', () => {
-        assert.equal(findImpactChunkIndex(makeChunks(700, 700, 700), 60, 700), 1);
-    });
-    it('prefers the nearer chunk when an impact is near an edge', () => {
-        // Hitting the side of the tall middle chunk, just inside the first chunk's edge tolerance
-        assert.equal(findImpactChunkIndex(makeChunks(700, 600, 700), 42, 650), 1);
-    });
-    it('skips destroyed chunks and returns -1 when nothing is in line', () => {
-        const chunks = makeChunks(700, 700, 700);
-        chunks[1].destroyed = true;
-        assert.equal(findImpactChunkIndex(chunks, 60, 700), -1);
+    it('misses outside the world', () => {
+        assert.equal(circleHitsTerrain(makeTerrain(), -10, 750, 3), false);
+        assert.equal(circleHitsTerrain(makeTerrain(), 410, 750, 3), false);
     });
 });
 
-describe('chunk damage', () => {
-    it('removes a block as tall as the chunk is wide', () => {
-        const [chunk] = makeChunks(700);
-        assert.deepEqual(startChunkDamage(chunk, 1000), { targetY: 740, targetHeight: 60, willBeDestroyed: false });
-        assert.equal(chunk.animating, true);
+describe('findGroundHit', () => {
+    it('finds where a fast move first touches a one-point ridge', () => {
+        const terrain = makeTerrain(x => (x === 200 ? 400 : 700));
+        const hit = findGroundHit(terrain, { x: 190, y: 450 }, { x: 210, y: 450 }, 3);
+        assert.ok(hit && hit.x > 190 && hit.x <= 202, `hit at ${hit?.x}`);
+        assert.equal(findGroundHit(terrain, { x: 190, y: 390 }, { x: 210, y: 390 }, 3), null);
     });
-    it('sinks gradually, easing out, then stops at the target', () => {
-        const [chunk] = makeChunks(700);
-        startChunkDamage(chunk, 1000);
-        advanceChunkDamage(chunk, 1000 + CHUNK_DAMAGE_DURATION_MS / 2);
-        assert.equal(chunk.y, 700 + 40 * 0.875); // eased: 1 - 0.5^3
-        assert.equal(chunk.animating, true);
-        assert.equal(advanceChunkDamage(chunk, 1000 + CHUNK_DAMAGE_DURATION_MS), true);
-        assert.equal(chunk.y, 740);
-        assert.equal(chunk.height, 60);
-        assert.equal(chunk.animating, false);
-        assert.equal(advanceChunkDamage(chunk, 5000), false);
-    });
-    it('destroys a chunk worn down too far', () => {
-        const [chunk] = makeChunks(750);
-        assert.equal(startChunkDamage(chunk, 0).willBeDestroyed, true);
-        advanceChunkDamage(chunk, CHUNK_DAMAGE_DURATION_MS);
-        assert.equal(chunk.destroyed, true);
-        assert.equal(chunk.height, 10);
-    });
-});
-
-describe('resolveTurretSupport', () => {
-    it('is steady when standing on its chunk', () => {
-        const chunks = makeChunks(700, 700, 700);
-        const turret = { x: 60, y: 675 };
-        assert.deepEqual(resolveTurretSupport(turret, chunks), { kind: 'steady', chunkIndex: 1, damage: 0 });
-        assert.equal(turret.chunkIndex, 1);
-    });
-    it('falls to the new top of a lowered chunk, with damage for the drop', () => {
-        const chunks = makeChunks(700, 720, 700);
-        assert.deepEqual(resolveTurretSupport({ x: 60, y: 675 }, chunks), { kind: 'fall', chunkIndex: 1, damage: 5, targetY: 695 });
-    });
-    it(`caps fall damage at ${MAX_FALL_DAMAGE}`, () => {
-        const chunks = makeChunks(700, 780, 700);
-        assert.equal(resolveTurretSupport({ x: 60, y: 675 }, chunks).damage, MAX_FALL_DAMAGE);
-    });
-    it('charges collapse damage once when its chunk is destroyed', () => {
-        const chunks = makeChunks(700, 790, 700);
-        chunks[1].destroyed = true;
-        const turret = { x: 60, y: 675 };
-        assert.deepEqual(resolveTurretSupport(turret, chunks), { kind: 'collapse', chunkIndex: 1, damage: COLLAPSE_DAMAGE });
-        assert.deepEqual(resolveTurretSupport(turret, chunks), { kind: 'steady', chunkIndex: 1, damage: 0 });
-    });
-    it('can collapse again after standing on intact ground', () => {
-        const chunks = makeChunks(700, 790, 700);
-        chunks[1].destroyed = true;
-        const turret = { x: 60, y: 675 };
-        resolveTurretSupport(turret, chunks);
-        turret.x = 100; turret.y = 675; // teleported onto the third chunk
-        resolveTurretSupport(turret, chunks);
-        turret.x = 60;
-        assert.equal(resolveTurretSupport(turret, chunks).kind, 'collapse');
-    });
-    it('reports a turret off the edge of the terrain as unsupported', () => {
-        assert.deepEqual(resolveTurretSupport({ x: 500, y: 675 }, makeChunks(700)), { kind: 'unsupported', chunkIndex: -1, damage: 0 });
-    });
-});
-
-describe('fast lookups agree with checking every chunk', () => {
-    // 112 chunks of about 40.18px (a world width that doesn't divide evenly), with uneven
-    // heights and some destroyed chunks
-    const random = createSeededRandom(99);
-    const points = Array.from({ length: 112 }, (_, i) => ({ x: i * 40, y: 500 + Math.floor(random() * 250) }));
-    const chunks = createChunks(points, 4500, WORLD_HEIGHT, 40);
-    chunks.forEach((chunk, i) => { if (i % 9 === 4) chunk.destroyed = true; });
-
-    function slowHitsTerrain(x, y, radius) {
-        return chunks.some(c => !c.destroyed && Math.hypot(x - Math.max(c.x, Math.min(x, c.x + c.width)), y - Math.max(c.y, Math.min(y, c.y + c.height))) <= radius);
-    }
-    function slowChunkIndexAtX(x) {
-        return chunks.findIndex((c, i) => x >= c.x && (x < c.x + c.width || (i === chunks.length - 1 && x <= c.x + c.width + 0.5)));
-    }
-
-    it('circleHitsTerrain', () => {
-        for (let i = 0; i < 20000; i++) {
-            const x = random() * 4600 - 50;
-            const y = 450 + random() * 350;
-            const radius = [3, 10, 60][i % 3];
-            assert.equal(circleHitsTerrain(chunks, x, y, radius), slowHitsTerrain(x, y, radius), `x=${x} y=${y} r=${radius}`);
+    it('agrees with checking every point along the way on rough ground', () => {
+        const random = createSeededRandom(99);
+        const terrain = makeTerrain(() => 500 + random() * 200);
+        for (let i = 0; i < 5000; i++) {
+            const from = { x: random() * 400, y: 450 + random() * 200 };
+            const to = { x: from.x + random() * 30 - 15, y: from.y + random() * 30 - 15 };
+            const checks = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 4));
+            let slow = false;
+            for (let c = 1; c <= checks && !slow; c++) {
+                slow = circleHitsTerrain(terrain, from.x + (to.x - from.x) * c / checks, from.y + (to.y - from.y) * c / checks, 3);
+            }
+            assert.equal(findGroundHit(terrain, from, to, 3) !== null, slow);
         }
     });
+});
 
-    it('findChunkIndexAtX, away from exact chunk edges', () => {
-        for (let i = 0; i < 20000; i++) {
-            const x = random() * 4600 - 50;
-            const nearEdge = chunks.some(c => Math.abs(x - c.x) < 1e-6);
-            if (!nearEdge) assert.equal(findChunkIndexAtX(chunks, x), slowChunkIndexAtX(x), `x=${x}`);
+describe('digCrater', () => {
+    it('leaves a round bowl in flat ground', () => {
+        const terrain = makeTerrain();
+        digCrater(terrain, 200, 700, 40);
+        assert.equal(groundYAt(terrain, 200), 740);
+        close(groundYAt(terrain, 176), 732); // 3-4-5 triangle: 24 across, 32 deep
+        close(groundYAt(terrain, 224), 732);
+        assert.equal(groundYAt(terrain, 160), 700);
+        assert.equal(groundYAt(terrain, 152), 700);
+    });
+    it('drops land above a hole in a cliff side by the height of the hole', () => {
+        const terrain = makeTerrain(() => 300);
+        digCrater(terrain, 200, 600, 40);
+        assert.equal(groundYAt(terrain, 200), 380);
+        close(groundYAt(terrain, 176), 364);
+    });
+    it('digs only where the circle reaches the ground', () => {
+        const terrain = makeTerrain();
+        digCrater(terrain, 200, 650, 40);
+        assert.deepEqual(terrain.heights, makeTerrain().heights);
+    });
+    it('never digs into bedrock, or raises the ground', () => {
+        const terrain = makeTerrain();
+        const random = createSeededRandom(7);
+        for (let i = 0; i < 100; i++) {
+            const before = [...terrain.heights];
+            const x = random() * 440 - 20;
+            digCrater(terrain, x, groundYAt(terrain, x), 30 + random() * 30);
+            terrain.heights.forEach((y, p) => assert.ok(y >= before[p] && y <= HEIGHT - BEDROCK_HEIGHT));
         }
-        assert.equal(findChunkIndexAtX([], 10), -1);
-        assert.equal(circleHitsTerrain([], 10, 10, 3), false);
+        assert.ok(terrain.heights.some(y => y === HEIGHT - BEDROCK_HEIGHT));
+    });
+});
+
+describe('groundChange', () => {
+    it('gives how far each point moved, from the first to the last that did', () => {
+        assert.deepEqual(groundChange([1, 2, 3, 4, 5], [1, 4, 3, 3, 5]), { first: 1, drops: [2, 0, -1] });
+    });
+    it('is null when nothing moved', () => {
+        assert.equal(groundChange([1, 2], [1, 2]), null);
+    });
+    it('adds up to the same ground in any order', () => {
+        const terrain = makeTerrain(x => 600 + (x % 50));
+        const original = [...terrain.heights];
+        const changes = [180, 200, 230].map(x => {
+            const before = [...terrain.heights];
+            digCrater(terrain, x, groundYAt(terrain, x), 40);
+            return groundChange(before, terrain.heights);
+        });
+        for (const { first, drops } of changes.reverse()) drops.forEach((drop, i) => { original[first + i] += drop; });
+        original.forEach((y, i) => close(y, terrain.heights[i]));
+    });
+});
+
+describe('base slots', () => {
+    it('finds the slot at a position, or -1 outside the world', () => {
+        const terrain = makeTerrain();
+        assert.equal(slotCount(terrain), 10);
+        assert.deepEqual([0, 39.9, 40, 399, 400].map(x => slotAtX(terrain, x)), [0, 0, 1, 9, 9]);
+        assert.deepEqual([-1, 401].map(x => slotAtX(terrain, x)), [-1, -1]);
+    });
+    it('leaves out occupied slots and the ones right beside them', () => {
+        const terrain = makeTerrain();
+        assert.equal(listFreeSlots(terrain).length, 10);
+        assert.deepEqual(listFreeSlots(terrain, [0, 5]), [2, 3, 7, 8, 9]);
+        assert.equal(isSlotFree(terrain, 10, []), false);
+        assert.equal(isSlotFree(terrain, -1, []), false);
+    });
+});
+
+describe('levelPad', () => {
+    it('levels a slope at its average height, only across the slot', () => {
+        const terrain = makeTerrain(x => 700 - x);
+        const before = [...terrain.heights];
+        const expected = turretPositionForSlot(terrain, 3);
+        levelPad(terrain, 3); // Points 15 to 20: x from 120 to 160
+        assert.deepEqual(terrain.heights.slice(15, 21), Array(6).fill(560));
+        assert.deepEqual(terrain.heights.slice(0, 15), before.slice(0, 15));
+        assert.deepEqual(terrain.heights.slice(21), before.slice(21));
+        assert.deepEqual(expected, { x: 140, y: 560 - TURRET_HEIGHT_ABOVE_GROUND }, 'where the turret was shown beforehand');
+    });
+    it('changes nothing when already level', () => {
+        const terrain = makeTerrain(() => 700.1);
+        levelPad(terrain, 3);
+        assert.equal(terrain.heights[15], 700.1);
+    });
+    it('always settles lower after digging away one side', () => {
+        const terrain = makeTerrain();
+        digCrater(terrain, 160, 700, 30);
+        levelPad(terrain, 3);
+        assert.ok(slotGroundY(terrain, 3) > 700);
+    });
+});
+
+describe('fallDamage', () => {
+    it('grows with the drop, up to a limit', () => {
+        assert.deepEqual([-10, 0, 20, 40, 400].map(fallDamage), [0, 0, 5, MAX_FALL_DAMAGE, MAX_FALL_DAMAGE]);
     });
 });

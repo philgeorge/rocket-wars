@@ -5,8 +5,9 @@ import { createGunTurret } from './turret.js';
 import { createBaseSelectionPanel, hideBaseSelectionPanel, positionBaseSelectionPanel } from './ui/index.js';
 import { humanPlayerKey } from './core/players.js';
 import { info, trace, warn, error as logError } from './logger.js';
-import { findChunkIndexAtX as findChunkIndexInChunks, getTurretPositionForChunk, listSelectableChunkIndices } from './core/terrain.js';
-import { chooseBaseChunk } from './core/cpu.js';
+import { levelPad, listFreeSlots, slotAtX, turretPositionForSlot } from './core/terrain.js';
+import { chooseBaseSlot } from './core/cpu.js';
+import { drawLandscape } from './landscape.js';
 
 /**
  * Base selection stage state management
@@ -40,7 +41,7 @@ export function initializeBaseSelection(scene, gameConfig) {
                 name: gameConfig.playerNames?.[playerKey] || `Player ${i}`, // Use name from game config
                 kind: gameConfig.players?.[i - 1]?.kind ?? 'human',
                 team: playerKey,
-                chunkIndex: null,
+                slot: null,
                 health: 100,
                 turret: null
             };
@@ -63,27 +64,25 @@ export function initializeBaseSelection(scene, gameConfig) {
 function startBaseSelection(scene, players, resolve) {
     const CPU_BASE_PAUSE_MS = 700;
 
-    // Chunk-based selection path
-    const chunks = scene.landscapeData?.chunks;
-    if (!chunks) {
-        logError('❌ No chunks available in scene for base selection');
-        return;
-    }
+    const terrain = scene.terrain;
     let currentPlayerIndex = 0;
-    let availableChunkIndices = listSelectableChunkIndices(chunks, []);
+    let availableSlots = listFreeSlots(terrain);
     const setupTurrets = [];
     
-    const occupiedChunks = () => players.filter(p => p.chunkIndex !== null && p.chunkIndex !== undefined).map(p => p.chunkIndex);
+    const occupiedSlots = () => players.filter(p => p.slot !== null && p.slot !== undefined).map(p => p.slot);
 
-    function placeBase(player, chunkIndex, position) {
-        info(`🎯 Player ${player.name} selected chunk ${chunkIndex}`);
-        player.chunkIndex = chunkIndex;
+    function placeBase(player, slot, position) {
+        info(`🎯 Player ${player.name} selected slot ${slot}`);
+        player.slot = slot;
         player.basePosition = position;
+        // The preview already showed the turret at this height: now level the ground to meet it
+        levelPad(terrain, slot);
+        drawLandscape(scene);
         const turret = createGunTurret(scene, position.x, position.y, player.team);
         player.turret = turret;
         setupTurrets.push(turret);
-        trace(`🏭 Placed turret for ${player.name} at chunk ${chunkIndex} (${position.x}, ${position.y})`);
-        availableChunkIndices = listSelectableChunkIndices(chunks, occupiedChunks());
+        trace(`🏭 Placed turret for ${player.name} at slot ${slot} (${position.x}, ${position.y})`);
+        availableSlots = listFreeSlots(terrain, occupiedSlots());
 
         // Move to next player or complete setup
         currentPlayerIndex++;
@@ -102,16 +101,16 @@ function startBaseSelection(scene, players, resolve) {
         /** How long the camera takes to pan to a CPU's base, and how long it then shows it, in milliseconds. */
         const CPU_BASE_PAN_MS = 600;
 
-        const chunkIndex = chooseBaseChunk(chunks, occupiedChunks());
-        if (chunkIndex === -1) {
-            logError(`❌ No free chunk for ${player.name}'s base`);
+        const slot = chooseBaseSlot(terrain, occupiedSlots());
+        if (slot === -1) {
+            logError(`❌ No free slot for ${player.name}'s base`);
             return;
         }
-        const position = getTurretPositionForChunk(chunks[chunkIndex]);
+        const position = turretPositionForSlot(terrain, slot);
         const panel = createBaseSelectionPanel(scene, player, true);
         scene.cameras.main.pan(position.x, position.y, CPU_BASE_PAN_MS, 'Power2');
         scene.time.delayedCall(CPU_BASE_PAN_MS, () => {
-            placeBase(player, chunkIndex, position);
+            placeBase(player, slot, position);
             // Keep the panel up a moment so the new base is seen
             scene.time.delayedCall(CPU_BASE_PAUSE_MS, () => panel.destroy());
         });
@@ -129,8 +128,8 @@ function startBaseSelection(scene, players, resolve) {
         }
         
         // Use the shared single-player base selection logic
-        startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIndices, {
-            onBaseSelected: (chunkIndex, position) => placeBase(player, chunkIndex, position),
+        startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, {
+            onBaseSelected: (slot, position) => placeBase(player, slot, position),
             onCancelled: () => {
                 warn('🚫 Base selection cancelled - this should not happen in initial setup');
                 // In initial setup, cancellation shouldn't happen, but we could handle it
@@ -153,17 +152,17 @@ function startBaseSelection(scene, players, resolve) {
 }
 
 /**
- * New chunk-based single-player selection (Phase 1)
+ * Let one player choose a slot for their base
  * @param {Scene} scene
  * @param {PlayerData} player
- * @param {any[]} chunks
- * @param {number[]} availableChunkIndices
+ * @param {import('./core/terrain.js').Terrain} terrain
+ * @param {number[]} availableSlots
  * @param {{onBaseSelected:Function,onCancelled:Function}} callbacks
  * @param {boolean} isTeleportMode
  */
-function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIndices, callbacks, isTeleportMode = false) {
-    // Track the currently highlighted chunk index (by mouse/keyboard)
-    let highlightedChunkIndex = -1;
+function startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, callbacks, isTeleportMode = false) {
+    // Track the currently highlighted slot (by mouse/keyboard)
+    let highlightedSlot = -1;
     let currentPanel = createBaseSelectionPanel(scene, player);
     positionBaseSelectionPanel(currentPanel, scene.cameras.main.width, isTeleportMode);
     let previewTurret = null;
@@ -214,38 +213,34 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
     selectNearestToCentre();
 
     function selectNearestToCentre() {
-        if (availableChunkIndices.length === 0) return;
+        if (availableSlots.length === 0) return;
         const centerX = scene.cameras.main.midPoint.x;
-        let bestIdx = availableChunkIndices[0];
+        let bestIdx = availableSlots[0];
         let bestDist = Infinity;
-        for (const idx of availableChunkIndices) {
-            const d = Math.abs(getTurretPositionForChunk(chunks[idx]).x - centerX);
+        for (const idx of availableSlots) {
+            const d = Math.abs(turretPositionForSlot(terrain, idx).x - centerX);
             if (d < bestDist) { bestDist = d; bestIdx = idx; }
         }
-        highlightedChunkIndex = bestIdx;
+        highlightedSlot = bestIdx;
         clearPreview();
         createPreview(bestIdx);
     }
 
     function clearHighlight() {
-        highlightedChunkIndex = -1;
+        highlightedSlot = -1;
         clearPreview();
     }
 
     function setupPointerTracking() {
         const cam = scene.cameras.main;
-        const availableSet = new Set(availableChunkIndices);
-        // helper to get chunk index by worldX
-        function findChunkIndexAtX(worldX) {
-            return findChunkIndexInChunks(chunks, worldX);
-        }
+        const availableSet = new Set(availableSlots);
         function updateHighlightToIndex(idx) {
             if (!isSelectionActive) return;
             // Over an occupied or invalid spot: keep the last valid selection so Enter still works
             if (idx === -1 || !availableSet.has(idx)) return;
-            // Pointer moves fire constantly: only rebuild the preview when the chunk actually changes
-            if (idx === highlightedChunkIndex && previewTurret) return;
-            highlightedChunkIndex = idx;
+            // Pointer moves fire constantly: only rebuild the preview when the slot actually changes
+            if (idx === highlightedSlot && previewTurret) return;
+            highlightedSlot = idx;
             // update preview turret only
             clearPreview();
             createPreview(idx);
@@ -269,27 +264,27 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
                 dragging = moved > DRAG_THRESHOLD;
             }
             if (dragging) {
-                // While dragging (scrolling), preview the center chunk
+                // While dragging (scrolling), preview the center slot
                 const centerX = cam.midPoint.x;
-                const cIdx = findChunkIndexAtX(centerX);
+                const cIdx = slotAtX(terrain, centerX);
                 if (cIdx !== -1 && availableSet.has(cIdx) && Date.now() >= suppressCenterUntil) {
-                    if (highlightedChunkIndex !== cIdx) {
-                        trace(`👁️ Drag preview -> center chunk ${cIdx}`);
-                        highlightedChunkIndex = cIdx;
+                    if (highlightedSlot !== cIdx) {
+                        trace(`👁️ Drag preview -> center slot ${cIdx}`);
+                        highlightedSlot = cIdx;
                         clearPreview();
                         createPreview(cIdx);
                     }
                 }
-                // No selectable chunk at the centre: keep the last valid selection
+                // No selectable slot at the centre: keep the last valid selection
             } else {
-                const idx = findChunkIndexAtX(worldX);
+                const idx = slotAtX(terrain, worldX);
                 updateHighlightToIndex(idx);
             }
             // Update cursor only when actually over a selectable spot near turret position
             if (scene.input?.setDefaultCursor) {
-                const idxForCursor = findChunkIndexAtX(worldX);
+                const idxForCursor = slotAtX(terrain, worldX);
                 if (idxForCursor !== -1 && availableSet.has(idxForCursor)) {
-                    const pos = getTurretPositionForChunk(chunks[idxForCursor]);
+                    const pos = turretPositionForSlot(terrain, idxForCursor);
                     const dist = Math.hypot(worldX - pos.x, worldY - pos.y);
                     if (dist <= ACCEPT_RADIUS) {
                         scene.input.setDefaultCursor('pointer');
@@ -322,13 +317,13 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
                 dragging = false;
                 return;
             }
-            // Determine chunk at tap X and validate availability
-            const idx = findChunkIndexAtX(upX);
+            // Determine slot at tap X and validate availability
+            const idx = slotAtX(terrain, upX);
             if (idx === -1 || !availableSet.has(idx)) {
-                trace(`🚫 Tap at x=${upX.toFixed(1)} did not hit an available chunk`);
+                trace(`🚫 Tap at x=${upX.toFixed(1)} did not hit an available slot`);
                 return;
             }
-            const pos = getTurretPositionForChunk(chunks[idx]);
+            const pos = turretPositionForSlot(terrain, idx);
             // Require tap near where turret would be drawn
             const dist = Math.hypot(upX - pos.x, upY - pos.y);
             if (dist <= ACCEPT_RADIUS) {
@@ -349,16 +344,16 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
                 if (!isSelectionActive) return;
                 const cx = cam.midPoint.x;
                 if (Math.abs(cx - lastCenterX) > 1 && !leftHeld && !rightHeld && !keyboardPanActive && Date.now() >= suppressCenterUntil) {
-                    const idx = findChunkIndexAtX(cx);
+                    const idx = slotAtX(terrain, cx);
                     if (idx !== -1 && availableSet.has(idx)) {
-                        if (highlightedChunkIndex !== idx) {
-                            trace(`👁️ Center preview -> chunk ${idx}`);
-                            highlightedChunkIndex = idx;
+                        if (highlightedSlot !== idx) {
+                            trace(`👁️ Center preview -> slot ${idx}`);
+                            highlightedSlot = idx;
                             clearPreview();
                             createPreview(idx);
                         }
                     }
-                    // No selectable chunk at the centre: keep the last valid selection
+                    // No selectable slot at the centre: keep the last valid selection
                     lastCenterX = cx;
                 }
             }
@@ -367,7 +362,7 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
 
     function setupKeyboardHandlers() {
         const kb = scene.input.keyboard;
-        // Left/Right arrows and A/D keys move selection across available chunks
+        // Left/Right arrows and A/D keys move selection across available slots
         const leftKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT);
         const rightKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT);
         const aKey = kb.addKey(Phaser.Input.Keyboard.KeyCodes.A);
@@ -435,29 +430,29 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
     }
 
     function stepSelection(dir) {
-        if (availableChunkIndices.length === 0) return;
+        if (availableSlots.length === 0) return;
         // If nothing selected yet, pick nearest to camera center
-        if (highlightedChunkIndex === -1) {
+        if (highlightedSlot === -1) {
             const cam = scene.cameras.main;
             const centerX = cam.midPoint.x;
-            let bestIdx = availableChunkIndices[0];
-            let bestDist = Math.abs(getTurretPositionForChunk(chunks[bestIdx]).x - centerX);
-            for (const idx of availableChunkIndices) {
-                const d = Math.abs(getTurretPositionForChunk(chunks[idx]).x - centerX);
+            let bestIdx = availableSlots[0];
+            let bestDist = Math.abs(turretPositionForSlot(terrain, bestIdx).x - centerX);
+            for (const idx of availableSlots) {
+                const d = Math.abs(turretPositionForSlot(terrain, idx).x - centerX);
                 if (d < bestDist) { bestDist = d; bestIdx = idx; }
             }
-            highlightedChunkIndex = bestIdx;
+            highlightedSlot = bestIdx;
         } else {
-            const curPos = availableChunkIndices.findIndex(i => i === highlightedChunkIndex);
-            const nextPos = (curPos + (dir < 0 ? -1 : 1) + availableChunkIndices.length) % availableChunkIndices.length;
-            highlightedChunkIndex = availableChunkIndices[nextPos];
+            const curPos = availableSlots.findIndex(i => i === highlightedSlot);
+            const nextPos = (curPos + (dir < 0 ? -1 : 1) + availableSlots.length) % availableSlots.length;
+            highlightedSlot = availableSlots[nextPos];
         }
-        const pos = getTurretPositionForChunk(chunks[highlightedChunkIndex]);
+        const pos = turretPositionForSlot(terrain, highlightedSlot);
         const cam = scene.cameras.main;
         keyboardPanActive = true;
         // Suppress center-preview for the duration of the pan (and a bit after)
         bumpSuppress(750);
-        trace(`⌨️ Keyboard pan to chunk ${highlightedChunkIndex} at x=${pos.x.toFixed(1)}`);
+        trace(`⌨️ Keyboard pan to slot ${highlightedSlot} at x=${pos.x.toFixed(1)}`);
         cam.pan(pos.x, pos.y, 500, 'Power2');
         if (cam && cam.once) {
             cam.once('camerapancomplete', () => {
@@ -470,23 +465,23 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
         // Safety clear in case the event isn't fired
         scene.time.delayedCall(520, () => { keyboardPanActive = false; bumpSuppress(150); });
         clearPreview();
-        createPreview(highlightedChunkIndex);
+        createPreview(highlightedSlot);
     }
 
     function confirm() {
-        if (highlightedChunkIndex === -1) { trace('⌨️ No chunk selected'); return; }
-        info(`⌨️ Player ${player.name} confirmed chunk ${highlightedChunkIndex}`);
+        if (highlightedSlot === -1) { trace('⌨️ No slot selected'); return; }
+        info(`⌨️ Player ${player.name} confirmed slot ${highlightedSlot}`);
         clearPreview();
-        finalize(highlightedChunkIndex);
+        finalize(highlightedSlot);
     }
 
     function createPreview(idx) {
-        const pos = getTurretPositionForChunk(chunks[idx]);
+        const pos = turretPositionForSlot(terrain, idx);
         previewTurret = createGunTurret(scene, pos.x, pos.y, player.team);
         previewTurret.setAlpha(0.5);
         previewTurret.disableInteractive();
         previewTurret.setDepth(900);
-        trace(`👁️ Showing preview turret at chunk ${idx} (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`);
+        trace(`👁️ Showing preview turret at slot ${idx} (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`);
     }
 
     function clearPreview() { if (previewTurret) { previewTurret.destroy(); previewTurret = null; } }
@@ -494,7 +489,7 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
     function finalize(idx) {
         if (!isSelectionActive) return;
         isSelectionActive = false;
-        const pos = getTurretPositionForChunk(chunks[idx]);
+        const pos = turretPositionForSlot(terrain, idx);
         cleanup();
         callbacks.onBaseSelected(idx, pos);
     }
@@ -523,34 +518,31 @@ function startSinglePlayerChunkSelection(scene, player, chunks, availableChunkIn
  * Initialize base selection for teleportation (single player)
  * @param {Scene} scene - The Phaser scene instance with custom properties
  * @param {GameState} gameState - Current game state
- * @returns {Promise<{chunkIndex: number, basePosition: Object}>} Promise that resolves with selected base data
+ * @returns {Promise<{slot: number, basePosition: Object}>} Promise that resolves with selected base data
  */
 export function initializeTeleportBaseSelection(scene, gameState) {
-    info('🔄 Starting teleport (chunk) base selection...');
+    info('🔄 Starting teleport base selection...');
     return new Promise((resolve, reject) => {
-        const chunks = scene.landscapeData?.chunks;
-        if (!chunks) {
-            logError('❌ No chunks available in scene');
-            return reject(new Error('No chunks available'));
-        }
+        const terrain = scene.terrain;
         const currentPlayerKey = humanPlayerKey(gameState);
         const currentPlayerNum = Number(currentPlayerKey.replace('player', ''));
         const playerName = scene.playerData?.[currentPlayerNum - 1]?.name || `Player ${currentPlayerNum}`;
         /** @type {PlayerData} */
-        const mockPlayer = { id: currentPlayerKey, name: playerName, team: currentPlayerKey, chunkIndex: null, health: 100, turret: null };
+        const mockPlayer = { id: currentPlayerKey, name: playerName, team: currentPlayerKey, slot: null, health: 100, turret: null };
         const occupied = [];
         for (let i = 1; i <= gameState.numPlayers; i++) {
             const pKey = `player${i}`; const ps = gameState[pKey];
+            if (pKey === currentPlayerKey) continue; // Moving out, so only their own slot is taken
             if (ps.health <= 0 || !gameState.playersAlive.includes(i)) continue;
-            if (ps.chunkIndex !== null && ps.chunkIndex !== undefined) occupied.push(ps.chunkIndex);
+            if (ps.slot !== null && ps.slot !== undefined) occupied.push(ps.slot);
         }
-        const availableChunkIndices = listSelectableChunkIndices(chunks, occupied);
-        if (availableChunkIndices.length === 0) {
-            warn('🚫 No available chunks for teleportation');
-            return reject(new Error('No available chunks for teleportation'));
+        const availableSlots = listFreeSlots(terrain, occupied).filter(slot => slot !== gameState[currentPlayerKey].slot);
+        if (availableSlots.length === 0) {
+            warn('🚫 No available slots for teleportation');
+            return reject(new Error('No available slots for teleportation'));
         }
-        startSinglePlayerChunkSelection(scene, mockPlayer, chunks, availableChunkIndices, {
-            onBaseSelected: (chunkIndex, pos) => { info(`✅ Teleport chunk selected: ${chunkIndex}`); resolve({ chunkIndex, basePosition: { x: pos.x, y: pos.y + 20 } }); },
+        startSinglePlayerSlotSelection(scene, mockPlayer, terrain, availableSlots, {
+            onBaseSelected: (slot, pos) => { info(`✅ Teleport slot selected: ${slot}`); resolve({ slot, basePosition: { x: pos.x, y: pos.y + 20 } }); },
             onCancelled: () => { info('🚫 Teleport base selection cancelled'); reject(new Error('Teleport cancelled by user')); }
         }, true);
     });

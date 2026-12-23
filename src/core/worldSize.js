@@ -7,7 +7,7 @@
 // Plain JavaScript with no Phaser or browser dependencies.
 
 import { flightConditions, simulateShot } from './trajectory.js';
-import { CHUNK_WIDTH, TURRET_HEIGHT_ABOVE_CHUNK } from './terrain.js';
+import { SLOT_WIDTH, TURRET_HEIGHT_ABOVE_GROUND } from './terrain.js';
 
 /**
  * How far a full-power shot travels across flat ground with no wind, at the best angle.
@@ -16,8 +16,8 @@ import { CHUNK_WIDTH, TURRET_HEIGHT_ABOVE_CHUNK } from './terrain.js';
  */
 export function shotReach(gravitySetting) {
     const groundY = 1000;
-    const launchY = groundY - TURRET_HEIGHT_ABOVE_CHUNK;
-    const world = { chunks: [], turrets: [], width: Infinity, height: groundY };
+    const launchY = groundY - TURRET_HEIGHT_ABOVE_GROUND;
+    const world = { terrain: null, turrets: [], width: Infinity, height: groundY };
     const conditions = flightConditions(gravitySetting, 0);
     let best = 0;
     for (let degrees = 15; degrees <= 75; degrees++) {
@@ -30,7 +30,7 @@ export function shotReach(gravitySetting) {
 
 /**
  * World width for a game: one shot's reach for 2 players, growing evenly to two reaches for 10
- * players or more. A whole number of chunks wide.
+ * players or more. A whole number of base slots wide.
  * @param {number} numPlayers
  * @param {number} gravitySetting - 20 to 100
  * @returns {number} Pixels
@@ -46,7 +46,7 @@ export function worldWidthFor(numPlayers, gravitySetting) {
 
     const players = Math.max(ONE_REACH_PLAYERS, Math.min(TWO_REACH_PLAYERS, numPlayers));
     const reaches = 1 + (players - ONE_REACH_PLAYERS) / (TWO_REACH_PLAYERS - ONE_REACH_PLAYERS);
-    return Math.round((shotReach(gravitySetting) * reaches) / CHUNK_WIDTH) * CHUNK_WIDTH;
+    return Math.round((shotReach(gravitySetting) * reaches) / SLOT_WIDTH) * SLOT_WIDTH;
 }
 
 /**

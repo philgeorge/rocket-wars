@@ -1,5 +1,7 @@
 # Game Design Document (GDD)
 
+This describes the overall vision. For what is built, what is next and future ideas, see the [feature index](Features.md).
+
 ## 1. Game Overview
 - **Game Title**: Rocket Wars 
 - **Genre**: 2D turn-based strategy shooter

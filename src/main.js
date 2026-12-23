@@ -1,8 +1,7 @@
 // main.js
 // Entry point for Rocket Wars game logic
 
-import { setupChunkedLandscape, updateChunkAnimations } from './chunkedLandscape.js';
-import { placeTurretsOnChunks } from './turret.js';
+import { setupLandscape, updateLandscape } from './landscape.js';
 import { createEnvironmentPanel, createPlayerStatsPanel, positionEnvironmentPanel, positionPlayerStatsPanel, createAimingInstructionsPanel, showAimingInstructionsIfNeeded, positionPanel } from './ui/index.js';
 import { createGameState } from './core/gameState.js';
 import { startRounds, updateRoundFlow, lockInHumanShot, enterTeleportMode, exitTeleportMode, isTeleportMode } from './roundFlow.js';
@@ -174,7 +173,7 @@ function shootFromTurret(scene, turret, shootData) {
 
 /**
  * Create the game scene
- * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, landscapeData: any, landscapeGraphics: any, gameState: any, environmentPanel: any, playerStatsPanel: any, aimingInstructionsPanel: any, cameraControls: any}}
+ * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, terrain: any, landscapeGraphics: any, gameState: any, environmentPanel: any, playerStatsPanel: any, aimingInstructionsPanel: any, cameraControls: any}}
  */
 function create() {
     // Set up world bounds (camera and physics)
@@ -217,11 +216,7 @@ function create() {
     this.events.once('destroy', () => window.removeEventListener('resize', handleResize));
 
     // Set up world landscape (generation, drawing, and boundaries)
-    const { landscapeData, graphics } = setupChunkedLandscape(this, WORLD_WIDTH, WORLD_HEIGHT, gameConfig);
-
-    // Store landscape data for collision detection
-    this.landscapeData = landscapeData;
-    this.landscapeGraphics = graphics;
+    setupLandscape(this, WORLD_WIDTH, WORLD_HEIGHT);
 
     // Set up camera controls and input BEFORE player setup so scrolling works during setup
     this.cameraControls = setupCameraAndInput(this, (turret, shootData) => {
@@ -234,15 +229,7 @@ function create() {
     initializeBaseSelection(this, gameConfig).then((setupResult) => {
         info('✅ Base selection complete, starting combat phase...');
 
-        const { players: playerData, turrets: existingTurrets } = setupResult;
-
-        // Use existing turrets if they were created during setup, otherwise create them
-        let turrets;
-        if (existingTurrets && existingTurrets.length > 0) {
-            turrets = existingTurrets;
-        } else {
-            turrets = placeTurretsOnChunks(this, landscapeData.chunks || [], playerData);
-        }
+        const { players: playerData, turrets } = setupResult;
 
         const turretAny = /** @type {any} */ (turrets);
         info(`Using ${turrets.length} turrets:`, turretAny.map(t => ({ team: t.team, x: t.x, y: t.y })));
@@ -258,14 +245,14 @@ function create() {
         this.gameState = createGameState(gameConfig);
         info('🎮 Game state initialized:', this.gameState);
         
-        // Sync base indices from player data to game state
+        // Sync base slots from player data to game state
         playerData.forEach((player, index) => {
-            if (player.chunkIndex !== null && player.chunkIndex !== undefined) {
+            if (player.slot !== null && player.slot !== undefined) {
                 const playerNum = index + 1;
                 const playerKey = `player${playerNum}`;
                 if (this.gameState[playerKey]) {
-                    this.gameState[playerKey].chunkIndex = player.chunkIndex;
-                    trace(`📍 Player ${playerNum} chunk index synced: ${player.chunkIndex}`);
+                    this.gameState[playerKey].slot = player.slot;
+                    trace(`📍 Player ${playerNum} slot synced: ${player.slot}`);
                 }
             }
         });
@@ -305,16 +292,14 @@ function create() {
  * Update the game scene
  * @param {number} time - Current game time in ms
  * @param {number} delta - Milliseconds since the previous frame
- * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, landscapeData: any, landscapeGraphics: any, gameState: any, environmentPanel: any, playerStatsPanel: any, cameraControls: any, resultsPanel?: any, gameEnded?: boolean}}
+ * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, terrain: any, landscapeGraphics: any, gameState: any, environmentPanel: any, playerStatsPanel: any, cameraControls: any, resultsPanel?: any, gameEnded?: boolean}}
  */
 function update(time, delta) {
     // Record frame timing so per-frame tuning behaves the same at any refresh rate
     setFrameDelta(delta);
 
-    // Sink damaged terrain chunks
-    if (this.landscapeData?.chunks && this.landscapeGraphics) {
-        updateChunkAnimations(this, this.landscapeData.chunks, this.landscapeGraphics);
-    }
+    // Sink ground that explosions have dug away
+    updateLandscape(this);
 
     // Lock in CPUs and start the resolution when planning is over
     updateRoundFlow(this);

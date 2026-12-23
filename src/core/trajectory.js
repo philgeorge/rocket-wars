@@ -5,7 +5,7 @@
 // Plain JavaScript with no Phaser or browser dependencies.
 
 import { findDirectHit } from './damage.js';
-import { circleHitsTerrain } from './terrain.js';
+import { findGroundHit } from './terrain.js';
 
 /** Launch speed at the lowest and highest power, in pixels per second. */
 export const MIN_LAUNCH_SPEED = 100;
@@ -54,7 +54,7 @@ const AIR_RESISTANCE_PER_STEP = Math.pow(AIR_RESISTANCE_PER_SECOND, STEP_SECONDS
 /**
  * What a projectile can hit.
  * @typedef {Object} FlightWorld
- * @property {import('./terrain.js').TerrainChunk[]} chunks
+ * @property {import('./terrain.js').Terrain|null} terrain - Null for none
  * @property {Array<{x: number, y: number}>} turrets
  * @property {number} width - World width; leaving either side ends the flight
  * @property {number} height - World height; falling below it ends the flight (flying above the top is allowed)
@@ -135,8 +135,8 @@ export function stepFlight(flight, conditions) {
 }
 
 /**
- * Check whether a flight has ended at its current position. Checked in this order: leaving
- * the world, hitting terrain, hitting a turret, running out of time.
+ * Check whether a flight has ended during its latest step. Checked in this order: leaving the
+ * world, hitting terrain (anywhere along the step), hitting a turret, running out of time.
  * @param {Flight} flight
  * @param {FlightWorld} world
  * @returns {FlightOutcome|null} Null while still flying
@@ -146,8 +146,9 @@ export function checkFlight(flight, world) {
     if (flight.x < 0 || flight.x > world.width || flight.y > world.height) {
         return { type: 'out-of-bounds', ...end };
     }
-    if (circleHitsTerrain(world.chunks, flight.x, flight.y, PROJECTILE_RADIUS)) {
-        return { type: 'terrain', ...end };
+    const impact = world.terrain && findGroundHit(world.terrain, { x: flight.prevX, y: flight.prevY }, flight, PROJECTILE_RADIUS);
+    if (impact) {
+        return { type: 'terrain', ...end, ...impact };
     }
     const hit = findDirectHit(flight.x, flight.y, world.turrets);
     if (hit) {
@@ -213,6 +214,8 @@ export function simulateShot(shot, conditions, world, options = {}) {
         stepFlight(flight, conditions);
         if (path) path.push({ x: flight.x, y: flight.y });
         const outcome = checkFlight(flight, world);
+        // The path ends where the shot landed, which can be part way through the last step
+        if (outcome && path) path[path.length - 1] = { x: outcome.x, y: outcome.y };
         if (outcome) return path ? { ...outcome, path } : outcome;
     }
     // Floating-point time can fall just short of the limit after MAX_STEPS steps

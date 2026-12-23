@@ -8,7 +8,7 @@ import {
     canPlayerAct, endRound, lockInAction, lockInDueCpus, planningTimeRemaining, resolveRound,
     roundSummary, shouldStartResolution, startRound
 } from '../../src/core/rounds.js';
-import { GROUND_Y, makeGame } from './roundFixtures.js';
+import { makeGame } from './roundFixtures.js';
 
 const T0 = 100000; // Clock time when planning starts
 
@@ -26,7 +26,7 @@ function startPlainRound(gameState, seed = 1) {
 describe('startRound', () => {
     it('starts planning, clears last round\'s actions and plans each CPU\'s lock-in time', () => {
         const { gameState, terrain } = makeGame({ levels: [1, 5] });
-        gameState.lockedActions = { player1: { type: 'teleport', chunkIndex: 3, lockedAt: 0 } };
+        gameState.lockedActions = { player1: { type: 'teleport', slot: 3, lockedAt: 0 } };
         startRound(gameState, T0, createSeededRandom(2), terrain);
         assert.equal(gameState.phase, 'planning');
         assert.equal(gameState.planningStartTime, T0);
@@ -68,7 +68,7 @@ describe('planning', () => {
         assert.equal(canPlayerAct(gameState, 'player1', T0 + 1000), true);
         assert.equal(lockInAction(gameState, 'player1', { type: 'fire', angle: -1, power: 0.5 }, T0 + 4200), true);
         assert.deepEqual(gameState.lockedActions.player1, { type: 'fire', angle: -1, power: 0.5, lockedAt: 4200 });
-        assert.equal(lockInAction(gameState, 'player1', { type: 'teleport', chunkIndex: 5 }, T0 + 5000), false, 'only one action');
+        assert.equal(lockInAction(gameState, 'player1', { type: 'teleport', slot: 5 }, T0 + 5000), false, 'only one action');
         assert.equal(gameState.lockedActions.player1.type, 'fire');
     });
     it('refuses destroyed players and late lock-ins', () => {
@@ -138,45 +138,87 @@ describe('resolveRound', () => {
         assert.equal(gameState.player1.health, 100 - damage.reduce((sum, e) => sum + e.amount, 0));
         assert.equal(gameState.player3.health, 100, 'player3 was far away');
     });
-    it('wears the terrain down, then drops turrets onto lower ground', () => {
-        const { gameState, terrain } = makeGame();
-        startPlainRound(gameState);
-        // Aim at the ground one chunk to the right of player1
+    /** Shoot at the ground a distance to the right of player1, from player2. */
+    function shootBeside(gameState, terrain, distance) {
         const target = gameState.player1.turret;
-        gameState.player1.turret = { x: target.x + 40, y: target.y, chunkIndex: 11 };
+        gameState.player1.turret = { ...target, x: target.x + distance, y: target.y + 21 };
         const shot = shotAt(gameState, terrain, 'player2', 'player1');
         gameState.player1.turret = target;
-        // The ground under player1 has already sunk, so the impact's support check drops it
-        Object.assign(terrain.chunks[10], { y: GROUND_Y + 40, height: 60 });
         gameState.lockedActions.player2 = { ...shot, lockedAt: 1000 };
+        return resolveRound(gameState, terrain);
+    }
+    it('drops a turret when a near miss digs into its pad, which stays level', () => {
+        const { gameState, terrain } = makeGame();
+        startPlainRound(gameState);
+        const fromY = gameState.player1.turret.y;
+        const before = [...terrain.heights];
+        const events = shootBeside(gameState, terrain, 45);
+        assert.equal(events.find(e => e.type === 'shot').outcome, 'terrain');
 
-        const events = resolveRound(gameState, terrain).map(e => ({ ...e, path: undefined }));
-        const terrainEvent = events.find(e => e.type === 'terrain');
-        assert.deepEqual(terrainEvent, { type: 'terrain', chunkIndex: 11, fromY: GROUND_Y, toY: GROUND_Y + 40, destroyed: false, path: undefined });
-        assert.equal(terrain.chunks[11].y, GROUND_Y + 40);
+        const ground = events.find(e => e.type === 'terrain');
+        before.splice(ground.first, ground.drops.length, ...ground.drops.map((drop, i) => before[ground.first + i] + drop));
+        before.forEach((y, i) => assert.ok(Math.abs(y - terrain.heights[i]) < 1e-9, `the event gives the new ground at ${i}`));
+
         const fall = events.find(e => e.type === 'fall');
-        assert.deepEqual(fall, { type: 'fall', playerKey: 'player1', fromY: GROUND_Y - 25, toY: GROUND_Y + 15, path: undefined });
-        assert.equal(gameState.player1.turret.y, GROUND_Y + 15);
-        assert.ok(events.some(e => e.type === 'damage' && e.cause === 'fall' && e.playerKey === 'player1' && e.amount === 10));
-        assert.ok(events.indexOf(terrainEvent) < events.indexOf(fall));
+        const { turret } = gameState.player1;
+        assert.equal(fall.playerKey, 'player1');
+        assert.equal(fall.fromY, fromY);
+        assert.equal(fall.toY, turret.y);
+        assert.ok(turret.y > fromY + 1, `dropped ${turret.y - fromY}px`);
+        const pad = terrain.heights.slice(50, 56);
+        assert.ok(pad.every(y => y === pad[0]), 'the pad is level');
+        assert.equal(turret.y, pad[0] - 21);
+        assert.ok(events.indexOf(ground) < events.indexOf(fall));
+        assert.ok(events.some(e => e.type === 'damage' && e.cause === 'fall'), 'and takes fall damage');
+    });
+    it('leaves a turret alone when the crater misses its pad', () => {
+        const { gameState, terrain } = makeGame();
+        startPlainRound(gameState);
+        const events = shootBeside(gameState, terrain, 130);
+        assert.ok(events.some(e => e.type === 'terrain'));
+        assert.ok(!events.some(e => e.type === 'fall'));
+    });
+    it('digs under a turret it hits directly, less than the same shot into the ground', () => {
+        const { gameState, terrain } = makeGame();
+        startPlainRound(gameState);
+        const fromY = gameState.player1.turret.y;
+        gameState.lockedActions.player2 = { ...shotAt(gameState, terrain, 'player2', 'player1'), lockedAt: 1000 };
+        const events = resolveRound(gameState, terrain);
+        assert.equal(events.find(e => e.type === 'shot').outcome, 'turret');
+        const drop = gameState.player1.turret.y - fromY;
+        assert.ok(drop > 0 && drop < 33, `dropped ${drop}px`);
+        const pad = terrain.heights.slice(50, 56);
+        assert.ok(pad.every(y => y === pad[0]), 'it stands on a level pad in the crater');
+        assert.deepEqual(events.filter(e => e.type === 'damage').map(e => e.cause), ['direct'], 'no fall damage on top');
     });
     it('teleports first, so a teleport dodges a shot aimed at the old position', () => {
         const { gameState, terrain } = makeGame();
         startPlainRound(gameState);
         gameState.lockedActions.player2 = { ...shotAt(gameState, terrain, 'player2', 'player1'), lockedAt: 1000 };
-        gameState.lockedActions.player1 = { type: 'teleport', chunkIndex: 30, lockedAt: 9000 };
+        gameState.lockedActions.player1 = { type: 'teleport', slot: 30, lockedAt: 9000 };
         const events = resolveRound(gameState, terrain);
         assert.equal(events[0].type, 'teleport');
-        assert.equal(gameState.player1.turret.chunkIndex, 30);
+        assert.equal(gameState.player1.turret.slot, 30);
         assert.equal(gameState.player1.health, 100);
     });
-    it('blocks a teleport onto an occupied chunk', () => {
+    it('levels the ground where a teleport lands', () => {
         const { gameState, terrain } = makeGame();
+        for (let i = 150; i <= 155; i++) terrain.heights[i] = 700 - (i - 150) * 10;
         startPlainRound(gameState);
-        gameState.lockedActions.player1 = { type: 'teleport', chunkIndex: 50, lockedAt: 1000 };
-        const events = resolveRound(gameState, terrain);
-        assert.deepEqual(events, [{ type: 'teleport-blocked', playerKey: 'player1', chunkIndex: 50 }]);
-        assert.equal(gameState.player1.turret.chunkIndex, 10);
+        gameState.lockedActions.player1 = { type: 'teleport', slot: 30, lockedAt: 1000 };
+        const [event] = resolveRound(gameState, terrain);
+        assert.deepEqual(event.ground, { first: 150, drops: [-25, -15, -5, 5, 15, 25] });
+        assert.equal(gameState.player1.turret.y, 675 - 21);
+    });
+    it('blocks a teleport into an occupied slot, or one right beside it', () => {
+        for (const slot of [49, 50, 51]) {
+            const { gameState, terrain } = makeGame();
+            startPlainRound(gameState);
+            gameState.lockedActions.player1 = { type: 'teleport', slot, lockedAt: 1000 };
+            const events = resolveRound(gameState, terrain);
+            assert.deepEqual(events, [{ type: 'teleport-blocked', playerKey: 'player1', slot }]);
+            assert.equal(gameState.player1.turret.slot, 10);
+        }
     });
     it('still fires shots from players destroyed earlier in the round, and credits the kill', () => {
         const { gameState, terrain } = makeGame();
@@ -218,7 +260,7 @@ describe('endRound and the end of the game', () => {
         assert.equal(shouldGameEnd(gameState), false);
     });
     it('ends the game once the human has been destroyed, even with CPUs left', () => {
-        const { gameState } = makeGame({ levels: [3, 3, 3], chunks: [10, 40, 70, 90] });
+        const { gameState } = makeGame({ levels: [3, 3, 3], slots: [10, 40, 70, 90] });
         gameState.player1.health = 0;
         assert.equal(shouldGameEnd(gameState), true, 'before the round ends');
         endRound(gameState);

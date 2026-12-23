@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    applyDamage, blastDamage, directHitDamage, explosionRadius, findDirectHit, velocityFactor,
+    applyDamage, blastDamage, craterRadius, directHitDamage, explosionRadius, findDirectHit, velocityFactor,
     BLAST_MAX_DAMAGE, BLAST_MIN_DAMAGE, DIRECT_HIT_MAX_DAMAGE, DIRECT_HIT_MIN_DAMAGE, TURRET_HIT_RADIUS
 } from '../../src/core/damage.js';
 
@@ -30,6 +30,14 @@ describe('explosionRadius', () => {
         assert.equal(explosionRadius('terrain', 1), 150);
         assert.equal(explosionRadius('turret', 0), 90);
         assert.equal(explosionRadius('turret', 0.5), 135);
+    });
+});
+
+describe('craterRadius', () => {
+    it('grows with speed, and is much smaller for a direct hit', () => {
+        assert.equal(craterRadius('terrain', 0), 30);
+        assert.equal(craterRadius('terrain', 1), 60);
+        assert.ok(Math.abs(craterRadius('turret', 1) - 33) < 1e-9);
     });
 });
 

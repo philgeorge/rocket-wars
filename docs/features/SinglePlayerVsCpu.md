@@ -1,5 +1,7 @@
 # Single Player + CPU Players: Plan-then-Resolve Rounds
 
+Status: implemented, except for the last step, play-testing and tuning, which is now the separate "Game balance" idea for the future. See the [feature index](../Features.md).
+
 ## Summary
 Change from 2 to 4 local players taking turns to **one human player against multiple CPU players**, playing in rounds with two phases:
 1. **Planning**: everyone aims at the same time, against the same terrain and wind, and locks in one action (a shot or a teleport). Nothing flies yet.

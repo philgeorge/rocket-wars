@@ -1,5 +1,7 @@
 # Turret Teleport Feature
 
+Status: implemented. Written for turn-by-turn play: a teleport is now locked in during planning and happens before any shots. See the [feature index](../Features.md).
+
 This is a feature that allows the user to move their turret to a different base, instead of taking a shot. The purpose of this is to avoid a player being trapped in a location that's easy for others to hit, or a location that's out of range of other players and therefore cannot get involved in shooting.
 
 ## Controls

@@ -1,273 +1,281 @@
 // core/terrain.js
-// Destructible terrain model: the landscape is a row of vertical chunks that explosions wear
-// down, and turrets stand on top of one chunk each. Plain JavaScript with no Phaser or browser
-// dependencies; drawing lives in chunkedLandscape.js.
+// Destructible terrain model: the ground is one line, stored as a list of evenly spaced heights
+// joined by straight lines, and everything below it is solid. Explosions dig round craters in
+// it, and every turret stands on a level pad. Collisions, turrets and drawing all use this same
+// line. Plain JavaScript with no Phaser or browser dependencies; drawing lives in landscape.js.
 
-/** Default chunk width in pixels, matching the turret width. */
-export const CHUNK_WIDTH = 40;
+/** Distance between ground points, in pixels. A slot is a whole number of these wide. */
+export const POINT_SPACING = 8;
 
-/** How far above the top of its chunk a turret's centre sits, in pixels. */
-export const TURRET_HEIGHT_ABOVE_CHUNK = 25;
+/**
+ * Width of a base slot in pixels, matching the turret width. Slots are only the positions a base
+ * can be placed at: they hold no terrain.
+ */
+export const SLOT_WIDTH = 40;
 
-/** A chunk this short or shorter is destroyed and no longer supports anything. */
-export const MIN_CHUNK_HEIGHT = 15;
+/** Spaces between ground points across a slot, so a turret's pad has one more point than this. */
+const SPACES_PER_SLOT = SLOT_WIDTH / POINT_SPACING;
 
-/** How far outside a chunk's left and right edges an impact still counts, in pixels. */
-export const IMPACT_TOLERANCE = 5;
+/** How far a turret's centre sits above the ground, in pixels: down to its drawn outline. */
+export const TURRET_HEIGHT_ABOVE_GROUND = 21;
 
-/** How long a damaged chunk takes to sink to its new height, in milliseconds. */
-export const CHUNK_DAMAGE_DURATION_MS = 500;
+/** Ground this close to the bottom of the world can't be dug away, in pixels. */
+export const BEDROCK_HEIGHT = 15;
 
-/** Damage when the chunk under a turret is destroyed. */
-export const COLLAPSE_DAMAGE = 15;
-
-/** Most damage a turret can take from dropping onto a lower chunk. */
+/** Most damage a turret can take from dropping when the ground under it is dug away. */
 export const MAX_FALL_DAMAGE = 10;
 
 /**
- * @typedef {Object} TerrainChunk
- * @property {number} x - Left edge
- * @property {number} y - Top surface (y grows downwards)
- * @property {number} width
- * @property {number} height - From the top surface to the bottom of the world
- * @property {boolean} destroyed - Too small to support anything
- * @property {boolean} animating - Sinking after damage
- * @property {number} startY - Top surface when the current damage started
- * @property {number} startHeight
- * @property {number} targetY - Top surface once the current damage has finished
- * @property {number} targetHeight
- * @property {number} animationStartTime - Clock time when the current damage started, in milliseconds
+ * The ground. heights[i] is the y of the ground at x = i * spacing. y grows downwards, so a
+ * smaller number is higher ground.
+ * @typedef {Object} Terrain
+ * @property {number[]} heights
+ * @property {number} spacing - Pixels between points
+ * @property {number} width - World width in pixels
+ * @property {number} height - World height in pixels
  */
 
 /**
- * Build terrain chunks from landscape surface points, one chunk per point.
- * @param {Array<{x: number, y: number}>} points - Surface points from left to right
- * @param {number} worldWidth
- * @param {number} worldHeight
- * @param {number} [chunkWidth=CHUNK_WIDTH] - Adjusted slightly so the chunks fill the world exactly
- * @returns {TerrainChunk[]}
+ * How far a run of neighbouring ground points moves down (negative for up).
+ * @typedef {Object} GroundChange
+ * @property {number} first - Index of the first point that moves
+ * @property {number[]} drops - Pixels each point moves, from the first one on
  */
-export function createChunks(points, worldWidth, worldHeight, chunkWidth = CHUNK_WIDTH) {
-    const numChunks = Math.floor(worldWidth / chunkWidth);
-    const actualWidth = worldWidth / numChunks;
-    const chunks = [];
-    for (let i = 0; i < numChunks && i < points.length; i++) {
-        const y = points[i].y;
-        const height = worldHeight - y;
-        chunks.push({
-            x: i * actualWidth,
-            y,
-            width: actualWidth,
-            height,
-            destroyed: false,
-            animating: false,
-            startY: y,
-            startHeight: height,
-            targetY: y,
-            targetHeight: height,
-            animationStartTime: 0
-        });
+
+/**
+ * Build the ground from landscape surface points, filling in between them along straight lines.
+ * @param {Array<{x: number, y: number}>} points - Surface points from left to right
+ * @param {number} width - World width, a whole number of slots
+ * @param {number} height - World height
+ * @returns {Terrain}
+ */
+export function createTerrain(points, width, height) {
+    const count = Math.round(width / POINT_SPACING) + 1;
+    const heights = [];
+    let next = 1;
+    for (let i = 0; i < count; i++) {
+        const x = i * POINT_SPACING;
+        while (next < points.length - 1 && points[next].x < x) next++;
+        const from = points[next - 1];
+        const to = points[next] ?? from;
+        const t = to.x > from.x ? Math.max(0, Math.min(1, (x - from.x) / (to.x - from.x))) : 0;
+        heights.push(Math.min(height - BEDROCK_HEIGHT, from.y + (to.y - from.y) * t));
     }
-    return chunks;
+    return { heights, spacing: POINT_SPACING, width, height };
 }
 
 /**
- * Index of the chunk at a horizontal position, or -1 if outside the terrain.
- * The right edge of the last chunk counts as inside it.
- * Chunks are equal-width and side by side (as createChunks makes them), so this is a direct
- * calculation rather than a search.
- * @param {TerrainChunk[]} chunks
+ * Copy the ground, so a round can be worked out without changing the original.
+ * @param {Terrain} terrain
+ * @returns {Terrain}
+ */
+export function copyTerrain(terrain) {
+    return { ...terrain, heights: [...terrain.heights] };
+}
+
+/**
+ * Height (y) of the ground at a horizontal position. Beyond the edges it carries on level.
+ * @param {Terrain} terrain
  * @param {number} x
  * @returns {number}
  */
-export function findChunkIndexAtX(chunks, x) {
-    if (chunks.length === 0) return -1;
-    const left = chunks[0].x;
-    const width = chunks[0].width;
-    const right = left + width * chunks.length;
-    if (x < left || x > right + 0.5) return -1;
-    return Math.min(Math.floor((x - left) / width), chunks.length - 1);
+export function groundYAt(terrain, x) {
+    const { heights, spacing } = terrain;
+    const position = Math.max(0, Math.min(heights.length - 1, x / spacing));
+    const i = Math.min(Math.floor(position), heights.length - 2);
+    return heights[i] + (heights[i + 1] - heights[i]) * (position - i);
 }
 
 /**
- * Where a turret's centre sits when standing on a chunk.
- * @param {{x: number, y: number, width: number}} chunk
- * @returns {{x: number, y: number}}
- */
-export function getTurretPositionForChunk(chunk) {
-    return {
-        x: chunk.x + chunk.width / 2,
-        y: chunk.y - TURRET_HEIGHT_ABOVE_CHUNK
-    };
-}
-
-/**
- * Whether a turret can be placed on a chunk: it exists, isn't destroyed and is tall enough.
- * @param {TerrainChunk|undefined|null} chunk
- * @returns {boolean}
- */
-export function isChunkSelectable(chunk) {
-    return !!chunk && !chunk.destroyed && chunk.height > MIN_CHUNK_HEIGHT;
-}
-
-/**
- * Indices of the chunks a turret can be placed on, leaving out occupied ones.
- * @param {TerrainChunk[]} chunks
- * @param {number[]} [occupiedIndices=[]]
- * @returns {number[]}
- */
-export function listSelectableChunkIndices(chunks, occupiedIndices = []) {
-    const occupied = new Set(occupiedIndices);
-    const result = [];
-    chunks.forEach((chunk, i) => {
-        if (isChunkSelectable(chunk) && !occupied.has(i)) result.push(i);
-    });
-    return result;
-}
-
-/**
- * Whether a circle (such as a projectile) touches any standing chunk. Only checks the chunks
- * under the circle, so it stays fast however wide the world is (it runs on every flight step).
- * @param {TerrainChunk[]} chunks
+ * Whether a circle (such as a projectile) touches the ground or is inside it. Only checks the
+ * lines beside it, so it stays fast however wide the world is.
+ * @param {Terrain} terrain
  * @param {number} x - Circle centre
  * @param {number} y
  * @param {number} radius
  * @returns {boolean}
  */
-export function circleHitsTerrain(chunks, x, y, radius) {
-    if (chunks.length === 0) return false;
-    // Only the chunks within the circle's width can touch it
-    const left = chunks[0].x;
-    const width = chunks[0].width;
-    const first = Math.max(0, Math.floor((x - radius - left) / width));
-    const last = Math.min(chunks.length - 1, Math.floor((x + radius - left) / width));
+export function circleHitsTerrain(terrain, x, y, radius) {
+    const { heights, spacing, width } = terrain;
+    if (x < -radius || x > width + radius) return false;
+    if (x >= 0 && x <= width && y >= groundYAt(terrain, x)) return true;
+    // Above the line, but its edge may touch a slope beside it
+    const first = Math.max(0, Math.floor((x - radius) / spacing));
+    const last = Math.min(heights.length - 2, Math.floor((x + radius) / spacing));
     for (let i = first; i <= last; i++) {
-        const chunk = chunks[i];
-        if (!chunk.destroyed && distanceToChunk(chunk, x, y) <= radius) return true;
+        if (distanceToLine(x, y, i * spacing, heights[i], (i + 1) * spacing, heights[i + 1]) <= radius) return true;
     }
     return false;
 }
 
 /**
- * Which chunk an explosion damages: the standing chunk nearest the impact, among those
- * horizontally in line with it (within IMPACT_TOLERANCE of their edges).
- * @param {TerrainChunk[]} chunks
- * @param {number} x - Impact point
- * @param {number} y
- * @returns {number} Chunk index, or -1 if none is in line with the impact
+ * Where a circle moving in a straight line first touches the ground. Checks points close
+ * together along the way, so a fast projectile can't jump over a thin ridge.
+ * @param {Terrain} terrain
+ * @param {{x: number, y: number}} from - Not checked itself: it was the end of the last move
+ * @param {{x: number, y: number}} to
+ * @param {number} radius
+ * @returns {{x: number, y: number}|null} The circle's centre when it touches, or null
  */
-export function findImpactChunkIndex(chunks, x, y) {
-    let bestIndex = -1;
-    let bestDistance = Infinity;
-    chunks.forEach((chunk, i) => {
-        if (chunk.destroyed) return;
-        const inLine = x >= chunk.x - IMPACT_TOLERANCE && x <= chunk.x + chunk.width + IMPACT_TOLERANCE;
-        if (!inLine) return;
-        const distance = distanceToChunk(chunk, x, y);
-        if (distance < bestDistance) {
-            bestDistance = distance;
-            bestIndex = i;
-        }
-    });
-    return bestIndex;
-}
+export function findGroundHit(terrain, from, to, radius) {
+    /** Furthest apart the points checked are, in pixels: half the space between ground points. */
+    const CHECK_SPACING = POINT_SPACING / 2;
 
-/**
- * Start wearing a chunk down after an explosion: it loses a square block (its own width in
- * height) and sinks to the new height over CHUNK_DAMAGE_DURATION_MS.
- * @param {TerrainChunk} chunk
- * @param {number} now - Current clock time in milliseconds
- * @returns {{targetY: number, targetHeight: number, willBeDestroyed: boolean}}
- */
-export function startChunkDamage(chunk, now) {
-    const targetHeight = Math.max(0, chunk.height - chunk.width);
-    const targetY = chunk.y + (chunk.height - targetHeight);
-    chunk.animating = true;
-    chunk.startY = chunk.y;
-    chunk.startHeight = chunk.height;
-    chunk.targetY = targetY;
-    chunk.targetHeight = targetHeight;
-    chunk.animationStartTime = now;
-    return { targetY, targetHeight, willBeDestroyed: targetHeight <= MIN_CHUNK_HEIGHT };
-}
+    // Most of a flight is well above the ground: skip it with one quick look at the heights below
+    const { heights, spacing } = terrain;
+    const first = Math.max(0, Math.floor((Math.min(from.x, to.x) - radius) / spacing));
+    const last = Math.min(heights.length - 1, Math.ceil((Math.max(from.x, to.x) + radius) / spacing));
+    const lowest = Math.max(from.y, to.y) + radius;
+    let clear = true;
+    for (let i = first; i <= last && clear; i++) clear = heights[i] > lowest;
+    if (clear) return null;
 
-/**
- * Move a sinking chunk along to where it should be at this time, easing out towards the end.
- * When it arrives it stops animating, and is destroyed if it is now too short.
- * @param {TerrainChunk} chunk
- * @param {number} now - Current clock time in milliseconds
- * @returns {boolean} True if the chunk was animating during this step
- */
-export function advanceChunkDamage(chunk, now) {
-    if (!chunk.animating) return false;
-    const progress = Math.min((now - chunk.animationStartTime) / CHUNK_DAMAGE_DURATION_MS, 1);
-    const eased = 1 - Math.pow(1 - progress, 3);
-    chunk.y = chunk.startY + (chunk.targetY - chunk.startY) * eased;
-    chunk.height = chunk.startHeight + (chunk.targetHeight - chunk.startHeight) * eased;
-    if (progress >= 1) {
-        chunk.animating = false;
-        chunk.y = chunk.targetY;
-        chunk.height = chunk.targetHeight;
-        if (chunk.height <= MIN_CHUNK_HEIGHT) chunk.destroyed = true;
+    const checks = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / CHECK_SPACING));
+    for (let i = 1; i <= checks; i++) {
+        const x = from.x + (to.x - from.x) * i / checks;
+        const y = from.y + (to.y - from.y) * i / checks;
+        if (circleHitsTerrain(terrain, x, y, radius)) return { x, y };
     }
-    return true;
+    return null;
 }
 
 /**
- * @typedef {Object} SupportResult
- * @property {'unsupported'|'collapse'|'fall'|'steady'} kind
- *   unsupported: no chunk under the turret at all;
- *   collapse: the chunk under it has just been destroyed (charged once per chunk);
- *   fall: the chunk under it is at a different height, so the turret moves to its new top;
- *   steady: nothing to do (including standing over a chunk already charged as collapsed)
- * @property {number} chunkIndex - Chunk under the turret, or -1
- * @property {number} damage - Damage the turret takes
- * @property {number} [targetY] - Where the turret should move to, for a fall
- */
-
-/**
- * Check what is holding a turret up after the terrain changes. Updates the turret's
- * chunkIndex and collapsedChunkIndex, and says what should happen; the caller applies the
- * damage and moves the turret.
- * @param {{x: number, y: number, chunkIndex?: number, collapsedChunkIndex?: number}} turret
- * @param {TerrainChunk[]} chunks
- * @returns {SupportResult}
- */
-export function resolveTurretSupport(turret, chunks) {
-    const chunkIndex = findChunkIndexAtX(chunks, turret.x);
-    if (chunkIndex === -1) return { kind: 'unsupported', chunkIndex, damage: 0 };
-    turret.chunkIndex = chunkIndex;
-    const chunk = chunks[chunkIndex];
-
-    if (chunk.destroyed) {
-        // The turret stays where it is, so only charge collapse damage once per lost chunk,
-        // not again after every later terrain change anywhere on the map
-        if (turret.y < chunk.y + chunk.height && turret.collapsedChunkIndex !== chunkIndex) {
-            turret.collapsedChunkIndex = chunkIndex;
-            return { kind: 'collapse', chunkIndex, damage: COLLAPSE_DAMAGE };
-        }
-        return { kind: 'steady', chunkIndex, damage: 0 };
-    }
-
-    // Standing on intact ground again (for example after teleporting)
-    turret.collapsedChunkIndex = undefined;
-    const targetY = chunk.y - TURRET_HEIGHT_ABOVE_CHUNK;
-    const drop = targetY - turret.y;
-    if (Math.abs(drop) <= 1) return { kind: 'steady', chunkIndex, damage: 0 };
-    // Fall damage grows with the drop; moving up costs nothing
-    const damage = Math.min(MAX_FALL_DAMAGE, Math.round(Math.max(0, drop) / 4));
-    return { kind: 'fall', chunkIndex, damage, targetY };
-}
-
-/**
- * Distance from a point to the nearest part of a chunk (0 if inside it).
- * @param {TerrainChunk} chunk
- * @param {number} x
+ * Dig a round crater: remove a circle of ground. Land above the hole drops down into it, so
+ * there is never an overhang, and bedrock stays.
+ * @param {Terrain} terrain - Changed in place
+ * @param {number} x - Crater centre
  * @param {number} y
+ * @param {number} radius
+ */
+export function digCrater(terrain, x, y, radius) {
+    const { heights, spacing, height } = terrain;
+    const first = Math.max(0, Math.ceil((x - radius) / spacing));
+    const last = Math.min(heights.length - 1, Math.floor((x + radius) / spacing));
+    for (let i = first; i <= last; i++) {
+        const half = Math.sqrt(Math.max(0, radius ** 2 - (i * spacing - x) ** 2));
+        const top = Math.max(heights[i], y - half);
+        const removed = Math.max(0, y + half - top);
+        heights[i] = Math.min(height - BEDROCK_HEIGHT, heights[i] + removed);
+    }
+}
+
+/**
+ * What changed between two versions of the ground.
+ * @param {number[]} before - Heights
+ * @param {number[]} after
+ * @returns {GroundChange|null} Null if nothing moved
+ */
+export function groundChange(before, after) {
+    const first = after.findIndex((y, i) => y !== before[i]);
+    if (first === -1) return null;
+    let last = after.length - 1;
+    while (after[last] === before[last]) last--;
+    return { first, drops: after.slice(first, last + 1).map((y, i) => y - before[first + i]) };
+}
+
+/**
+ * How many base slots the world has.
+ * @param {Terrain} terrain
  * @returns {number}
  */
-function distanceToChunk(chunk, x, y) {
-    const nearestX = Math.max(chunk.x, Math.min(x, chunk.x + chunk.width));
-    const nearestY = Math.max(chunk.y, Math.min(y, chunk.y + chunk.height));
-    return Math.hypot(x - nearestX, y - nearestY);
+export function slotCount(terrain) {
+    return Math.floor((terrain.heights.length - 1) / SPACES_PER_SLOT);
+}
+
+/**
+ * The slot at a horizontal position, or -1 outside the world. The world's right edge counts as
+ * inside the last slot.
+ * @param {Terrain} terrain
+ * @param {number} x
+ * @returns {number}
+ */
+export function slotAtX(terrain, x) {
+    if (x < 0 || x > terrain.width) return -1;
+    return Math.min(Math.floor(x / SLOT_WIDTH), slotCount(terrain) - 1);
+}
+
+/**
+ * Slots a base can go in: not an occupied one, nor one right beside it (their pads would share
+ * an edge).
+ * @param {Terrain} terrain
+ * @param {number[]} [occupied=[]]
+ * @returns {number[]}
+ */
+export function listFreeSlots(terrain, occupied = []) {
+    return Array.from({ length: slotCount(terrain) }, (_, slot) => slot).filter(slot => isSlotFree(terrain, slot, occupied));
+}
+
+/**
+ * Whether a base can go in a slot (see listFreeSlots).
+ * @param {Terrain} terrain
+ * @param {number} slot
+ * @param {number[]} occupied
+ * @returns {boolean}
+ */
+export function isSlotFree(terrain, slot, occupied) {
+    return slot >= 0 && slot < slotCount(terrain) && occupied.every(other => Math.abs(other - slot) > 1);
+}
+
+/**
+ * Average height (y) of the ground across a slot, which is where a base's pad goes.
+ * @param {Terrain} terrain
+ * @param {number} slot
+ * @returns {number}
+ */
+export function slotGroundY(terrain, slot) {
+    const first = slot * SPACES_PER_SLOT;
+    let total = 0;
+    for (let i = first; i <= first + SPACES_PER_SLOT; i++) total += terrain.heights[i];
+    return total / (SPACES_PER_SLOT + 1);
+}
+
+/**
+ * Where a turret's centre sits in a slot, once its pad is level.
+ * @param {Terrain} terrain
+ * @param {number} slot
+ * @returns {{x: number, y: number}}
+ */
+export function turretPositionForSlot(terrain, slot) {
+    return { x: (slot + 0.5) * SLOT_WIDTH, y: slotGroundY(terrain, slot) - TURRET_HEIGHT_ABOVE_GROUND };
+}
+
+/**
+ * Level the ground across a slot at its average height, cutting the high side and filling the
+ * low side, so a turret stands flat on it.
+ * @param {Terrain} terrain - Changed in place
+ * @param {number} slot
+ */
+export function levelPad(terrain, slot) {
+    const first = slot * SPACES_PER_SLOT;
+    const end = first + SPACES_PER_SLOT + 1;
+    // A level pad stays exactly as it is, rather than moving by a rounding error
+    if (terrain.heights.slice(first, end).every(y => y === terrain.heights[first])) return;
+    terrain.heights.fill(slotGroundY(terrain, slot), first, end);
+}
+
+/**
+ * Damage a turret takes when the ground under it drops: more for a bigger drop, up to
+ * MAX_FALL_DAMAGE.
+ * @param {number} drop - Pixels
+ * @returns {number}
+ */
+export function fallDamage(drop) {
+    return Math.min(MAX_FALL_DAMAGE, Math.round(Math.max(0, drop) / 4));
+}
+
+/**
+ * Distance from a point to the nearest part of a straight line between two others.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} x1
+ * @param {number} y1
+ * @param {number} x2
+ * @param {number} y2
+ * @returns {number}
+ */
+function distanceToLine(x, y, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(x - (x1 + dx * t), y - (y1 + dy * t));
 }

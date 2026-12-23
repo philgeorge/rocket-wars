@@ -1,5 +1,7 @@
 # Chunked Terrain System Implementation
 
+Status: discarded. It was built, then replaced by the ground line in [SmoothLandscape.md](SmoothLandscape.md). See the [feature index](../Features.md).
+
 ## What Was Done
 
 I've successfully implemented a **chunked terrain system** that converts your existing landscape points into rectangular chunks while maintaining compatibility with all existing game features.

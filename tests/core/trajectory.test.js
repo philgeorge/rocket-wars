@@ -4,7 +4,7 @@ import {
     advanceFlight, checkFlight, flightConditions, flightDrawPosition, launch, launchSpeed, simulateShot,
     MAX_FLIGHT_SECONDS, STEP_SECONDS
 } from '../../src/core/trajectory.js';
-import { createChunks } from '../../src/core/terrain.js';
+import { createTerrain } from '../../src/core/terrain.js';
 
 const WORLD_WIDTH = 4000;
 const WORLD_HEIGHT = 800;
@@ -12,12 +12,12 @@ const deg = (d) => (d * Math.PI) / 180;
 
 /** Flat ground with its surface at y=700 across the whole world. */
 function flatWorld(turrets = []) {
-    const points = Array.from({ length: WORLD_WIDTH / 40 }, (_, i) => ({ x: i * 40, y: 700 }));
-    return { chunks: createChunks(points, WORLD_WIDTH, WORLD_HEIGHT, 40), turrets, width: WORLD_WIDTH, height: WORLD_HEIGHT };
+    const terrain = createTerrain([{ x: 0, y: 700 }, { x: WORLD_WIDTH, y: 700 }], WORLD_WIDTH, WORLD_HEIGHT);
+    return { terrain, turrets, width: WORLD_WIDTH, height: WORLD_HEIGHT };
 }
 
 /** A world with nothing to hit except its edges. */
-const emptyWorld = { chunks: [], turrets: [], width: 1e9, height: 1e9 };
+const emptyWorld = { terrain: null, turrets: [], width: 1e9, height: 1e9 };
 
 /**
  * How shots flew before this module, with Phaser Arcade physics at 60fps: each frame Arcade
@@ -143,6 +143,18 @@ describe('what a shot hits', () => {
         const outcome = simulateShot({ x: 1000, y: 690, angle: deg(-80), power: 0.9 }, flightConditions(60, 0), flatWorld(), { recordPath: true });
         assert.equal(outcome.type, 'terrain');
         assert.ok(Math.min(...outcome.path.map(p => p.y)) < 0);
+    });
+
+    it('never passes through a thin ridge, even at full power', () => {
+        const world = flatWorld();
+        world.terrain.heights[200] = 300; // One point at x=1600: 8px either side at the bottom
+        const conditions = flightConditions(60, 0);
+        for (let x = 1000; x < 1020; x++) {
+            const outcome = simulateShot({ x, y: 420, angle: deg(-5), power: 1 }, conditions, world, { recordPath: true });
+            assert.equal(outcome.type, 'terrain');
+            assert.ok(Math.abs(outcome.x - 1600) < 12, `from ${x} it landed at ${outcome.x}`);
+            assert.deepEqual(outcome.path.at(-1), { x: outcome.x, y: outcome.y });
+        }
     });
 
     it('checks terrain before turrets', () => {
