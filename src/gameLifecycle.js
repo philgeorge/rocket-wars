@@ -8,7 +8,7 @@ import { createResultsPanel, setupResultsPanelRestart, hideAimingInstructionsPan
 
 /**
  * Handle end of game - show results panel and focus on winner
- * @param {any} scene - The Phaser scene
+ * @param {Scene} scene - The Phaser scene
  * @param {string} reason - Reason for game end ('max_rounds' or 'last_player')
  */
 export function handleGameEnd(scene, reason) {

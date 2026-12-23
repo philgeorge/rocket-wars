@@ -12,7 +12,7 @@ import { getTeamColorHex } from '../constants.js';
  * @param {Object} gameState - Game state object containing player data
  * @param {Array} [playerData] - Optional player data with names
  * @param {Phaser.GameObjects.Container} [environmentPanel] - The top-left panel to keep clear of
- * @returns {Phaser.GameObjects.Container & {updateDisplay: Function, playerElements: Array}}
+ * @returns {PlayerStatsPanel}
  */
 export function createPlayerStatsPanel(scene, gameState, playerData = null, environmentPanel = undefined) {
     /** Height of each player's row, and of the health bar in it, in pixels. */

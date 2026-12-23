@@ -7,7 +7,7 @@ import { getTeamColorHex } from './constants.js';
 
 /**
  * Draw a shot's path as a dotted line, replacing any shown before.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {{playerKey: string, path: Array<{x: number, y: number}>}} shot
  * @param {{x: number, y: number}} turret - The shooter's turret, to tell later if it has moved
  */
@@ -44,7 +44,7 @@ export function showLastShotPath(scene, shot, turret) {
 /**
  * Remove the last shot's path if the turret it was fired from has gone or moved, since it no
  * longer shows where a shot from there would go.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {{x: number, y: number}|null} turret - The shooter's turret, if it is still there
  */
 export function clearLastShotPathIfMoved(scene, turret) {
@@ -54,7 +54,7 @@ export function clearLastShotPathIfMoved(scene, turret) {
 
 /**
  * Remove the last shot's path, if one is shown.
- * @param {any} scene
+ * @param {Scene} scene
  */
 export function clearLastShotPath(scene) {
     scene.lastShotPath?.destroy();

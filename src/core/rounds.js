@@ -15,8 +15,8 @@ import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurr
 
 /**
  * An action as chosen during planning, before it is locked in.
- * @typedef {{ type: 'fire', angle: number, power: number } | { type: 'teleport', slot: number }} PlannedAction
- *   angle: radians, 0 = right, -π/2 = straight up; power: 0.1 to 1
+ * @typedef {{ type: 'fire', angle: number, power: number, targetKey?: string } | { type: 'teleport', slot: number }} PlannedAction
+ *   angle: radians, 0 = right, -π/2 = straight up; power: 0.1 to 1; targetKey: who a CPU is aiming at
  */
 
 /**

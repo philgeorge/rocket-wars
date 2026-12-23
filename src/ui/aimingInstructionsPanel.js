@@ -138,7 +138,7 @@ export function showAimingInstructionsPanel(panel) {
 
 /**
  * Show aiming instructions panel at the start of each game
- * @param {Phaser.Scene & {aimingInstructionsPanel?: any}} scene - The UI scene
+ * @param {UiScene} scene - The UI scene
  * @param {Function} [onDismiss] - Optional callback when panel is dismissed
  */
 export function showAimingInstructionsIfNeeded(scene, onDismiss = null) {

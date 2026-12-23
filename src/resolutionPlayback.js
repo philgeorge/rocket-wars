@@ -26,7 +26,7 @@ const DESTROYED_ALPHA = 0.35;
 /**
  * State of one round's playback, shared by its steps so a skip can cut them all short.
  * @typedef {Object} Playback
- * @property {any} scene
+ * @property {Scene} scene
  * @property {boolean} skipped - Set when the player skips: everything left happens at once
  * @property {Set<any>} applied - Events already shown, so a skip doesn't apply them twice
  * @property {Set<Function>} waiting - Resolvers of the waits in progress, called on a skip
@@ -93,7 +93,7 @@ function skip(playback) {
 
 /**
  * A player's turret in the scene.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {string} playerKey
  * @returns {any}
  */
@@ -103,7 +103,7 @@ function turretOf(scene, playerKey) {
 
 /**
  * Play back a resolved round.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {import('./core/rounds.js').RoundEvent[]} events
  * @returns {Promise<void>} Resolves when the playback has finished (or been skipped)
  */
@@ -327,7 +327,7 @@ async function playShots(playback, shots) {
 
 /**
  * Point a shooter's gun the way its shot leaves.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {any} shot
  */
 function aimBarrel(scene, shot) {
@@ -474,7 +474,7 @@ function playEffects(playback, effects) {
 
 /**
  * Show a player's new health on their turret and in the player panel.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {string} playerKey
  * @param {number} health
  */
@@ -486,7 +486,7 @@ function showHealth(scene, playerKey, health) {
 
 /**
  * Add points to a player's score in the player panel.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {string} playerKey
  * @param {number} points
  */
@@ -498,7 +498,7 @@ function showPoints(scene, playerKey, points) {
 
 /**
  * Announce a long shot over the turret it hit, such as "Long shot ×1.6".
- * @param {any} scene
+ * @param {Scene} scene
  * @param {string} playerKey - The player who was hit
  * @param {number} multiplier
  */
@@ -508,7 +508,7 @@ function showLongShot(scene, playerKey, multiplier) {
 
 /**
  * A damage number (such as "−24") that floats up from a turret and fades.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {string} playerKey
  * @param {number} amount
  */
@@ -519,7 +519,7 @@ function showDamageNumber(scene, playerKey, amount) {
 
 /**
  * Text that floats up from a turret and fades.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {string} playerKey
  * @param {string} message
  * @param {string} color

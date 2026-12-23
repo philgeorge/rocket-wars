@@ -21,7 +21,7 @@ export const GROUND_MOVE_MS = 500;
 
 /**
  * Generate a landscape and draw it. Sets scene.terrain, the ground as shown on screen.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {number} worldWidth
  * @param {number} worldHeight
  */
@@ -39,7 +39,7 @@ export function setupLandscape(scene, worldWidth, worldHeight) {
 
 /**
  * Draw the ground as one shape, from its line down to the bottom of the world.
- * @param {any} scene
+ * @param {Scene} scene
  */
 export function drawLandscape(scene) {
     const GROUND_COLOUR = 0x3a5c2c;
@@ -58,7 +58,7 @@ export function drawLandscape(scene) {
 
 /**
  * Start moving the ground. Moves add up, so they can overlap and start in any order.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {import('./core/terrain.js').GroundChange} change
  */
 export function moveGround(scene, change) {
@@ -67,7 +67,7 @@ export function moveGround(scene, change) {
 
 /**
  * Called every frame: carry on any ground moves, with the turrets riding on the ground.
- * @param {any} scene
+ * @param {Scene} scene
  */
 export function updateLandscape(scene) {
     if (!scene.groundMoves?.length) return;
@@ -79,7 +79,7 @@ export function updateLandscape(scene) {
 
 /**
  * Finish every ground move straight away.
- * @param {any} scene
+ * @param {Scene} scene
  */
 export function finishGroundMoves(scene) {
     if (scene.groundMoves.length > 0) applyMoves(scene, () => 1);
@@ -87,7 +87,7 @@ export function finishGroundMoves(scene) {
 
 /**
  * Make the ground on screen match the terrain a round ended with.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {import('./core/terrain.js').Terrain} terrain
  */
 export function setGround(scene, terrain) {
@@ -98,7 +98,7 @@ export function setGround(scene, terrain) {
 
 /**
  * Move the ground on to where each move should be by now.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {(move: GroundMove) => number} shareDone - From 0 to 1
  */
 function applyMoves(scene, shareDone) {
@@ -116,7 +116,7 @@ function applyMoves(scene, shareDone) {
 
 /**
  * Redraw the ground and stand every turret on it.
- * @param {any} scene
+ * @param {Scene} scene
  */
 function groundChanged(scene) {
     drawLandscape(scene);

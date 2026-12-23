@@ -33,7 +33,7 @@ function nameOf(gameState, playerKey) {
 
 /**
  * Seconds since planning started, for telemetry.
- * @param {any} scene
+ * @param {Scene} scene
  * @returns {string}
  */
 function planningSeconds(scene) {
@@ -43,7 +43,7 @@ function planningSeconds(scene) {
 
 /**
  * Pan the camera to a turret.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {any} turret
  * @param {number} [durationMs]
  */
@@ -54,7 +54,7 @@ function panCameraToTurret(scene, turret, durationMs = 1200) {
 
 /**
  * Start the first round, once bases have been placed.
- * @param {any} scene
+ * @param {Scene} scene
  */
 export function startRounds(scene) {
     const gameState = scene.gameState;
@@ -67,7 +67,7 @@ export function startRounds(scene) {
 
 /**
  * Start a round's planning phase.
- * @param {any} scene
+ * @param {Scene} scene
  */
 function beginPlanning(scene) {
     const gameState = scene.gameState;
@@ -85,7 +85,7 @@ function beginPlanning(scene) {
 /**
  * Called every frame: lock in CPUs whose time has come, and start the resolution when planning
  * is over.
- * @param {any} scene
+ * @param {Scene} scene
  */
 export function updateRoundFlow(scene) {
     const gameState = scene.gameState;
@@ -102,7 +102,7 @@ export function updateRoundFlow(scene) {
 
 /**
  * Log a lock-in for telemetry.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {string} playerKey
  */
 function logLockIn(scene, playerKey) {
@@ -123,7 +123,7 @@ function logLockIn(scene, playerKey) {
 
 /**
  * The human fired: lock in the shot. Nothing launches until the resolution.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {{angle: number, power: number}} shootData
  * @returns {boolean} True if the shot was locked in
  */
@@ -144,7 +144,7 @@ export function lockInHumanShot(scene, shootData) {
 
 /**
  * Enter teleport mode: the human chooses a destination, which locks in a teleport.
- * @param {any} scene
+ * @param {Scene} scene
  * @returns {boolean} True if teleport mode started
  */
 export function enterTeleportMode(scene) {
@@ -168,7 +168,7 @@ export function enterTeleportMode(scene) {
 
 /**
  * Leave teleport mode without locking anything in.
- * @param {any} scene
+ * @param {Scene} scene
  * @returns {boolean} True if teleport mode was on
  */
 export function exitTeleportMode(scene) {
@@ -182,7 +182,7 @@ export function exitTeleportMode(scene) {
 
 /**
  * The teleport button was pressed: start choosing a destination, or stop if already choosing.
- * @param {any} scene
+ * @param {Scene} scene
  */
 export function toggleTeleportMode(scene) {
     if (isTeleportMode(scene)) exitTeleportMode(scene);
@@ -191,7 +191,7 @@ export function toggleTeleportMode(scene) {
 
 /**
  * Whether the human is choosing a teleport destination.
- * @param {any} scene
+ * @param {Scene} scene
  * @returns {boolean}
  */
 export function isTeleportMode(scene) {
@@ -200,7 +200,7 @@ export function isTeleportMode(scene) {
 
 /**
  * Lock in a teleport to the chosen slot, and mark the destination.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {number} slot
  */
 function lockInHumanTeleport(scene, slot) {
@@ -225,7 +225,7 @@ function lockInHumanTeleport(scene, slot) {
 
 /**
  * Stop whatever the human was doing when planning ends: aiming or choosing a teleport.
- * @param {any} scene
+ * @param {Scene} scene
  */
 function stopHumanPlanning(scene) {
     exitTeleportMode(scene);
@@ -239,7 +239,7 @@ function stopHumanPlanning(scene) {
 
 /**
  * Planning is over: work out the round and play it back.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {'human_locked'|'timeout'} reason
  */
 function beginResolution(scene, reason) {
@@ -300,7 +300,7 @@ function logImpacts(events) {
 /**
  * After the playback: make the terrain match the resolved round, remove destroyed players and
  * start the next round or end the game.
- * @param {any} scene
+ * @param {Scene} scene
  * @param {import('./core/terrain.js').Terrain} plannedTerrain
  * @param {number} roundStart - Clock time planning started
  * @param {import('./core/rounds.js').RoundEvent[]} events - The round's timeline, for its summary

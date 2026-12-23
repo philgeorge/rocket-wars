@@ -15,8 +15,8 @@ import { info } from './logger.js';
 
 /**
  * Setup camera controls and input handling for the game scene
- * @param {Phaser.Scene & {turrets?: any[], currentPlayerTurret?: any, projectiles?: any[], gameState?: any, cameraControls?: any, onShoot?: Function, startPlayerAiming?: Function, stopAimingAndShoot?: Function}} scene - The Phaser scene
- * @param {Function} onShoot - Callback function called when player shoots (receives turret and shoot data)
+ * @param {Scene} scene - The Phaser scene
+ * @param {Scene['onShoot']} onShoot - Callback function called when player shoots (receives turret and shoot data)
  * @returns {CameraControls} Camera controls object
  */
 export function setupCameraAndInput(scene, onShoot) {
@@ -54,7 +54,7 @@ export function setupCameraAndInput(scene, onShoot) {
 
 /**
  * Handle keyboard camera movement and input in the update loop
- * @param {Phaser.Scene & {cameraControls?: any}} scene - The Phaser scene
+ * @param {Scene} scene - The Phaser scene
  */
 export function updateKeyboardCamera(scene) {
     // Update input manager (handles both mouse momentum and keyboard input)

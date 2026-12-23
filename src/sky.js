@@ -9,7 +9,7 @@ const SKY_FADE_MS = 600;
 
 /**
  * Fade the sky to the colour for a phase.
- * @param {Phaser.Scene & {skyTween?: Phaser.Tweens.Tween|null}} scene
+ * @param {Scene} scene
  * @param {'placement'|'planning'|'playback'} phase
  * @param {number} [durationMs] - 0 to change at once
  */

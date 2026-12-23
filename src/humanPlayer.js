@@ -6,7 +6,7 @@ import { humanPlayerKey } from './core/players.js';
 
 /**
  * The human player's turret, or null.
- * @param {any} scene
+ * @param {Scene} scene
  * @returns {any}
  */
 export function humanTurret(scene) {
@@ -17,7 +17,7 @@ export function humanTurret(scene) {
 /**
  * Whether the human can still lock in an action this round (planning is on, they're alive,
  * haven't locked in and time hasn't run out).
- * @param {any} scene
+ * @param {Scene} scene
  * @returns {boolean}
  */
 export function canHumanAct(scene) {

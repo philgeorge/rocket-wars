@@ -30,7 +30,7 @@ export const uiSceneConfig = {
 
 /**
  * Start the UI scene over a game scene, as `scene.ui`.
- * @param {any} scene - The game scene
+ * @param {Scene} scene - The game scene
  * @returns {Promise<void>} Resolves when it's ready for panels to be added
  */
 export function launchUiScene(scene) {

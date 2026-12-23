@@ -10,7 +10,7 @@ import { keepPlaced } from './uiScene.js';
  * @param {Phaser.Scene} scene - The UI scene
  * @param {Object} gameState - Game state object containing wind and gravity data
  * @param {() => void} onTeleport - Called when the teleport button is pressed, to start or cancel choosing
- * @returns {Phaser.GameObjects.Container & {updateDisplay: Function, updateTimer: Function, textElements: Object, teleportButton: Object, updateTeleportButton: Function}}
+ * @returns {EnvironmentPanel}
  */
 export function createEnvironmentPanel(scene, gameState, onTeleport) {
     // Create base panel

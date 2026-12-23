@@ -19,6 +19,7 @@ declare global {
     kills: number; // Number of kills
     deaths: number; // Number of deaths
     slot?: number | null; // Base slot (null if eliminated or not placed)
+    turret: import('./src/core/players.js').TurretState | null; // Null if eliminated or not placed
   }
   
   interface GameState {
@@ -38,6 +39,11 @@ declare global {
     planningTimeLimit: number; // Seconds
     lockedActions: Record<string, import('./src/core/rounds.js').LockedAction>;
     cpuPlans: Record<string, import('./src/core/rounds.js').CpuPlan>;
+
+    // Who is playing, and how CPU players think (see src/core/cpu.js)
+    players: Record<string, { kind: 'human' | 'cpu'; name: string; level?: number }>;
+    difficulty: number;
+    cpuMemory: Record<string, import('./src/core/cpu.js').CpuMemory>;
 
     // Teleport state management
     teleportMode: boolean; // True while the human is choosing where to teleport
@@ -60,15 +66,15 @@ declare global {
   
   // UI Panel interfaces
   interface EnvironmentPanel extends Phaser.GameObjects.Container {
-    updateDisplay: (gameState: GameState) => void;
-    updateTimer: (gameState: GameState) => void;
+    updateDisplay: (gameState: GameState, now?: number, shownRound?: number | null) => void;
+    updateTimer: (gameState: GameState, now?: number) => void;
     updateTeleportButton: (enabled: boolean, choosing: boolean) => void;
     textElements: any;
     teleportButton: any;
   }
   
   interface PlayerStatsPanel extends Phaser.GameObjects.Container {
-    updateDisplay: (gameState: GameState) => void;
+    updateDisplay: (gameState: GameState, shownHealth?: Record<string, number> | null, shownPoints?: Record<string, number> | null) => void;
     playerElements: any[];
   }
   
@@ -148,31 +154,45 @@ declare global {
     resultsPanel?: ResultsPanel;
   }
 
-  // Scene extension for custom properties
+  // The game scene, with everything we add to it. Add new fields here.
   interface Scene extends Phaser.Scene {
     // Game state and lifecycle
     gameState?: GameState;
     gameEnded?: boolean;
     playerData?: PlayerData[];
-    
+
     // Game objects and landscape
     turrets?: TurretContainer[];
-    currentPlayerTurret?: TurretContainer | null;
+    currentPlayerTurret?: TurretContainer | null; // The turret being aimed
     terrain?: import('./src/core/terrain.js').Terrain; // The ground as shown on screen
-    
+    landscapeGraphics?: Phaser.GameObjects.Graphics;
+    groundMoves?: import('./src/landscape.js').GroundMove[]; // Ground still settling
+    skyTween?: Phaser.Tweens.Tween | null;
+
     // The UI scene, which owns the panels (see src/ui/uiScene.js)
     ui?: UiScene;
-    
-    // Teleport state management
+
+    // What the panels show while a round plays out, which lags behind the game state
+    shownHealth?: Record<string, number> | null;
+    shownPoints?: Record<string, number> | null;
+    shownRound?: number | null;
+
+    // The human's last shot, drawn as a dotted line
+    lastShotPath?: Phaser.GameObjects.Graphics | null;
+    lastShotFrom?: { x: number; y: number } | null;
+
+    // Teleporting
+    teleportMarker?: TurretContainer | null; // Shows where the human will land
     activeBaseSelectionCleanup?: (() => void) | null;
-    
-    // Callback functions
+    enterTeleportMode?: () => boolean;
+    exitTeleportMode?: () => boolean;
+    isTeleportMode?: () => boolean;
+
+    // Camera and input
+    cameraControls?: any;
     onShoot?: (turret: TurretContainer, shootData: { angle: number; power: number }) => void;
     startPlayerAiming?: (isKeyboardMode: boolean) => boolean;
     stopAimingAndShoot?: (isKeyboardMode: boolean) => void;
-    handleTurnTimeout?: () => void;
-  // Unified turn progression helper
-  progressTurn?: (reason: 'timeout' | 'projectile' | 'teleport' | 'manual', opts?: { delayMs?: number }) => void;
   }
 }
 

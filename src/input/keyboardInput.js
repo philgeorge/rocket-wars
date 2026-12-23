@@ -19,7 +19,7 @@ import { getFrameScale } from '../frameTime.js';
 
 /**
  * Setup keyboard input handling for the game scene
- * @param {Phaser.Scene & {turrets?: any[], currentPlayerTurret?: any, gameState?: any, gameEnded?: boolean, cameraControls?: any, onShoot?: Function, startPlayerAiming?: Function, stopAimingAndShoot?: Function, enterTeleportMode?: Function, exitTeleportMode?: Function, isTeleportMode?: Function}} scene - The Phaser scene
+ * @param {Scene} scene - The Phaser scene
  * @param {Object} cameraControls - Camera controls object for coordination
  * @returns {KeyboardInputHandler} Keyboard input handler
  */
@@ -74,7 +74,7 @@ export function setupKeyboardInput(scene, cameraControls) {
     
     /**
      * Handle keyboard input updates
-     * @param {Phaser.Scene & {cameraControls?: any, currentPlayerTurret?: any, gameState?: any, turrets?: any[], gameEnded?: boolean, onShoot?: Function, startPlayerAiming?: Function, stopAimingAndShoot?: Function, enterTeleportMode?: Function, exitTeleportMode?: Function, isTeleportMode?: Function}} scene - The Phaser scene
+     * @param {Scene} scene - The Phaser scene
      */
     const updateKeyboardInput = (scene) => {
         // Handle Enter key for keyboard aiming
@@ -192,7 +192,7 @@ export function setupKeyboardInput(scene, cameraControls) {
 
 /**
  * Handle keyboard aiming controls
- * @param {Phaser.Scene & {currentPlayerTurret?: any}} scene - The Phaser scene
+ * @param {Scene} scene - The Phaser scene
  * @param {Phaser.Types.Input.Keyboard.CursorKeys} cursors - Arrow key controls
  * @param {Object} wasd - WASD key controls
  * @param {(name: string) => number} pressCount - How many times a direction was pressed since the last frame

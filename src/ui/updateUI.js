@@ -6,7 +6,7 @@ import { canHumanAct } from '../humanPlayer.js';
 /**
  * Update environment panel (display + teleport button) and player stats panel.
  * Uses defensive optional chaining to avoid errors if panels not yet created.
- * @param {any} scene - The game scene
+ * @param {Scene} scene - The game scene
  * @param {any} gameState
  * @param {{updateEnvironment?: boolean, updatePlayers?: boolean, updateTeleport?: boolean}} [opts]
  */

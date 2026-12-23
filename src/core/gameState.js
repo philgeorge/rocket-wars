@@ -27,7 +27,7 @@ function maxWindFor(variation) {
  * @param {number} [config.difficulty=3] - Game difficulty, 1 to 5
  * @param {Array<{kind: 'human'|'cpu', name: string, level?: number}>} [config.players] - Who plays, in player order
  * @param {import('./random.js').RandomSource} [random=Math.random] - Random source for the starting wind
- * @returns {Record<string, any>} Game state
+ * @returns {GameState} Game state
  */
 export function createGameState(config = {}, random = Math.random) {
     const windVariation = config.windVariation ?? 50;

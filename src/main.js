@@ -159,7 +159,7 @@ function preload() {
 
 /**
  * The human fired: lock in the shot for this round. It flies during the resolution.
- * @param {any} scene - The Phaser scene
+ * @param {Scene} scene - The Phaser scene
  * @param {any} turret - The turret that fired
  * @param {{angle: number, power: number}} shootData - Angle (radians) and power
  */
@@ -170,7 +170,7 @@ function shootFromTurret(scene, turret, shootData) {
 
 /**
  * Create the game scene
- * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, terrain: any, landscapeGraphics: any, gameState: any, ui: any, cameraControls: any}}
+ * @this {Scene}
  */
 function create() {
     // Set up world bounds (camera and physics)
@@ -273,7 +273,7 @@ function create() {
  * Update the game scene
  * @param {number} time - Current game time in ms
  * @param {number} delta - Milliseconds since the previous frame
- * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, terrain: any, landscapeGraphics: any, gameState: any, ui: any, cameraControls: any, gameEnded?: boolean}}
+ * @this {Scene}
  */
 function update(time, delta) {
     // Record frame timing so per-frame tuning behaves the same at any refresh rate

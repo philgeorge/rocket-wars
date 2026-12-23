@@ -18,7 +18,7 @@ import { getFrameScale, scaleFactor } from '../frameTime.js';
 
 /**
  * Setup mouse and touch input handling for the game scene
- * @param {Phaser.Scene & {turrets?: any[], currentPlayerTurret?: any, gameState?: any, cameraControls?: any, onShoot?: Function, startPlayerAiming?: Function, stopAimingAndShoot?: Function}} scene - The Phaser scene
+ * @param {Scene} scene - The Phaser scene
  * @param {Function} startPlayerAiming - Function to start player aiming
  * @param {Function} stopAimingAndShoot - Function to stop aiming and shoot
  * @returns {MouseInputHandler} Mouse input handler

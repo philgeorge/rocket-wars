@@ -18,6 +18,7 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 - The rest of `src/`: Phaser scene, drawing, input, UI and turn flow. Calls `src/core` for the rules. Follow Phaser conventions here: the camera for scrolling the world, world coordinates (`pointer.worldX`) for game logic, Phaser input events rather than DOM listeners, Phaser's clock and tweens.
 - Make gameplay frame-rate independent: scale per-frame changes with `src/frameTime.js` rather than assuming 60fps.
 - Log through `src/logger.js` (`trace`, `info`, `warn`, `error`), not `console`.
+- Type the game scene as `Scene` and the UI scene as `UiScene`, both defined in `types.d.ts`. When you add a field to either, add it there too.
 - Style: 4-space indentation, JSDoc types on exported functions, plain functions rather than classes where practical. Reuse or extend existing helpers rather than duplicating them: search first.
 
 ## Gotchas

@@ -12,7 +12,7 @@ import { getTeamColorCSS } from '../constants.js';
  * @param {Phaser.Scene} scene - The UI scene
  * @param {Object} gameState - Game state object
  * @param {Array} playerData - Player data with names
- * @returns {Phaser.GameObjects.Container & {updateDisplay: Function, textElements: Object}}
+ * @returns {ResultsPanel}
  */
 export function createResultsPanel(scene, gameState, playerData = null) {
     // Survivors first, then by points
