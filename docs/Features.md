@@ -12,6 +12,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
+| [Animated results](features/AnimatedResults.md) | The player panel moves to the centre and becomes the results, counting health into points and re-ordering the players. |
 | [Separate UI scene](features/UiScene.md) | Draw the panels in their own Phaser scene so camera effects don't affect them. |
 | Sound effects | Optional launch and explosion sounds, with a mute button. |
 
@@ -22,7 +23,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | Online multiplayer | Play against other people through a server that runs the same core rules. |
 | Landscape power-ups | Shoot a shield or base repair placed on the landscape to win it, with some bonuses lasting the rest of the game. |
 | Special weapons | Limited-use rocket types, such as a heavy rocket or a cluster that splits in flight. |
-| Scoring and personal bests | Points for damage dealt and for base health left at the end, with best scores saved. |
+| Personal bests | Save your best scores between games. |
 | Opponent ladder | A series of games against tougher and tougher CPU players. |
 | CPU personality | CPU players that teleport under fire, hold grudges and taunt in character. |
 | Daily challenge | The same landscape and opponents for everyone each day. |
@@ -45,10 +46,11 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | [Keyboard controls and instructions](features/Accessibility.md) | Choose a base, aim and fire with the keyboard, with on-screen help. |
 | Projectile flight | Rockets affected by gravity and wind, landing in the same place at any frame rate. |
 | Generated landscapes | Random flat stretches and mountains, with the world sized to how far a shot can reach. |
-| Damage and explosions | Direct hits and near misses do damage based on accuracy and speed. |
+| Damage and explosions | Direct hits and near misses do damage based on accuracy and speed, and turrets crack and lose chunks as it adds up. |
 | Aiming aids | A tooltip while aiming, and a dotted line showing where your last shot went. |
 | Mobile support | Touch controls, compact panels and a camera that follows each shot. |
-| Results table | Players ranked by remaining health at the end of the game. |
+| [Points scoring](features/Scoring.md) | Score for damage to others, more for long shots, plus bonuses for kills and for surviving. |
+| Results table | Survivors first, then destroyed players, each ranked by points. |
 
 ## Discarded
 

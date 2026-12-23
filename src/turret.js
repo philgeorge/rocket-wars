@@ -33,11 +33,12 @@ export function createGunTurret(scene, x, y, team = 'player1') {
     
     // Create the base (flat-bottomed platform)  
     const base = scene.add.graphics();
-    drawTurretBase(base, darkerColor, 1, color, 100);
     
     // Create the turret body (smaller circle on top)
     const turretBody = scene.add.graphics();
-    drawTurretBody(turretBody, darkerColor, 1, color, 100);
+    
+    // Cracks from damage, over the base and body but under the barrel
+    const cracks = scene.add.graphics();
     
     // Create the gun barrel (rectangle that will rotate)
     const barrel = scene.add.graphics();
@@ -51,12 +52,14 @@ export function createGunTurret(scene, x, y, team = 'player1') {
     barrel.y = -5;
     
     // Add all parts to the container
-    turret.add([base, turretBody, barrel]);
+    turret.add([base, turretBody, cracks, barrel]);
     
     turret.base = base;
     turret.turretBody = turretBody;
+    turret.cracks = cracks;
     turret.barrel = barrel;
     turret.team = team;
+    drawTurret(turret, darkerColor, color, 100);
     
     // Make the turret interactive (this works even with pointer-events: none on canvas)
     turret.setInteractive(new Phaser.Geom.Circle(0, 0, 30), Phaser.Geom.Circle.Contains);
@@ -402,20 +405,9 @@ export function createGunTurret(scene, x, y, team = 'player1') {
         };
     };
     
-    // Method to update health visual indicator
-    turret.updateHealthDisplay = function(healthPercent) {
-        // Clamp health percentage to 0-100 range
-        const clampedHealth = Math.max(0, Math.min(100, healthPercent));
-        
-        trace(`🎯 Updating turret health display: ${clampedHealth}% (team: ${this.team})`);
-        trace(`🎯 Before redraw - base exists: ${!!this.base}, body exists: ${!!this.turretBody}`);
-        trace(`🎯 Colors - darkerColor: ${darkerColor.toString(16)}, color: ${color.toString(16)}`);
-        
-        // Redraw base and turret body with vertical fill based on health
-        drawTurretBase(this.base, darkerColor, 1, color, clampedHealth);
-        drawTurretBody(this.turretBody, darkerColor, 1, color, clampedHealth);
-        
-        trace(`🎯 After redraw - health display updated for ${this.team}`);
+    // Method to show the damage taken, for a health of 0 to 100
+    turret.updateHealthDisplay = function(health) {
+        drawTurret(/** @type {TurretContainer} */ (this), darkerColor, color, Math.max(0, Math.min(100, health)));
     };
 
     // Method to start keyboard aiming
@@ -448,140 +440,105 @@ export function createGunTurret(scene, x, y, team = 'player1') {
     return turret;
 }
 
+/** Shape of the base, in pixels from the turret's centre: a dome on a box. */
+const BASE_RADIUS = 20;
+const BASE_BOTTOM = 20;
+
+/** Chunks that can break off the base's edge: the notch each leaves, going clockwise. */
+const CHUNKS = {
+    leftWall: [[-20, 13], [-14, 10], [-16, 4], [-20, 1]],
+    leftShoulder: [[-18, -8.7], [-13, -9], [-14, -14], [-9, -13], [-8, -18.3]],
+    rightShoulder: [[8, -18.3], [9, -13], [13, -14], [14, -9], [18, -8.7]],
+    rightWall: [[20, 2], [14, 6], [17, 11], [20, 13]]
+};
+
+/** The order chunks break off in, which starts from a different one for each player. */
+const CHUNK_ORDER = ['rightShoulder', 'leftWall', 'leftShoulder', 'rightWall'];
+
+/** Health at which each chunk breaks off. The last goes when the turret is destroyed. */
+const CHUNK_HEALTH = [65, 40, 20, 0];
+
+/** Cracks that can appear, clear of the notches the chunks leave. */
+const CRACKS = [
+    [[-20, 16], [-14, 15], [-11, 18], [-5, 15]],
+    [[-7, -14.5], [-3, -9], [-6, -5], [-2, 0]],
+    [[20, -2], [15, 0], [13, 3], [9, 9]],
+    [[2, 20], [0, 14], [4, 11], [1, 8]],
+    [[11, -1], [6, -2], [5, 3], [0, 5]],
+    [[20, 16], [13, 14], [10, 17], [5, 13]],
+    [[-20, -2], [-15, 0], [-12, 6], [-7, 8]]
+];
+
 /**
- * Draw the turret base shape with specified fill and outline
- * @param {Phaser.GameObjects.Graphics} graphics - The graphics object to draw on
- * @param {number} fillColor - The fill color
- * @param {number} fillAlpha - The fill alpha (0.0-1.0)
- * @param {number} outlineColor - The outline color
- * @param {number} [healthPercent=100] - Health percentage (0-100) for segmented health bars
+ * Draw a turret with the damage it has taken: the first hit cracks it, then more cracks appear
+ * and chunks break off its edge as its health falls.
+ * @param {TurretContainer} turret
+ * @param {number} fillColor
+ * @param {number} outlineColor
+ * @param {number} health - 0 to 100
  */
-function drawTurretBase(graphics, fillColor, fillAlpha, outlineColor, healthPercent = 100) {
-    graphics.clear();
-    
-    trace(`🏗️ Drawing turret base with health: ${healthPercent}%`);
-    
-    // Fill the base shape
-    graphics.fillStyle(fillColor, fillAlpha);
-    
-    // Always fill the semicircular top completely
-    graphics.beginPath();
-    graphics.arc(0, 0, 20, -Math.PI, 0, false);
-    graphics.lineTo(-20, 0);
-    graphics.closePath();
-    graphics.fillPath();
-    
-    // Draw segmented health bars in the rectangular bottom portion
-    const numSegments = 5;
-    const segmentWidth = 6; // Width of each health bar segment
-    const segmentHeight = 12; // Height of each health bar segment
-    const segmentSpacing = 2; // Space between segments
-    const totalWidth = (numSegments * segmentWidth) + ((numSegments - 1) * segmentSpacing);
-    const startX = -totalWidth / 2; // Center the segments horizontally
-    const segmentY = 4; // Position segments in the middle of the rectangle (y=0 to y=20)
-    
-    // Calculate how many segments to show based on health percentage
-    let activeSegments = 0;
-    if (healthPercent > 0) {
-        if (healthPercent <= 25) activeSegments = 1;
-        else if (healthPercent <= 50) activeSegments = 2;
-        else if (healthPercent <= 75) activeSegments = 3;
-        else if (healthPercent < 100) activeSegments = 4;
-        else activeSegments = 5;
+function drawTurret(turret, fillColor, outlineColor, health) {
+    /** Cracks are nearly black, to show on every team colour. */
+    const CRACK_COLOR = 0x0d1520;
+
+    // Each player's damage appears in a different order, so damaged turrets don't look alike
+    const playerNumber = Number(turret.team.replace('player', '')) || 1;
+    const lost = new Set(CHUNK_HEALTH.filter(limit => health <= limit)
+        .map((_, i) => CHUNK_ORDER[(playerNumber + i) % CHUNK_ORDER.length]));
+    const crackCount = Math.ceil((1 - health / 100) * CRACKS.length);
+
+    const outline = baseOutline(lost);
+    turret.base.clear();
+    turret.base.fillStyle(fillColor, 1);
+    turret.base.fillPoints(outline, true);
+    turret.base.lineStyle(3, outlineColor, 1);
+    turret.base.strokePoints(outline, true, true);
+
+    turret.turretBody.clear();
+    turret.turretBody.fillStyle(fillColor, 1);
+    turret.turretBody.fillCircle(0, -5, 12);
+    turret.turretBody.lineStyle(2, outlineColor, 1);
+    turret.turretBody.strokeCircle(0, -5, 12);
+
+    turret.cracks.clear();
+    turret.cracks.lineStyle(1.5, CRACK_COLOR, 0.9);
+    for (let i = 0; i < crackCount; i++) {
+        // Steps of 3 spread the cracks around the turret
+        turret.cracks.strokePoints(toPoints(CRACKS[(playerNumber + i * 3) % CRACKS.length]));
     }
-    
-    trace(`🏗️ Health segments: ${activeSegments}/${numSegments} (${healthPercent}%)`);
-    
-    // Draw each segment
-    for (let i = 0; i < numSegments; i++) {
-        const segmentX = startX + (i * (segmentWidth + segmentSpacing));
-        
-        if (i < activeSegments) {
-            // Active segment - fill with team color
-            graphics.fillStyle(fillColor, fillAlpha);
-            graphics.fillRect(segmentX, segmentY, segmentWidth, segmentHeight);
-        } else {
-            // Inactive segment - draw empty outline
-            graphics.lineStyle(1, outlineColor, 0.3);
-            graphics.strokeRect(segmentX, segmentY, segmentWidth, segmentHeight);
-        }
-    }
-    
-    // Draw the outline (always full outline)
-    graphics.lineStyle(3, outlineColor, 1);
-    graphics.beginPath();
-    graphics.arc(0, 0, 20, -Math.PI, 0, false);
-    graphics.lineTo(-20, 0);
-    graphics.lineTo(-20, 20);
-    graphics.lineTo(20, 20);
-    graphics.lineTo(20, 0);
-    graphics.closePath();
-    graphics.strokePath();
 }
 
 /**
- * Draw the turret body circle with specified fill and outline
- * @param {Phaser.GameObjects.Graphics} graphics - The graphics object to draw on
- * @param {number} fillColor - The fill color
- * @param {number} fillAlpha - The fill alpha (0.0-1.0)
- * @param {number} outlineColor - The outline color
- * @param {number} [healthPercent=100] - Health percentage (0-100) for vertical fill
+ * The outline of the base, clockwise from its bottom left corner, with notches for lost chunks.
+ * @param {Set<string>} lost - Keys of CHUNKS
+ * @returns {Phaser.Math.Vector2[]}
  */
-function drawTurretBody(graphics, fillColor, fillAlpha, outlineColor, healthPercent = 100) {
-    graphics.clear();
-    
-    trace(`🏗️ Drawing turret body with health: ${healthPercent}%`);
-    
-    // Fill the turret body circle with health-based vertical fill
-    graphics.fillStyle(fillColor, fillAlpha);
-    
-    if (healthPercent > 0) {
-        // Calculate fill height for the circle (diameter is 24, radius is 12)
-        const circleRadius = 12;
-        const circleCenterY = -5;
-        const circleBottom = circleCenterY + circleRadius; // 7
-        const totalHeight = circleRadius * 2; // 24
-        
-        const fillHeight = (healthPercent / 100) * totalHeight;
-        const fillTop = circleBottom - fillHeight; // Start from bottom, work up
-        
-        trace(`🏗️ Body fill calculation: fillHeight=${fillHeight}, fillTop=${fillTop}, totalHeight=${totalHeight}`);
-        
-        // Draw a partial circle fill from bottom up
-        if (fillHeight >= totalHeight) {
-            // Full circle
-            trace(`🏗️ Drawing full circle`);
-            graphics.fillCircle(0, circleCenterY, circleRadius);
-        } else {
-            // Partial circle - draw a custom path
-            trace(`🏗️ Drawing partial circle`);
-            // Calculate the angle where the fill line intersects the circle
-            const yOffset = fillTop - circleCenterY; // Distance from center to fill line
-            
-            if (yOffset < circleRadius) {
-                // Calculate intersection points
-                const angle = Math.acos(Math.max(-1, Math.min(1, yOffset / circleRadius)));
-                const x1 = -Math.sin(angle) * circleRadius;
-                const x2 = Math.sin(angle) * circleRadius;
-                
-                trace(`🏗️ Circle intersection: yOffset=${yOffset}, angle=${angle}, x1=${x1}, x2=${x2}`);
-                
-                // Draw the filled portion
-                graphics.beginPath();
-                graphics.arc(0, circleCenterY, circleRadius, Math.PI - angle, angle, false);
-                graphics.lineTo(x1, fillTop);
-                graphics.lineTo(x2, fillTop);
-                graphics.closePath();
-                graphics.fillPath();
-            } else {
-                trace(`🏗️ Fill line above circle, no fill`);
-            }
+function baseOutline(lost) {
+    /** Angle between points around the dome, in degrees. */
+    const ARC_STEP = 6;
+
+    const points = [[-BASE_RADIUS, BASE_BOTTOM]];
+    if (lost.has('leftWall')) points.push(...CHUNKS.leftWall);
+    for (let degrees = 180; degrees <= 360; degrees += ARC_STEP) {
+        const angle = Phaser.Math.DegToRad(degrees);
+        const x = Math.cos(angle) * BASE_RADIUS;
+        // A notch replaces the part of the dome between its ends
+        const side = x < 0 ? 'leftShoulder' : 'rightShoulder';
+        if (lost.has(side) && Math.abs(x) >= 8 && Math.abs(x) <= 18) {
+            if (!points.includes(CHUNKS[side][0])) points.push(...CHUNKS[side]);
+            continue;
         }
-    } else {
-        trace(`🏗️ No health remaining, no body fill`);
+        points.push([x, Math.sin(angle) * BASE_RADIUS]);
     }
-    
-    // Draw the outline (always full circle outline)
-    graphics.lineStyle(2, outlineColor, 1);
-    graphics.strokeCircle(0, -5, 12);
+    if (lost.has('rightWall')) points.push(...CHUNKS.rightWall);
+    points.push([BASE_RADIUS, BASE_BOTTOM]);
+    return toPoints(points);
+}
+
+/**
+ * @param {number[][]} pairs - [x, y] pairs
+ * @returns {Phaser.Math.Vector2[]}
+ */
+function toPoints(pairs) {
+    return pairs.map(([x, y]) => new Phaser.Math.Vector2(x, y));
 }

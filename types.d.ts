@@ -15,6 +15,7 @@ declare global {
   
   interface PlayerState {
     health: number; // Player health (0-100)
+    points: number; // Points scored so far (see src/core/scoring.js)
     kills: number; // Number of kills
     deaths: number; // Number of deaths
     slot?: number | null; // Base slot (null if eliminated or not placed)
@@ -81,6 +82,7 @@ declare global {
     // Turret component references
     base: Phaser.GameObjects.Graphics;
     turretBody: Phaser.GameObjects.Graphics;
+    cracks: Phaser.GameObjects.Graphics;
     barrel: Phaser.GameObjects.Graphics;
     team: string;
     

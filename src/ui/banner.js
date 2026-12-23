@@ -1,10 +1,11 @@
 // banner.js
-// A one-line message centred across the screen, such as the skip hint or a round summary.
+// A short message centred across the screen, such as the skip hint or a round summary.
 
 import { createBasePanel } from './panelFactory.js';
 
 /**
- * Show a one-line banner, fixed on screen.
+ * Show a banner of one or more short lines, fixed on screen. The text shrinks a little on narrow
+ * screens to keep each line whole, and wraps only if that isn't enough.
  * @param {Phaser.Scene} scene
  * @param {string} message
  * @param {'top'|'bottom'} position - Upper third of the screen, or near the bottom
@@ -14,13 +15,20 @@ import { createBasePanel } from './panelFactory.js';
 export function showBanner(scene, message, position, durationMs = undefined) {
     const panel = createBasePanel(scene);
     const padding = 10;
+    /** Font sizes to try, in rem, largest first. */
+    const fontSizes = position === 'top' ? [1.1, 1, 0.9, 0.8] : [0.9, 0.8];
+    const maxTextWidth = Math.min(560, scene.cameras.main.width - 60);
     const text = scene.add.text(padding, padding - 2, message, {
-        fontSize: position === 'top' ? '1.1rem' : '0.9rem',
+        fontSize: `${fontSizes[0]}rem`,
         fontStyle: 'bold',
         color: position === 'top' ? '#ffffff' : '#aaaaaa',
-        align: 'center',
-        wordWrap: { width: Math.min(560, scene.cameras.main.width - 60) }
+        align: 'center'
     });
+    for (const size of fontSizes.slice(1)) {
+        if (text.width <= maxTextWidth) break;
+        text.setFontSize(`${size}rem`);
+    }
+    text.setWordWrapWidth(maxTextWidth);
     panel.add(text);
     const width = text.width + padding * 2;
     const height = text.height + padding * 2 - 4;

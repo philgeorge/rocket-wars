@@ -43,7 +43,7 @@ describe('createGameState', () => {
         const state = createGameState({ numPlayers: 4 });
         assert.deepEqual(state.playersAlive, [1, 2, 3, 4]);
         for (let i = 1; i <= 4; i++) {
-            assert.deepEqual(state[`player${i}`], { health: 100, kills: 0, deaths: 0, turret: null });
+            assert.deepEqual(state[`player${i}`], { health: 100, points: 0, kills: 0, deaths: 0, turret: null });
         }
     });
     it('records who plays, the difficulty and the planning time', () => {
@@ -98,19 +98,31 @@ describe('getRankedPlayers', () => {
     const state = {
         numPlayers: 3,
         playersAlive: [1, 3],
-        player1: { health: 40, kills: 1, deaths: 0 },
-        player2: { health: 0, kills: 2, deaths: 1 },
-        player3: { health: 75, kills: 0, deaths: 0 }
+        player1: { health: 40, points: 50, kills: 1, deaths: 0 },
+        player2: { health: 0, points: 200, kills: 2, deaths: 1 },
+        player3: { health: 75, points: 10, kills: 0, deaths: 0 }
     };
-    it('puts survivors first, then sorts by health', () => {
-        assert.deepEqual(getRankedPlayers(state).map(p => p.number), [3, 1, 2]);
+    it('puts survivors first, then sorts by points, with a quarter of survivors\' health added', () => {
+        // 50 + 10, 10 + 18.75 rounded, and 200 for the destroyed player
+        assert.deepEqual(getRankedPlayers(state).map(p => [p.number, p.points]), [[1, 60], [3, 29], [2, 200]]);
+    });
+    it('orders destroyed players by points, and splits equal points by health', () => {
+        const others = {
+            numPlayers: 4,
+            playersAlive: [3, 4],
+            player1: { health: 0, points: 5 },
+            player2: { health: 0, points: 30 },
+            player3: { health: 20, points: 30 },
+            player4: { health: 60, points: 20 }
+        };
+        assert.deepEqual(getRankedPlayers(others).map(p => p.number), [4, 3, 2, 1]);
     });
     it('uses setup names in capitals, or a default name', () => {
         const ranked = getRankedPlayers(state, [{ name: 'Ana' }, {}, { name: 'kim' }]);
-        assert.deepEqual(ranked.map(p => p.name), ['KIM', 'ANA', 'PLAYER 2']);
+        assert.deepEqual(ranked.map(p => p.name), ['ANA', 'KIM', 'PLAYER 2']);
     });
     it('reports kills, deaths and whether each player survived', () => {
         const loser = getRankedPlayers(state)[2];
-        assert.deepEqual(loser, { number: 2, name: 'PLAYER 2', health: 0, isAlive: false, kills: 2, deaths: 1 });
+        assert.deepEqual(loser, { number: 2, name: 'PLAYER 2', health: 0, isAlive: false, points: 200, kills: 2, deaths: 1 });
     });
 });

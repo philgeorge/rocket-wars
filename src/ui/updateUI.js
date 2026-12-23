@@ -16,8 +16,8 @@ export function updateGameUI(scene, gameState, opts = {}) {
         scene.environmentPanel?.updateDisplay?.(gameState, scene.time?.now, scene.shownRound);
     }
     if (updatePlayers) {
-        // During a round's playback, health shows as each hit lands rather than the final result
-        scene.playerStatsPanel?.updateDisplay?.(gameState, scene.shownHealth);
+        // During a round's playback, health and points change as each hit lands, rather than showing the final result
+        scene.playerStatsPanel?.updateDisplay?.(gameState, scene.shownHealth, scene.shownPoints);
     }
     if (updateTeleport) {
         scene.environmentPanel?.updateTeleportButton?.(gameState, scene);

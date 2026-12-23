@@ -25,6 +25,11 @@ export function handleGameEnd(scene, reason) {
         hideAimingInstructionsPanel(scene.aimingInstructionsPanel);
     }
     
+    // The player panel shows final points, survival bonus included, so it matches the results
+    const ranked = getRankedPlayers(scene.gameState, scene.playerData);
+    scene.playerStatsPanel?.updateDisplay?.(scene.gameState, null,
+        Object.fromEntries(ranked.map(player => [`player${player.number}`, player.points])));
+    
     // Create and show results panel
     scene.resultsPanel = createResultsPanel(scene, scene.gameState, scene.playerData);
     positionResultsPanel(scene.resultsPanel, scene.cameras.main.width, scene.cameras.main.height);
@@ -33,7 +38,7 @@ export function handleGameEnd(scene, reason) {
     setupResultsPanelRestart(scene);
     
     // Focus camera on the winner (first player in results)
-    const winner = getRankedPlayers(scene.gameState, scene.playerData)[0];
+    const winner = ranked[0];
     if (winner && scene.turrets) {
         const winnerTurret = scene.turrets.find(turret => turret.team === `player${winner.number}`);
         if (winnerTurret) {

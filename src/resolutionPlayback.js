@@ -5,6 +5,7 @@
 // lands. A key press or tap skips to the end of the round. Nothing here
 // decides anything: the outcome is already known.
 
+import { isLongShot } from './core/scoring.js';
 import { STEP_SECONDS } from './core/trajectory.js';
 import { finishGroundMoves, moveGround, GROUND_MOVE_MS } from './landscape.js';
 import { createProjectile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
@@ -470,11 +471,15 @@ function playEffects(playback, effects) {
                 const delay = event.cause === 'fall' ? GROUND_MOVE_MS : 0;
                 later(playback, delay, () => {
                     showHealth(scene, event.playerKey, event.health);
-                    if (!playback.skipped) showDamageNumber(scene, event.playerKey, event.amount);
+                    showPoints(scene, event.attackerKey, event.points);
+                    if (playback.skipped) return;
+                    showDamageNumber(scene, event.playerKey, event.amount);
+                    if (event.cause !== 'fall' && event.points > 0) showLongShot(scene, event.playerKey, event.multiplier);
                 });
                 break;
             }
             case 'eliminated': {
+                if (event.killerKey) showPoints(scene, event.killerKey, event.points);
                 const turret = turretOf(scene, event.playerKey);
                 if (!turret) break;
                 if (playback.skipped) {
@@ -497,7 +502,29 @@ function playEffects(playback, effects) {
 function showHealth(scene, playerKey, health) {
     if (scene.shownHealth) scene.shownHealth[playerKey] = health;
     turretOf(scene, playerKey)?.updateHealthDisplay?.(health);
-    scene.playerStatsPanel?.updateDisplay?.(scene.gameState, scene.shownHealth);
+    scene.playerStatsPanel?.updateDisplay?.(scene.gameState, scene.shownHealth, scene.shownPoints);
+}
+
+/**
+ * Add points to a player's score in the player panel.
+ * @param {any} scene
+ * @param {string} playerKey
+ * @param {number} points
+ */
+function showPoints(scene, playerKey, points) {
+    if (!scene.shownPoints || points === 0) return;
+    scene.shownPoints[playerKey] += points;
+    scene.playerStatsPanel?.updateDisplay?.(scene.gameState, scene.shownHealth, scene.shownPoints);
+}
+
+/**
+ * Announce a long shot over the turret it hit, such as "Long shot ×1.6".
+ * @param {any} scene
+ * @param {string} playerKey - The player who was hit
+ * @param {number} multiplier
+ */
+function showLongShot(scene, playerKey, multiplier) {
+    if (isLongShot(multiplier)) floatText(scene, playerKey, `Long shot ×${multiplier.toFixed(1)}`, '#ffd700', 55);
 }
 
 /**
@@ -507,25 +534,37 @@ function showHealth(scene, playerKey, health) {
  * @param {number} amount
  */
 function showDamageNumber(scene, playerKey, amount) {
-    /** Floating damage numbers: how far they rise and how long they last. */
-    const DAMAGE_NUMBER_RISE = 40;
-    const DAMAGE_NUMBER_MS = 1200;
+    const rounded = Math.round(amount);
+    if (rounded > 0) floatText(scene, playerKey, `−${rounded}`, '#ff4d4d', 30);
+}
+
+/**
+ * Text that floats up from a turret and fades.
+ * @param {any} scene
+ * @param {string} playerKey
+ * @param {string} message
+ * @param {string} color
+ * @param {number} above - How far above the turret's centre it starts, in pixels
+ */
+function floatText(scene, playerKey, message, color, above) {
+    /** How far the text rises and how long it lasts. */
+    const RISE = 40;
+    const DURATION_MS = 1200;
 
     const turret = turretOf(scene, playerKey);
-    const rounded = Math.round(amount);
-    if (!turret || rounded <= 0) return;
-    const text = scene.add.text(turret.x, turret.y - 30, `−${rounded}`, {
+    if (!turret) return;
+    const text = scene.add.text(turret.x, turret.y - above, message, {
         fontSize: '1.25rem',
         fontStyle: 'bold',
-        color: '#ff4d4d',
+        color,
         stroke: '#000000',
         strokeThickness: 4
     }).setOrigin(0.5, 1).setDepth(1000);
     scene.tweens.add({
         targets: text,
-        y: text.y - DAMAGE_NUMBER_RISE,
+        y: text.y - RISE,
         alpha: 0,
-        duration: DAMAGE_NUMBER_MS,
+        duration: DURATION_MS,
         ease: 'Cubic.easeOut',
         onComplete: () => text.destroy()
     });

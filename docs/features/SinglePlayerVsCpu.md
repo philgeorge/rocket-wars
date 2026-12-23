@@ -99,7 +99,7 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 
   Even a level 5 CPU never decides instantly, so the human always has time to aim. A quick human beats the weaker CPUs to the first shot, but can't count on firing before a strong one. CPU players don't see what anyone else has locked in.
 - While the human is still planning, each CPU shows as **Locked in** when its planned time arrives (on Phaser's clock).
-- The player panel shows each player's status after their health bar: **…** while planning, a green **✓** once locked in, and the row dimmed when destroyed. Marks rather than words keep each player to one short row on a phone.
+- The player panel shows each player's status through the colour of their points: grey while planning, bright green once locked in, and the row dimmed when destroyed. Marks rather than words keep each player to one short row on a phone.
 - **Planning ends as soon as the human locks in**, or when the planning timer runs out. CPUs still thinking at that moment lock in straight away, at every level, so the human never waits for them. A human who hasn't locked in by the time limit does nothing that round.
 - **Firing order still uses each CPU's planned time, not the moment it was cut short.** If the human locks in at 10 seconds and a CPU was planned for 18 seconds, the human fires first; a CPU planned for 7 seconds fires before the human. So ending planning early never changes who fires first, it only removes the wait. Online, the same works if each CPU's planned time is decided when the round starts.
 
@@ -110,7 +110,7 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 4. **Floating damage numbers** (such as "−24") appear over turrets as they're hit.
 5. Turret falls and collapses are applied after each impact, as today.
 6. **Every locked-in shot fires**, even if its player is destroyed by an earlier shot in the same resolution. Everyone committed at the same time, so it's fairest, and it allows dramatic last shots.
-7. At the end, a summary of up to three lines: who destroyed whom, then the biggest hits, for example "Hal🤖 destroyed Ava🤖" and "Pat hit Hal🤖 for 12". Lines about the human are always kept. It shows for 1 second plus 1 second per line, then the next round's planning starts.
+7. At the end, a summary of up to three lines: who destroyed whom, then the other hits, with the points earned, for example "Hal🤖 destroyed Ava🤖: +56 points" and "Pat hit Hal🤖 from distance: +18 points". Lines about the human are always kept. It shows for 1 second plus 1 second per line, then the next round's planning starts.
 
 Presentation:
 - The whole resolution is simulated up front when it starts, which is deterministic. Playback overlaps the shots: each launches when the one before is about halfway through its flight, and the camera follows one shot at a time, zooming out mid-flight and back in for the impact. The rules still resolve shots one at a time, so a later shot can occasionally be seen passing through terrain that an earlier one is about to remove.
@@ -185,7 +185,7 @@ The core functions take a random source, so these behaviours can be unit tested 
 3. **End of planning** (`shouldStartResolution(gameState, now)`): the human has locked in, or the planning time has run out. Any CPU not yet shown as locked in is locked in now, keeping its planned time as `lockedAt`.
 4. **Resolve** (`resolveRound(gameState, terrain)` in core): apply teleports, then simulate each shot in lock-in order (including shots from players destroyed earlier in the round) with its damage, kills and terrain changes. Returns a timeline of events (teleports, flights, impacts, damage, falls, eliminations) for the scene to play back.
 5. **Play back** the timeline in the scene, as described in Resolution Phase.
-6. **After the round**: remove players destroyed during the round, then check for the end of the game, otherwise start the next round. The game ends when the human has been destroyed, when one player is left, or after the last round (`shouldGameEnd`, extended for the human). The results table ranks players by their remaining health, as today, so when the human is destroyed the CPUs still standing are ranked by the health they have left.
+6. **After the round**: remove players destroyed during the round, then check for the end of the game, otherwise start the next round. The game ends when the human has been destroyed, when one player is left, or after the last round (`shouldGameEnd`, extended for the human). The results table ranks survivors first, then destroyed players, each by points (see [Scoring.md](Scoring.md)).
 
 Computing the whole round in core and playing back its timeline keeps the rules and the presentation separate. It's also exactly what a server would do online: compute the timeline once and send it to every player.
 
@@ -222,7 +222,7 @@ Computing the whole round in core and playing back its timeline keeps the rules 
 Settled before building (previously open questions):
 1. **Resolution order**: lock-in order. Each CPU's planned lock-in time falls in a window that depends on its level (20% to 50% of the planning time at level 5, up to 60% to 95% at level 1). Planning ends as soon as the human locks in, and CPUs still thinking keep their planned time for the firing order.
 2. **Shots from players destroyed earlier in the same resolution**: still fire.
-3. **When the human is destroyed**: the game ends after that round, and the results table ranks everyone by their remaining health.
+3. **When the human is destroyed**: the game ends after that round, and the results table ranks survivors first, then destroyed players, each by points.
 
 ## Risks
 | Risk | Impact | Mitigation |

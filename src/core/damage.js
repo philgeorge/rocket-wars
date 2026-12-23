@@ -133,7 +133,7 @@ export function blastDamage(x, y, radius, turrets) {
  * @param {string} playerKey - Player taking damage, e.g. 'player3'
  * @param {number} damage - Damage amount (0-100)
  * @param {string|null} [attackerKey=null] - Player whose shot caused the damage, if any. Gets the
- *   kill credit when this damage is fatal. Null for fall damage, and no kill is
+ *   kill credit when this damage is fatal. Null for none, and no kill is
  *   credited when players destroy themselves.
  */
 export function applyDamage(gameState, playerKey, damage, attackerKey = null) {

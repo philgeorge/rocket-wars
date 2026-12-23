@@ -9,6 +9,7 @@ import { applyDamage, blastDamage, craterRadius, directHitDamage, explosionRadiu
 import { updateWind } from './gameState.js';
 import { flightConditions, simulateShot } from './trajectory.js';
 import { digCrater, fallDamage, groundChange, groundYAt, isSlotFree, levelPad, turretPositionForSlot } from './terrain.js';
+import { isLongShot, KILL_POINTS, longShotMultiplier } from './scoring.js';
 import { chooseCpuAction, plannedLockInTime } from './cpu.js';
 import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurret, playerKeyOf, roundWorld } from './players.js';
 
@@ -39,9 +40,11 @@ import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurr
  *       endX: number, endY: number, speed: number, duration: number, hitPlayerKey: string|null, path: Array<{x: number, y: number}> }
  *   | { type: 'explosion', playerKey: string, kind: 'terrain'|'turret', x: number, y: number, radius: number }
  *   | { type: 'terrain' } & import('./terrain.js').GroundChange
- *   | { type: 'damage', playerKey: string, attackerKey: string|null, cause: 'direct'|'blast'|'fall', amount: number, health: number }
+ *   | { type: 'damage', playerKey: string, attackerKey: string|null, cause: 'direct'|'blast'|'fall', amount: number, health: number,
+ *       points: number, multiplier: number }
  *   | { type: 'fall', playerKey: string, fromY: number, toY: number }
- *   | { type: 'eliminated', playerKey: string, killerKey: string|null }} RoundEvent
+ *   | { type: 'eliminated', playerKey: string, killerKey: string|null, points: number }} RoundEvent
+ *   points: what the attacker or killer scores for it; multiplier: the long shot multiplier in those points
  */
 
 /**
@@ -170,7 +173,10 @@ export function shouldStartResolution(gameState, now) {
  * order), each against the terrain as earlier shots left it. Shots from players destroyed
  * earlier in the round still fire.
  *
- * Changes gameState (health, kills, deaths, turret positions) and the terrain to how they
+ * Players score points for damage to others, including from falls their shots cause (see
+ * scoring.js).
+ *
+ * Changes gameState (health, points, kills, deaths, turret positions) and the terrain to how they
  * are after the round. Pass copies if the scene still needs the state from before the round
  * to play back the timeline. Destroyed players stay in playersAlive: endRound removes them.
  * @param {Record<string, any>} gameState
@@ -229,21 +235,25 @@ export function resolveRound(gameState, terrain) {
 
         /** @type {Record<string, string|null>} */
         const fatalBy = {};
-        const hurt = (victimKey, amount, cause, attackerKey) => {
+        const hurt = (victimKey, amount, cause) => {
             const victim = gameState[victimKey];
             if (!(victim.health > 0)) return;
             const before = victim.health;
-            applyDamage(gameState, victimKey, amount, attackerKey);
-            events.push({ type: 'damage', playerKey: victimKey, attackerKey, cause, amount: before - victim.health, health: victim.health });
-            if (victim.health <= 0) fatalBy[victimKey] = attackerKey && attackerKey !== victimKey ? attackerKey : null;
+            applyDamage(gameState, victimKey, amount, key);
+            const done = before - victim.health;
+            const multiplier = longShotMultiplier(Math.abs(victim.turret.slot - shooter.slot));
+            const points = victimKey === key ? 0 : Math.round(done * multiplier);
+            gameState[key].points += points;
+            events.push({ type: 'damage', playerKey: victimKey, attackerKey: key, cause, amount: done, health: victim.health, points, multiplier });
+            if (victim.health <= 0) fatalBy[victimKey] = victimKey === key ? null : key;
         };
 
         if (kind === 'turret' && hitPlayerKey) {
-            hurt(hitPlayerKey, directHitDamage(outcome.distance ?? 0, velocityFactor(outcome.speed)), 'direct', key);
+            hurt(hitPlayerKey, directHitDamage(outcome.distance ?? 0, velocityFactor(outcome.speed)), 'direct');
         }
         const others = turrets.filter(t => t !== outcome.turret);
         for (const { turret, damage } of blastDamage(outcome.x, outcome.y, radius, others)) {
-            hurt(keyOfTurret.get(turret), damage, 'blast', key);
+            hurt(keyOfTurret.get(turret), damage, 'blast');
         }
 
         // Dig the crater. A direct hit lands above the ground, so its crater goes in the ground below
@@ -263,13 +273,16 @@ export function resolveRound(gameState, terrain) {
             const damage = turret === outcome.turret ? 0 : fallDamage(y - turret.y);
             events.push({ type: 'fall', playerKey: victimKey, fromY: turret.y, toY: y });
             turret.y = y;
-            if (damage > 0) hurt(victimKey, damage, 'fall', null);
+            if (damage > 0) hurt(victimKey, damage, 'fall');
         }
 
         for (const victimKey of playerOrder) {
             if (eliminated.has(victimKey) || gameState[victimKey].health > 0) continue;
             eliminated.add(victimKey);
-            events.push({ type: 'eliminated', playerKey: victimKey, killerKey: fatalBy[victimKey] ?? null });
+            const killerKey = fatalBy[victimKey] ?? null;
+            const points = killerKey ? KILL_POINTS : 0;
+            if (killerKey) gameState[killerKey].points += points;
+            events.push({ type: 'eliminated', playerKey: victimKey, killerKey, points });
         }
     }
 
@@ -302,42 +315,42 @@ export const SUMMARY_LINES = 3;
 
 /**
  * A short summary of a resolved round, one line per thing that happened: who destroyed whom
- * first, then the biggest total hits. Lines about the human player are always kept (up to the
+ * first, then other hits, each with the points earned and in order of points, and saying which
+ * were long shots. Lines about the human player are always kept (up to the
  * limit), so their own hits show even when others hit harder.
  * @param {RoundEvent[]} events
  * @param {(playerKey: string) => string} nameOf - Display name of a player
  * @param {string|null} [humanKey] - The human player, whose lines are always kept
- * @returns {string[]} For example ["Hal🤖 destroyed Ava🤖", "Pat hit Hal🤖 for 12"], or
- *   ["No hits this round"]
+ * @returns {string[]} For example ["Hal🤖 destroyed Ava🤖: +56 points", "Pat hit Hal🤖 from distance: +18 points"],
+ *   or ["No hits this round"]
  */
 export function roundSummary(events, nameOf, humanKey = null) {
-    /** @type {Array<{text: string, involves: string[]}>} In order of importance */
-    const lines = [];
-    const destroyedBy = new Map();
-    for (const event of events) {
-        if (event.type !== 'eliminated') continue;
-        destroyedBy.set(event.playerKey, event.killerKey);
-        lines.push(event.killerKey
-            ? { text: `${nameOf(event.killerKey)} destroyed ${nameOf(event.playerKey)}`, involves: [event.killerKey, event.playerKey] }
-            : { text: `${nameOf(event.playerKey)} was destroyed`, involves: [event.playerKey] });
-    }
-
-    // Total damage from each attacker to each player, biggest first. A hit by whoever then
-    // destroyed that player is already told by the destroyed line.
-    /** @type {Map<string, {attackerKey: string, victimKey: string, amount: number}>} */
+    // What each player did to each other player over the round. Hits and kills are always
+    // credited to the player whose shot it was, so a player with no killer destroyed themself.
+    /** @type {Map<string, {attackerKey: string, victimKey: string, points: number, destroyed: boolean, longShot: boolean}>} */
     const totals = new Map();
     for (const event of events) {
-        if (event.type !== 'damage' || !event.attackerKey) continue;
-        if (destroyedBy.get(event.playerKey) === event.attackerKey) continue;
-        const pair = `${event.attackerKey}>${event.playerKey}`;
-        const total = totals.get(pair) ?? { attackerKey: event.attackerKey, victimKey: event.playerKey, amount: 0 };
-        total.amount += event.amount;
+        if (event.type !== 'damage' && event.type !== 'eliminated') continue;
+        const victimKey = event.playerKey;
+        const attackerKey = (event.type === 'damage' ? event.attackerKey : event.killerKey) ?? victimKey;
+        const pair = `${attackerKey}>${victimKey}`;
+        const total = totals.get(pair) ?? { attackerKey, victimKey, points: 0, destroyed: false, longShot: false };
+        total.points += event.points;
+        if (event.type === 'eliminated') total.destroyed = true;
+        else if (isLongShot(event.multiplier)) total.longShot = true;
         totals.set(pair, total);
     }
-    for (const { attackerKey, victimKey, amount } of [...totals.values()].sort((a, b) => b.amount - a.amount)) {
-        const target = attackerKey === victimKey ? 'themself' : nameOf(victimKey);
-        lines.push({ text: `${nameOf(attackerKey)} hit ${target} for ${Math.round(amount)}`, involves: [attackerKey, victimKey] });
-    }
+
+    const lines = [...totals.values()]
+        .sort((a, b) => Number(b.destroyed) - Number(a.destroyed) || b.points - a.points)
+        .map(({ attackerKey, victimKey, points, destroyed, longShot }) => {
+            const target = attackerKey === victimKey ? 'themself' : nameOf(victimKey);
+            const earned = points === 0 ? 'no points' : points === 1 ? '+1 point' : `+${points} points`;
+            return {
+                text: `${nameOf(attackerKey)} ${destroyed ? 'destroyed' : 'hit'} ${target}${longShot ? ' from distance' : ''}: ${earned}`,
+                involves: [attackerKey, victimKey]
+            };
+        });
     if (lines.length === 0) return ['No hits this round'];
 
     // Keep the human's lines first, then fill up with the rest, and show them in order

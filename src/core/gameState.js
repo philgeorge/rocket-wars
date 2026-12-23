@@ -2,6 +2,7 @@
 // Game state creation, wind and results. Plain JavaScript with no Phaser or browser dependencies.
 
 import { randomInt } from './random.js';
+import { survivalPoints } from './scoring.js';
 
 /** Most the wind can change between turns, in wind units. */
 export const MAX_WIND_CHANGE = 10;
@@ -67,7 +68,7 @@ export function createGameState(config = {}, random = Math.random) {
     };
 
     for (let i = 1; i <= numPlayers; i++) {
-        gameState[`player${i}`] = { health: 100, kills: 0, deaths: 0, turret: null };
+        gameState[`player${i}`] = { health: 100, points: 0, kills: 0, deaths: 0, turret: null };
         const player = config.players?.[i - 1];
         if (player) gameState.players[`player${i}`] = { ...player };
     }
@@ -103,21 +104,24 @@ export function shouldGameEnd(gameState) {
 }
 
 /**
- * Players ranked for the results: survivors first, then by health, highest first.
+ * Players ranked for the results: survivors first, then by points, highest first. Survivors'
+ * points include their bonus for the health they have left.
  * @param {Record<string, any>} gameState
  * @param {Array<{name?: string}>|null} [playerData] - Player names from setup, in player order
- * @returns {Array<{number: number, name: string, health: number, isAlive: boolean, kills: number, deaths: number}>}
+ * @returns {Array<{number: number, name: string, health: number, isAlive: boolean, points: number, kills: number, deaths: number}>}
  */
 export function getRankedPlayers(gameState, playerData = null) {
     const players = [];
     for (let i = 1; i <= gameState.numPlayers; i++) {
         const player = gameState[`player${i}`];
         const name = playerData?.[i - 1]?.name;
+        const isAlive = gameState.playersAlive.includes(i);
         players.push({
             number: i,
             name: name ? name.toUpperCase() : `PLAYER ${i}`,
             health: player.health,
-            isAlive: gameState.playersAlive.includes(i),
+            isAlive,
+            points: player.points + (isAlive ? survivalPoints(player.health) : 0),
             kills: player.kills || 0,
             deaths: player.deaths || 0
         });
@@ -127,7 +131,7 @@ export function getRankedPlayers(gameState, playerData = null) {
         if (a.isAlive !== b.isAlive) {
             return b.isAlive ? 1 : -1;
         }
-        return b.health - a.health;
+        return b.points - a.points || b.health - a.health;
     });
 
     return players;

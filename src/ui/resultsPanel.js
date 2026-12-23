@@ -14,7 +14,7 @@ import { getTeamColorCSS } from '../constants.js';
  * @returns {Phaser.GameObjects.Container & {updateDisplay: Function, textElements: Object}}
  */
 export function createResultsPanel(scene, gameState, playerData = null) {
-    // Calculate ranked players (alive > killed, then by health)
+    // Survivors first, then by points
     const rankedPlayers = getRankedPlayers(gameState, playerData);
     
     // Define text content starting with title
@@ -63,7 +63,7 @@ export function createResultsPanel(scene, gameState, playerData = null) {
         const playerName = player.name || `PLAYER ${player.number}`;
         
         textItems.push({
-            text: `${position}. ${statusIcon} ${playerName} (${player.health}%)`,
+            text: `${position}. ${statusIcon} ${playerName} ${player.points}`,
             style: {
                 fontSize: '1rem',
                 color: getTeamColorCSS(`player${player.number}`), // Always use team color for text

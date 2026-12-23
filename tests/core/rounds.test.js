@@ -134,7 +134,7 @@ describe('resolveRound', () => {
         assert.ok(events.some(e => e.type === 'explosion'));
         const damage = events.filter(e => e.type === 'damage' && e.playerKey === 'player1');
         assert.ok(damage.length > 0, 'player1 was hurt');
-        assert.ok(damage.every(e => e.attackerKey === 'player2' || e.attackerKey === null));
+        assert.ok(damage.every(e => e.attackerKey === 'player2'));
         assert.equal(gameState.player1.health, 100 - damage.reduce((sum, e) => sum + e.amount, 0));
         assert.equal(gameState.player3.health, 100, 'player3 was far away');
     });
@@ -169,7 +169,7 @@ describe('resolveRound', () => {
         assert.ok(pad.every(y => y === pad[0]), 'the pad is level');
         assert.equal(turret.y, pad[0] - 21);
         assert.ok(events.indexOf(ground) < events.indexOf(fall));
-        assert.ok(events.some(e => e.type === 'damage' && e.cause === 'fall'), 'and takes fall damage');
+        assert.ok(events.some(e => e.type === 'damage' && e.cause === 'fall' && e.attackerKey === 'player2' && e.points > 0), 'and takes fall damage, scored by the shooter');
     });
     it('leaves a turret alone when the crater misses its pad', () => {
         const { gameState, terrain } = makeGame();
@@ -228,12 +228,36 @@ describe('resolveRound', () => {
         gameState.lockedActions.player1 = { ...shotAt(gameState, terrain, 'player1', 'player2'), lockedAt: 2000 };
         const events = resolveRound(gameState, terrain);
         const eliminated = events.findIndex(e => e.type === 'eliminated');
-        assert.deepEqual(events[eliminated], { type: 'eliminated', playerKey: 'player1', killerKey: 'player2' });
+        assert.deepEqual(events[eliminated], { type: 'eliminated', playerKey: 'player1', killerKey: 'player2', points: 25 });
         assert.equal(gameState.player2.kills, 1);
         assert.equal(gameState.player1.deaths, 1);
         const lastShot = events.findIndex(e => e.type === 'shot' && e.playerKey === 'player1');
         assert.ok(lastShot > eliminated, 'player1 fires after being destroyed');
         assert.ok(gameState.player2.health < 100, 'and the shot still hurts');
+    });
+    it('scores damage to others, more from further away, plus a bonus for a kill', () => {
+        // player2 (slot 50) is 40 slots from player1 and 15 from player3 (slot 65)
+        for (const [target, multiplier] of /** @type {const} */ ([['player1', 1.4], ['player3', 1]])) {
+            const { gameState, terrain } = makeGame({ slots: [10, 50, 65] });
+            startPlainRound(gameState);
+            gameState.lockedActions.player2 = { ...shotAt(gameState, terrain, 'player2', target), lockedAt: 1000 };
+            gameState[target].health = 20;
+            const events = resolveRound(gameState, terrain);
+            const [hit] = events.filter(e => e.type === 'damage');
+            assert.equal(hit.multiplier, multiplier);
+            assert.equal(hit.points, Math.round(20 * multiplier), 'only the health there was to lose');
+            assert.equal(gameState.player2.points, hit.points + 25);
+        }
+    });
+    it('scores nothing for hurting yourself', () => {
+        const { gameState, terrain } = makeGame();
+        startPlainRound(gameState);
+        gameState.player1.health = 1;
+        gameState.lockedActions.player1 = { type: 'fire', angle: -Math.PI / 2, power: 0.2, lockedAt: 1000 };
+        const events = resolveRound(gameState, terrain);
+        assert.ok(events.some(e => e.type === 'damage' && e.playerKey === 'player1' && e.points === 0));
+        assert.deepEqual(events.at(-1), { type: 'eliminated', playerKey: 'player1', killerKey: null, points: 0 });
+        assert.equal(gameState.player1.points, 0);
     });
     it('gives the same timeline for the same game', () => {
         const run = () => {
@@ -281,21 +305,28 @@ describe('endRound and the end of the game', () => {
 
 describe('roundSummary', () => {
     const nameOf = key => ({ player1: 'Pat', player2: 'Hal🤖', player3: 'Ava🤖' })[key];
-    const damage = (playerKey, attackerKey, amount) => ({ type: 'damage', playerKey, attackerKey, cause: 'blast', amount, health: 50 });
+    const damage = (playerKey, attackerKey, amount, multiplier = 1) => ({
+        type: 'damage', playerKey, attackerKey, cause: 'blast', amount, health: 50,
+        points: playerKey === attackerKey ? 0 : Math.round(amount * multiplier), multiplier
+    });
 
     const nameOf4 = key => ({ player1: 'Pat', player2: 'Hal🤖', player3: 'Ava🤖', player4: 'Max🤖' })[key];
 
     it('names who destroyed whom first, without repeating their hits', () => {
         const events = [
-            damage('player3', 'player2', 60),
-            { type: 'eliminated', playerKey: 'player3', killerKey: 'player2' },
-            { type: 'eliminated', playerKey: 'player1', killerKey: null }
+            damage('player2', 'player3', 90),
+            damage('player1', 'player1', 30),
+            { type: 'eliminated', playerKey: 'player1', killerKey: null, points: 0 },
+            damage('player3', 'player2', 20, 1.54),
+            { type: 'eliminated', playerKey: 'player3', killerKey: 'player2', points: 25 }
         ];
-        assert.deepEqual(roundSummary(/** @type {any} */ (events), nameOf), ['Hal🤖 destroyed Ava🤖', 'Pat was destroyed']);
+        assert.deepEqual(roundSummary(/** @type {any} */ (events), nameOf), 
+            ['Hal🤖 destroyed Ava🤖 from distance: +56 points', 'Pat destroyed themself: no points', 'Ava🤖 hit Hal🤖: +90 points']);
     });
-    it('then gives total hits, biggest first, including self damage', () => {
-        const events = [damage('player1', 'player2', 10), damage('player1', 'player2', 15), damage('player3', 'player1', 20), damage('player2', 'player2', 40)];
-        assert.deepEqual(roundSummary(/** @type {any} */ (events), nameOf), ['Hal🤖 hit themself for 40', 'Hal🤖 hit Pat for 25', 'Pat hit Ava🤖 for 20']);
+    it('then gives the points from hits, highest first, with none for self damage', () => {
+        const events = [damage('player1', 'player2', 10), damage('player1', 'player2', 15), damage('player3', 'player1', 20, 1.5), damage('player2', 'player2', 40)];
+        assert.deepEqual(roundSummary(/** @type {any} */ (events), nameOf), 
+            ['Pat hit Ava🤖 from distance: +30 points', 'Hal🤖 hit Pat: +25 points', 'Hal🤖 hit themself: no points']);
     });
     it('keeps at most three lines', () => {
         const events = [damage('player1', 'player2', 30), damage('player3', 'player2', 20), damage('player4', 'player3', 10), damage('player2', 'player4', 5)];
@@ -307,7 +338,7 @@ describe('roundSummary', () => {
             damage('player2', 'player4', 30), damage('player2', 'player1', 8)
         ];
         assert.deepEqual(roundSummary(/** @type {any} */ (events), nameOf4, 'player1'),
-            ['Hal🤖 hit Ava🤖 for 50', 'Ava🤖 hit Max🤖 for 40', 'Pat hit Hal🤖 for 8']);
+            ['Hal🤖 hit Ava🤖: +50 points', 'Ava🤖 hit Max🤖: +40 points', 'Pat hit Hal🤖: +8 points']);
     });
     it('says when nobody was hit', () => {
         assert.deepEqual(roundSummary([], nameOf), ['No hits this round']);

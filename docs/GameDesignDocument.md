@@ -28,7 +28,7 @@ This describes the overall vision. For what is built, what is next and future id
   - Varying wind over the course of a single game requires player to adjust constantly aim
   - Varying gravity from one game to the next also requires good judgement from player
 - **Rewards**: 
-  - Points for destroying part or all of the opponent's base
+  - Points for destroying part or all of the opponent's base, more for long shots (see [Scoring](features/Scoring.md))
   - Bonus points based on how much of your base is left at the end of a game
   - Future enhancement: power-ups, shield (or base rebuild) could be placed elsewhere on the landscape - if you hit them you get the bonus for the rest of that game
 

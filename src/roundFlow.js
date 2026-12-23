@@ -243,8 +243,9 @@ function beginResolution(scene, reason) {
     const resolveTime = planningSeconds(scene);
     const roundStart = gameState.planningStartTime;
 
-    // Health as shown on screen: it changes as the playback reaches each hit
+    // Health and points as shown on screen: they change as the playback reaches each hit
     scene.shownHealth = Object.fromEntries(alivePlayerKeys(gameState).map(key => [key, gameState[key].health]));
+    scene.shownPoints = Object.fromEntries(alivePlayerKeys(gameState).map(key => [key, gameState[key].points]));
 
     // Resolve on a copy of the terrain: the real one changes as the playback reaches each impact
     const plannedTerrain = copyTerrain(scene.terrain);
@@ -307,6 +308,7 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
     setGround(scene, plannedTerrain);
 
     scene.shownHealth = null;
+    scene.shownPoints = null;
     scene.teleportMarker?.destroy();
     scene.teleportMarker = null;
     const round = gameState.currentRound;
@@ -326,7 +328,9 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
     const summary = roundSummary(events, key => nameOf(gameState, key), humanPlayerKey(gameState));
     info(`📣 Round ${round}: ${summary.join('. ')}`);
     const summaryMs = SUMMARY_BASE_MS + SUMMARY_LINE_MS * summary.length;
-    showBanner(scene, summary.join('\n'), 'top', summaryMs);
+    // Where a line has to wrap, keep its ending ("from distance: +44 points") together
+    const lines = summary.map(line => line.replace(/(from distance: )?\S+ points?$/, ending => ending.replaceAll(' ', '\u00a0')));
+    showBanner(scene, lines.join('\n'), 'top', summaryMs);
 
     if (shouldGameEnd(gameState)) {
         const human = humanPlayerKey(gameState);
