@@ -115,7 +115,7 @@ export async function playResolution(scene, events) {
     const onSkip = () => skip(playback);
     scene.input.keyboard?.on('keydown', onSkip);
     scene.input.on('pointerdown', onSkip);
-    const hint = showBanner(scene.ui, isTouchDevice() ? 'Tap to skip' : 'Press any key to skip', 'bottom');
+    const hint = showBanner(scene.ui, isTouchDevice() ? 'Tap to skip' : 'Click or press any key to skip', 'bottom');
 
     // Split the timeline into teleports, then each shot with what follows from it
     /** @type {any[]} */

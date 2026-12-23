@@ -18,7 +18,7 @@ import { handleGameEnd } from './gameLifecycle.js';
 import { setGround } from './landscape.js';
 import { canHumanAct, humanTurret } from './humanPlayer.js';
 import { updateGameUI } from './ui/updateUI.js';
-import { showBanner } from './ui/banner.js';
+import { BANNER_FADE_MS, showBanner } from './ui/banner.js';
 import { info, trace, warn } from './logger.js';
 
 /**
@@ -348,7 +348,7 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
         const winner = getRankedPlayers(gameState, scene.playerData)[0];
         info(`TLM GAME_END reason=${reason} winner=player${winner?.number} rounds=${round}`);
         setSky(scene, 'planning');
-        handleGameEnd(scene, reason);
+        handleGameEnd(scene, reason, summaryMs + BANNER_FADE_MS);
         return;
     }
     scene.time.delayedCall(summaryMs, () => {

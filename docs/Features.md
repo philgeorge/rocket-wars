@@ -12,7 +12,6 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
-| [Animated results](features/AnimatedResults.md) | The player panel moves to the centre and becomes the results, counting health into points and re-ordering the players. |
 | Sound effects | Optional launch and explosion sounds, with a mute button. |
 
 ## Future
@@ -47,6 +46,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | Generated landscapes | Random flat stretches and mountains, with the world sized to how far a shot can reach. |
 | Damage and explosions | Direct hits and near misses do damage based on accuracy and speed, and turrets crack and lose chunks as it adds up. |
 | Aiming aids | A tooltip while aiming, and a dotted line showing where your last shot went. |
+| [Animated results](features/AnimatedResults.md) | At the end of the game the player panel moves to the centre and becomes the results, counting health into points and re-ordering the players. |
 | [Separate UI scene](features/UiScene.md) | The panels are drawn in their own Phaser scene, so camera effects don't affect them. |
 | Mobile support | Touch controls, compact panels and a camera that follows each shot. |
 | [Points scoring](features/Scoring.md) | Score for damage to others, more for long shots, plus bonuses for kills and for surviving. |

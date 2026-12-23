@@ -4,14 +4,15 @@
 import { getRankedPlayers } from './core/gameState.js';
 import { info } from './logger.js';
 import { updateGameUI } from './ui/updateUI.js';
-import { createResultsPanel, setupResultsPanelRestart, hideAimingInstructionsPanel } from './ui/index.js';
+import { playResultsSequence, hideAimingInstructionsPanel } from './ui/index.js';
 
 /**
- * Handle end of game - show results panel and focus on winner
+ * Handle end of game: once the last round's summary has gone, show the results, then the winner
  * @param {Scene} scene - The Phaser scene
- * @param {string} reason - Reason for game end ('max_rounds' or 'last_player')
+ * @param {string} reason - Reason for game end ('max_rounds', 'last_player' or 'human_destroyed')
+ * @param {number} summaryMs - How long the round summary is still showing for
  */
-export function handleGameEnd(scene, reason) {
+export function handleGameEnd(scene, reason, summaryMs) {
     info(`🏁 Game ended: ${reason}`);
     
     // Set game ended flag for keyboard input handling
@@ -26,26 +27,19 @@ export function handleGameEnd(scene, reason) {
         hideAimingInstructionsPanel(ui.aimingInstructionsPanel);
     }
     
-    // The player panel shows final points, survival bonus included, so it matches the results
     const ranked = getRankedPlayers(scene.gameState, scene.playerData);
-    ui.playerStatsPanel?.updateDisplay?.(scene.gameState, null,
-        Object.fromEntries(ranked.map(player => [`player${player.number}`, player.points])));
-    
-    // Create and show results panel
-    ui.resultsPanel = createResultsPanel(ui, scene.gameState, scene.playerData);
-    
-    // Set up restart functionality
-    setupResultsPanelRestart(ui);
-    
-    // Focus camera on the winner (first player in results)
     const winner = ranked[0];
-    if (winner && scene.turrets) {
-        const winnerTurret = scene.turrets.find(turret => turret.team === `player${winner.number}`);
-        if (winnerTurret) {
-            // Smooth pan to winner's turret
-            scene.cameras.main.pan(winnerTurret.x, winnerTurret.y - 100, 2000, 'Power2');
+    ui.time.delayedCall(summaryMs, () => playResultsSequence(ui, scene.gameState, ranked, {
+        onFinished: () => {
+            const winnerTurret = scene.turrets.find(turret => turret.team === `player${winner.number}`);
+            if (winnerTurret) scene.cameras.main.pan(winnerTurret.x, winnerTurret.y - 100, 2000, 'Power2');
+        },
+        onRestart: () => {
+            info('🔄 Restarting to setup...');
+            // main.js tears down Phaser and shows the setup form
+            window.dispatchEvent(new window.CustomEvent('rocketwars:restart-to-setup'));
         }
-    }
+    }));
     
-    info(`🎊 Game complete! Winner: Player ${winner ? winner.number : 'Unknown'}`);
+    info(`🎊 Game complete! Winner: Player ${winner.number}`);
 }

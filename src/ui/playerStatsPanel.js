@@ -5,6 +5,12 @@ import { createBasePanel, positionPanel } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
 import { getTeamColorHex } from '../constants.js';
 
+/** Height of each player's row, in pixels. */
+export const ROW_HEIGHT = 22;
+
+/** Space between the panel edge and its contents, in pixels. */
+export const PADDING = 8;
+
 /**
  * Create a floating player stats panel: one row per player, with their name on a health bar in
  * the team colour, then their points. The points turn bright green once they have locked in.
@@ -15,11 +21,8 @@ import { getTeamColorHex } from '../constants.js';
  * @returns {PlayerStatsPanel}
  */
 export function createPlayerStatsPanel(scene, gameState, playerData = null, environmentPanel = undefined) {
-    /** Height of each player's row, and of the health bar in it, in pixels. */
-    const ROW_HEIGHT = 22;
+    /** Height of the health bar in each row, in pixels. */
     const BAR_HEIGHT = 19;
-    /** Space between the panel edge and its contents, in pixels. */
-    const PADDING = 8;
     /** Space between a health bar's ends and the longest name, in pixels. */
     const NAME_MARGIN = 6;
     /** Space between the health bar and the points, in pixels. */
@@ -30,12 +33,13 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null, envi
 
     const numPlayers = gameState.numPlayers || 2;
 
+    // Each row is a container, so the results can move it as one.
     // Names first, so every bar can be as wide as the longest one needs
     const playerElements = [];
     for (let i = 1; i <= numPlayers; i++) {
-        const y = PADDING + (i - 1) * ROW_HEIGHT;
+        const row = scene.add.container(PADDING, PADDING + (i - 1) * ROW_HEIGHT);
         const bar = scene.add.graphics();
-        const title = scene.add.text(PADDING + NAME_MARGIN, y + BAR_HEIGHT / 2, playerData?.[i - 1]?.name || `Player ${i}`, {
+        const title = scene.add.text(NAME_MARGIN, BAR_HEIGHT / 2, playerData?.[i - 1]?.name || `Player ${i}`, {
             fontSize: '0.9rem',
             color: '#ffffff',
             fontStyle: 'bold',
@@ -44,34 +48,40 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null, envi
             strokeThickness: 3
         }).setOrigin(0, 0.5);
         const points = scene.add.text(0, title.y, '000', { fontSize: '1rem', color: '#ffffff', fontStyle: 'bold' }).setOrigin(1, 0.5);
-        playerElements.push({ playerKey: `player${i}`, title, bar, points, y });
-        panel.add([bar, title, points]);
+        playerElements.push({ playerKey: `player${i}`, row, title, bar, points });
+        row.add([bar, title, points]);
+        panel.add(row);
     }
 
     const barWidth = Math.ceil(Math.max(...playerElements.map(element => element.title.width))) + NAME_MARGIN * 2;
-    const pointsRight = PADDING + barWidth + GAP + Math.ceil(playerElements[0].points.width);
+    const pointsRight = barWidth + GAP + Math.ceil(playerElements[0].points.width);
     playerElements.forEach(element => element.points.setX(pointsRight));
-    panelAny.updateSize(pointsRight + PADDING, numPlayers * ROW_HEIGHT + PADDING * 2 - (ROW_HEIGHT - BAR_HEIGHT));
+    panelAny.updateSize(pointsRight + PADDING * 2, numPlayers * ROW_HEIGHT + PADDING * 2 - (ROW_HEIGHT - BAR_HEIGHT));
     panelAny.playerElements = playerElements;
 
     /**
      * Draw a player's health bar: a dark track, filled in the team colour up to their health.
-     * @param {{playerKey: string, bar: Phaser.GameObjects.Graphics, y: number}} element
+     * @param {{playerKey: string, bar: Phaser.GameObjects.Graphics}} element
      * @param {number} health - 0 to 100
+     * @param {number} [tint=0] - How strongly to tint the empty part in the team colour, 0 to 1
      */
-    function drawHealthBar({ playerKey, bar, y }, health) {
+    panelAny.drawHealthBar = function({ playerKey, bar }, health, tint = 0) {
         const fill = Math.round((Math.max(0, Math.min(100, health)) / 100) * barWidth);
         const color = getTeamColorHex(playerKey);
         bar.clear();
         bar.fillStyle(0x333333, 1);
-        bar.fillRect(PADDING, y, barWidth, BAR_HEIGHT);
+        bar.fillRect(0, 0, barWidth, BAR_HEIGHT);
+        if (tint > 0) {
+            bar.fillStyle(color, tint);
+            bar.fillRect(0, 0, barWidth, BAR_HEIGHT);
+        }
         if (fill > 0) {
             bar.fillStyle(color, 1);
-            bar.fillRect(PADDING, y, fill, BAR_HEIGHT);
+            bar.fillRect(0, 0, fill, BAR_HEIGHT);
         }
         bar.lineStyle(1, color, 0.8);
-        bar.strokeRect(PADDING, y, barWidth, BAR_HEIGHT);
-    }
+        bar.strokeRect(0, 0, barWidth, BAR_HEIGHT);
+    };
 
     /**
      * Update the rows from the game state.
@@ -91,13 +101,12 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null, envi
             const player = gameState[element.playerKey];
             if (!player) return;
             const health = shownHealth?.[element.playerKey] ?? player.health;
-            drawHealthBar(element, health);
+            self.drawHealthBar(element, health);
             const locked = !!gameState.lockedActions?.[element.playerKey];
             element.points.setText(String(shownPoints?.[element.playerKey] ?? player.points));
             element.points.setColor(health <= 0 ? COLOR_IDLE : locked ? COLOR_LOCKED_IN : gameState.phase === 'planning' ? COLOR_PLANNING : COLOR_IDLE);
             // Destroyed players are dimmed
-            const alpha = health <= 0 ? 0.35 : 1.0;
-            for (const part of [element.title, element.bar, element.points]) part.setAlpha(alpha);
+            element.row.setAlpha(health <= 0 ? 0.35 : 1);
         });
     };
 

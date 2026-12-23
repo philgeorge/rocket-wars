@@ -4,7 +4,7 @@
 export { createBasePanel, addPanelText, positionPanel, setupPanelInputDismissal } from './panelFactory.js';
 export { createEnvironmentPanel } from './environmentPanel.js';
 export { createPlayerStatsPanel } from './playerStatsPanel.js';
-export { createResultsPanel, setupResultsPanelRestart } from './resultsPanel.js';
+export { playResultsSequence } from './resultsSequence.js';
 export { createBaseSelectionPanel, hideBaseSelectionPanel, showBaseSelectionPanel } from './baseSelectionPanel.js';
 export { 
     createAimingInstructionsPanel, 

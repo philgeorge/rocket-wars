@@ -403,10 +403,15 @@ export function setupPanelInputDismissal(scene, onDismiss, options = {}) {
         handleInput();
     };
     
+    // Holding a key down repeats it, which shouldn't dismiss one thing after another
+    const handleKey = (/** @type {KeyboardEvent} */ event) => {
+        if (!event.repeat) handleInput();
+    };
+    
     const cleanup = () => {
         scene.input.off('pointerdown', handlePointer);
         if (includeKeyboard && scene.input.keyboard) {
-            scene.input.keyboard.off('keydown', handleInput);
+            scene.input.keyboard.off('keydown', handleKey);
         }
     };
     
@@ -414,7 +419,7 @@ export function setupPanelInputDismissal(scene, onDismiss, options = {}) {
     const method = once ? 'once' : 'on';
     scene.input[method]('pointerdown', handlePointer);
     if (includeKeyboard && scene.input.keyboard) {
-        scene.input.keyboard[method]('keydown', handleInput);
+        scene.input.keyboard[method]('keydown', handleKey);
     }
     
     // Set up auto-hide timer if specified

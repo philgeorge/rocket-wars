@@ -20,4 +20,4 @@ Ranking by remaining health often rewarded whoever nobody had shot at. Points re
 - **Player panel:** each name sits on its health bar, with points to the right. Points are grey while a player is planning and bright green once they have locked in. They go up as each hit lands during playback, and include the survival bonus only once the game ends.
 - **Long shots:** a hit with a multiplier of 1.1 or more shows "Long shot ×1.5" (or whatever it was) above the turret.
 - **Round summary:** who destroyed or hit whom, with the points earned, such as "Bradley hit Eve: +12 points". Hits with a multiplier of 1.1 or more say "from distance", such as "Bradley hit Eve from distance: +31 points".
-- **Results table:** final points, including the survival bonus. [Animated results](AnimatedResults.md) will show the bonus being added.
+- **Results table:** final points, including the survival bonus. [Animated results](AnimatedResults.md) show the bonus being added.

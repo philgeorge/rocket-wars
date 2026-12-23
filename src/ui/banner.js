@@ -4,6 +4,9 @@
 import { createBasePanel } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
 
+/** How long a timed banner takes to fade out, in milliseconds. */
+export const BANNER_FADE_MS = 400;
+
 /**
  * Show a banner of one or more short lines, fixed on screen. The text shrinks a little on narrow
  * screens to keep each line whole, and wraps only if that isn't enough.
@@ -46,7 +49,7 @@ export function showBanner(scene, message, position, durationMs = undefined) {
             targets: panel,
             alpha: 0,
             delay: durationMs,
-            duration: 400,
+            duration: BANNER_FADE_MS,
             onComplete: () => panel.destroy()
         });
     }

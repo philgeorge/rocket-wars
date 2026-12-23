@@ -75,12 +75,12 @@ declare global {
   
   interface PlayerStatsPanel extends Phaser.GameObjects.Container {
     updateDisplay: (gameState: GameState, shownHealth?: Record<string, number> | null, shownPoints?: Record<string, number> | null) => void;
+    drawHealthBar: (element: any, health: number, tint?: number) => void;
+    updateSize: (width: number, height: number) => void;
+    panelWidth: number;
+    panelHeight: number;
+    place: () => void; // Called when the window changes size (see keepPlaced in src/ui/uiScene.js)
     playerElements: any[];
-  }
-  
-  interface ResultsPanel extends Phaser.GameObjects.Container {
-    updateDisplay: (gameState: GameState) => void;
-    textElements: any;
   }
   
   // Custom Turret interface extending Phaser Container
@@ -151,7 +151,6 @@ declare global {
     environmentPanel?: EnvironmentPanel;
     playerStatsPanel?: PlayerStatsPanel;
     aimingInstructionsPanel?: Phaser.GameObjects.Container;
-    resultsPanel?: ResultsPanel;
   }
 
   // The game scene, with everything we add to it. Add new fields here.
