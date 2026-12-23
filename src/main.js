@@ -2,9 +2,9 @@
 // Entry point for Rocket Wars game logic
 
 import { setupLandscape, updateLandscape } from './landscape.js';
-import { createEnvironmentPanel, createPlayerStatsPanel, positionEnvironmentPanel, positionPlayerStatsPanel, createAimingInstructionsPanel, showAimingInstructionsIfNeeded, positionPanel } from './ui/index.js';
+import { createEnvironmentPanel, createPlayerStatsPanel, createAimingInstructionsPanel, showAimingInstructionsIfNeeded, launchUiScene, uiSceneConfig } from './ui/index.js';
 import { createGameState } from './core/gameState.js';
-import { startRounds, updateRoundFlow, lockInHumanShot, enterTeleportMode, exitTeleportMode, isTeleportMode } from './roundFlow.js';
+import { startRounds, updateRoundFlow, lockInHumanShot, enterTeleportMode, exitTeleportMode, isTeleportMode, toggleTeleportMode } from './roundFlow.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { initializeGameSetup, showFormHideGame } from './gameSetup.js';
 import { setSky } from './sky.js';
@@ -118,11 +118,8 @@ function startGame() {
         height: initialSize.height,
         backgroundColor: '#222',
         parent: 'game-container',
-        scene: {
-            preload: preload,
-            create: create,
-            update: update
-        },
+        // The UI scene is second, so it's drawn over the game and gets clicks first
+        scene: [{ key: 'game', preload, create, update }, uiSceneConfig],
         physics: {
             default: 'arcade',
             arcade: {
@@ -173,7 +170,7 @@ function shootFromTurret(scene, turret, shootData) {
 
 /**
  * Create the game scene
- * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, terrain: any, landscapeGraphics: any, gameState: any, environmentPanel: any, playerStatsPanel: any, aimingInstructionsPanel: any, cameraControls: any}}
+ * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, terrain: any, landscapeGraphics: any, gameState: any, ui: any, cameraControls: any}}
  */
 function create() {
     // Set up world bounds (camera and physics)
@@ -186,23 +183,11 @@ function create() {
         resizeTimeout = setTimeout(() => {
             const { width: newWidth, height: newHeight } = getGameViewportSize();
 
-            // Resize the game renderer
+            // Resize the game renderer. The UI scene moves its panels to suit.
             this.scale.resize(newWidth, newHeight);
 
             // Update camera viewport size to show more/less of the world
             this.cameras.main.setSize(newWidth, newHeight);
-
-            // Reposition panels to stay at fixed screen locations
-            if (this.environmentPanel) {
-                positionEnvironmentPanel(this.environmentPanel, newWidth, newHeight);
-            }
-            if (this.playerStatsPanel) {
-                positionPlayerStatsPanel(this.playerStatsPanel, newWidth, newHeight, this.environmentPanel);
-            }
-            if (this.aimingInstructionsPanel) {
-                // Re-center the aiming instructions panel using the utility function
-                positionPanel(this.aimingInstructionsPanel, 'center', newWidth, newHeight);
-            }
         }, 100); // Throttle resize events
     };
 
@@ -226,7 +211,7 @@ function create() {
     // Start base selection stage instead of immediately placing turrets
     info('🎮 Starting base selection stage...');
     setSky(this, 'placement', 0);
-    initializeBaseSelection(this, gameConfig).then((setupResult) => {
+    launchUiScene(this).then(() => initializeBaseSelection(this, gameConfig)).then((setupResult) => {
         info('✅ Base selection complete, starting combat phase...');
 
         const { players: playerData, turrets } = setupResult;
@@ -262,22 +247,18 @@ function create() {
         /** @type {any} */ (this).exitTeleportMode = () => exitTeleportMode(this);
         /** @type {any} */ (this).isTeleportMode = () => isTeleportMode(this);
         
-        this.environmentPanel = createEnvironmentPanel(this, this.gameState);
-        this.playerStatsPanel = createPlayerStatsPanel(this, this.gameState, playerData);
+        const ui = this.ui;
+        ui.environmentPanel = createEnvironmentPanel(ui, this.gameState, () => toggleTeleportMode(this));
+        ui.playerStatsPanel = createPlayerStatsPanel(ui, this.gameState, playerData, ui.environmentPanel);
 
         // Create aiming instructions panel (initially hidden)
-        this.aimingInstructionsPanel = createAimingInstructionsPanel(this);
-        this.aimingInstructionsPanel.setVisible(false);
-
-        // Position panels at fixed screen locations
-        positionEnvironmentPanel(this.environmentPanel, this.cameras.main.width, this.cameras.main.height);
-        positionPlayerStatsPanel(this.playerStatsPanel, this.cameras.main.width, this.cameras.main.height, this.environmentPanel);
+        ui.aimingInstructionsPanel = createAimingInstructionsPanel(ui);
 
         // Initialize panel displays (single centralized call)
         updateGameUI(this, this.gameState, { updateEnvironment: true, updatePlayers: true, updateTeleport: true });
 
         // Planning starts once the aiming instructions (shown in a player's first game) are dismissed
-        const instructionsShown = showAimingInstructionsIfNeeded(this, () => startRounds(this));
+        const instructionsShown = showAimingInstructionsIfNeeded(ui, () => startRounds(this));
         if (!instructionsShown) {
             startRounds(this);
         }
@@ -292,7 +273,7 @@ function create() {
  * Update the game scene
  * @param {number} time - Current game time in ms
  * @param {number} delta - Milliseconds since the previous frame
- * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, terrain: any, landscapeGraphics: any, gameState: any, environmentPanel: any, playerStatsPanel: any, cameraControls: any, resultsPanel?: any, gameEnded?: boolean}}
+ * @this {Phaser.Scene & {turrets: any[], currentPlayerTurret: any, terrain: any, landscapeGraphics: any, gameState: any, ui: any, cameraControls: any, gameEnded?: boolean}}
  */
 function update(time, delta) {
     // Record frame timing so per-frame tuning behaves the same at any refresh rate
@@ -305,8 +286,8 @@ function update(time, delta) {
     updateRoundFlow(this);
 
     // Planning countdown
-    if (this.environmentPanel && this.gameState) {
-        this.environmentPanel.updateTimer(this.gameState, this.time.now);
+    if (this.ui?.environmentPanel && this.gameState) {
+        this.ui.environmentPanel.updateTimer(this.gameState, this.time.now);
     }
 
     // Handle keyboard camera movement

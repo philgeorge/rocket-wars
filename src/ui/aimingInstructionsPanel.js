@@ -2,11 +2,12 @@
 // Panel for displaying aiming instructions at the start of each game
 
 import { createBasePanel, addPanelText, positionPanel, setupPanelInputDismissal } from './panelFactory.js';
+import { keepPlaced } from './uiScene.js';
 import { info, trace } from '../logger.js';
 
 /**
  * Create an aiming instructions panel for players at the start of each game
- * @param {Phaser.Scene} scene - The Phaser scene
+ * @param {Phaser.Scene} scene - The UI scene
  * @returns {Phaser.GameObjects.Container & {panelWidth?: number, panelHeight?: number}}
  */
 export function createAimingInstructionsPanel(scene) {
@@ -102,8 +103,7 @@ export function createAimingInstructionsPanel(scene) {
         lineHeight: 24
     });
     
-    // Position panel at center
-    positionPanel(panel, 'center', scene.cameras.main.width, scene.cameras.main.height);
+    keepPlaced(scene, panel, (width, height) => positionPanel(panel, 'center', width, height));
     
     // Set panel depth and initially hidden
     panel.setDepth(1000);
@@ -138,7 +138,7 @@ export function showAimingInstructionsPanel(panel) {
 
 /**
  * Show aiming instructions panel at the start of each game
- * @param {Phaser.Scene & {aimingInstructionsPanel?: any}} scene - The Phaser scene
+ * @param {Phaser.Scene & {aimingInstructionsPanel?: any}} scene - The UI scene
  * @param {Function} [onDismiss] - Optional callback when panel is dismissed
  */
 export function showAimingInstructionsIfNeeded(scene, onDismiss = null) {

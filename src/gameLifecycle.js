@@ -4,7 +4,7 @@
 import { getRankedPlayers } from './core/gameState.js';
 import { info } from './logger.js';
 import { updateGameUI } from './ui/updateUI.js';
-import { createResultsPanel, positionResultsPanel, setupResultsPanelRestart, hideAimingInstructionsPanel } from './ui/index.js';
+import { createResultsPanel, setupResultsPanelRestart, hideAimingInstructionsPanel } from './ui/index.js';
 
 /**
  * Handle end of game - show results panel and focus on winner
@@ -21,21 +21,21 @@ export function handleGameEnd(scene, reason) {
     updateGameUI(scene, scene.gameState, { updateEnvironment: false, updatePlayers: false, updateTeleport: true });
     
     // Hide aiming instructions panel if it's still visible
-    if (scene.aimingInstructionsPanel) {
-        hideAimingInstructionsPanel(scene.aimingInstructionsPanel);
+    const ui = scene.ui;
+    if (ui.aimingInstructionsPanel) {
+        hideAimingInstructionsPanel(ui.aimingInstructionsPanel);
     }
     
     // The player panel shows final points, survival bonus included, so it matches the results
     const ranked = getRankedPlayers(scene.gameState, scene.playerData);
-    scene.playerStatsPanel?.updateDisplay?.(scene.gameState, null,
+    ui.playerStatsPanel?.updateDisplay?.(scene.gameState, null,
         Object.fromEntries(ranked.map(player => [`player${player.number}`, player.points])));
     
     // Create and show results panel
-    scene.resultsPanel = createResultsPanel(scene, scene.gameState, scene.playerData);
-    positionResultsPanel(scene.resultsPanel, scene.cameras.main.width, scene.cameras.main.height);
+    ui.resultsPanel = createResultsPanel(ui, scene.gameState, scene.playerData);
     
     // Set up restart functionality
-    setupResultsPanelRestart(scene);
+    setupResultsPanelRestart(ui);
     
     // Focus camera on the winner (first player in results)
     const winner = ranked[0];

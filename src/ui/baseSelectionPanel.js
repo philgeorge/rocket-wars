@@ -4,16 +4,18 @@
 import { getTeamColorName, getTeamColorCSS } from '../constants.js';
 import { info, trace } from '../logger.js';
 import { createBasePanel, addPanelText } from './panelFactory.js';
+import { keepPlaced } from './uiScene.js';
 import { shouldUseMobilePositioning } from '../deviceDetection.js';
 
 /**
  * Create a Phaser-based base selection panel for a specific player
- * @param {Phaser.Scene} scene - The Phaser scene
+ * @param {Phaser.Scene} scene - The UI scene
  * @param {Object} currentPlayer - Current player data
  * @param {boolean} [isCpu=false] - Say the CPU is choosing, instead of showing the controls
+ * @param {boolean} [isTeleportMode=false] - Choosing a teleport destination (positions lower on mobile)
  * @returns {Phaser.GameObjects.Container & {panelWidth?: number, panelHeight?: number}}
  */
-export function createBaseSelectionPanel(scene, currentPlayer, isCpu = false) {
+export function createBaseSelectionPanel(scene, currentPlayer, isCpu = false, isTeleportMode = false) {
     info(`🎮 Creating base selection panel for ${currentPlayer.name}...`);
     
     // Get player-specific styling
@@ -66,8 +68,7 @@ export function createBaseSelectionPanel(scene, currentPlayer, isCpu = false) {
         lineHeight: 22
     });
     
-    // Position panel using custom positioning logic
-    positionBaseSelectionPanel(panel, scene.cameras.main.width);
+    keepPlaced(scene, panel, width => positionBaseSelectionPanel(panel, width, isTeleportMode));
     
     // Set panel depth and visibility
     panel.setDepth(1000);
@@ -85,7 +86,7 @@ export function createBaseSelectionPanel(scene, currentPlayer, isCpu = false) {
  * @param {number} screenWidth - Current screen width
  * @param {boolean} [isTeleportMode] - Whether this is teleport mode (positions lower on mobile)
  */
-export function positionBaseSelectionPanel(panel, screenWidth, isTeleportMode = false) {
+function positionBaseSelectionPanel(panel, screenWidth, isTeleportMode = false) {
     // Use the factory's positioning utility with custom positioning
     const panelWidth = /** @type {any} */ (panel).panelWidth || 280;
     const panelX = (screenWidth - panelWidth) / 2; // Center horizontally

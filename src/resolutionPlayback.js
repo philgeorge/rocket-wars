@@ -11,6 +11,7 @@ import { finishGroundMoves, moveGround, GROUND_MOVE_MS } from './landscape.js';
 import { createProjectile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
 import { scaleLerp } from './frameTime.js';
 import { showBanner } from './ui/banner.js';
+import { updateGameUI } from './ui/updateUI.js';
 import { isTouchDevice } from './deviceDetection.js';
 import { humanPlayerKey } from './core/players.js';
 import { clearLastShotPath, clearLastShotPathIfMoved, showLastShotPath } from './lastShotPath.js';
@@ -114,7 +115,7 @@ export async function playResolution(scene, events) {
     const onSkip = () => skip(playback);
     scene.input.keyboard?.on('keydown', onSkip);
     scene.input.on('pointerdown', onSkip);
-    const hint = showBanner(scene, isTouchDevice() ? 'Tap to skip' : 'Press any key to skip', 'bottom');
+    const hint = showBanner(scene.ui, isTouchDevice() ? 'Tap to skip' : 'Press any key to skip', 'bottom');
 
     // Split the timeline into teleports, then each shot with what follows from it
     /** @type {any[]} */
@@ -140,7 +141,7 @@ export async function playResolution(scene, events) {
         for (const event of teleports) await playTeleport(playback, event);
         if (shots.length > 0 && !scene.gameEnded) await playShots(playback, shots);
     } finally {
-        setZoom(scene, 1);
+        scene.cameras.main.setZoom(1);
         finishGroundMoves(scene);
         scene.input.keyboard?.off('keydown', onSkip);
         scene.input.off('pointerdown', onSkip);
@@ -300,7 +301,7 @@ async function playShots(playback, shots) {
                 ? ZOOM_NEAR - (ZOOM_NEAR - ZOOM_FAR) * Math.sin(Math.PI * flightProgress(focus.flight, clock))
                 : ZOOM_NEAR;
             zoom += (targetZoom - zoom) * scaleLerp(ZOOM_LERP);
-            setZoom(scene, zoom);
+            camera.setZoom(zoom);
             const centreX = camera.scrollX + camera.width / 2;
             const centreY = camera.scrollY + camera.height / 2;
             const lerp = scaleLerp(CAMERA_LERP);
@@ -428,28 +429,6 @@ function finalPause(flights) {
 }
 
 /**
- * Zoom the camera, keeping the fixed panels (scroll factor 0) the same size and in the same
- * place on screen: Phaser zooms them with the camera, so they are scaled and moved the other way.
- * A separate UI scene would make this unnecessary: see docs/features/UiScene.md.
- * @param {any} scene
- * @param {number} zoom
- */
-function setZoom(scene, zoom) {
-    const camera = scene.cameras.main;
-    camera.setZoom(zoom);
-    const centreX = camera.width / 2;
-    const centreY = camera.height / 2;
-    for (const object of scene.children.list) {
-        if (object.scrollFactorX !== 0) continue;
-        if (!object.unzoomed) object.unzoomed = { x: object.x, y: object.y, scaleX: object.scaleX, scaleY: object.scaleY };
-        const base = object.unzoomed;
-        object.setPosition(centreX + (base.x - centreX) / zoom, centreY + (base.y - centreY) / zoom);
-        object.setScale(base.scaleX / zoom, base.scaleY / zoom);
-        if (zoom === 1) delete object.unzoomed;
-    }
-}
-
-/**
  * Show what a shot did when it landed: explosion, crater and hits. Turrets that fall need nothing
  * here: they ride on the ground as it sinks (see landscape.js).
  * @param {Playback} playback
@@ -502,7 +481,7 @@ function playEffects(playback, effects) {
 function showHealth(scene, playerKey, health) {
     if (scene.shownHealth) scene.shownHealth[playerKey] = health;
     turretOf(scene, playerKey)?.updateHealthDisplay?.(health);
-    scene.playerStatsPanel?.updateDisplay?.(scene.gameState, scene.shownHealth, scene.shownPoints);
+    updateGameUI(scene, scene.gameState, { updateEnvironment: false, updateTeleport: false });
 }
 
 /**
@@ -514,7 +493,7 @@ function showHealth(scene, playerKey, health) {
 function showPoints(scene, playerKey, points) {
     if (!scene.shownPoints || points === 0) return;
     scene.shownPoints[playerKey] += points;
-    scene.playerStatsPanel?.updateDisplay?.(scene.gameState, scene.shownHealth, scene.shownPoints);
+    updateGameUI(scene, scene.gameState, { updateEnvironment: false, updateTeleport: false });
 }
 
 /**

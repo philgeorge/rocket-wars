@@ -2,17 +2,17 @@
 // Environment panel showing round, wind, gravity, a planning timer bar and the teleport button
 
 import { createBasePanel, addPanelText, addPanelButton, positionPanel } from './panelFactory.js';
-import { info } from '../logger.js';
 import { planningTimeRemaining } from '../core/rounds.js';
-import { canHumanAct } from '../humanPlayer.js';
+import { keepPlaced } from './uiScene.js';
 
 /**
  * Create a floating environment panel showing wind and gravity
- * @param {Phaser.Scene} scene - The Phaser scene
+ * @param {Phaser.Scene} scene - The UI scene
  * @param {Object} gameState - Game state object containing wind and gravity data
+ * @param {() => void} onTeleport - Called when the teleport button is pressed, to start or cancel choosing
  * @returns {Phaser.GameObjects.Container & {updateDisplay: Function, updateTimer: Function, textElements: Object, teleportButton: Object, updateTeleportButton: Function}}
  */
-export function createEnvironmentPanel(scene, gameState) {
+export function createEnvironmentPanel(scene, gameState, onTeleport) {
     // Create base panel
     const panel = createBasePanel(scene);
     
@@ -87,26 +87,7 @@ export function createEnvironmentPanel(scene, gameState) {
         width: BUTTON_SIZE,
         height: BUTTON_SIZE,
         text: 'T',
-        onClick: () => {
-            // Toggle teleport mode
-            if (/** @type {any} */ (scene).isTeleportMode && /** @type {any} */ (scene).isTeleportMode()) {
-                // Currently in teleport mode - exit it
-                if (/** @type {any} */ (scene).exitTeleportMode) {
-                    const success = /** @type {any} */ (scene).exitTeleportMode();
-                    if (success) {
-                        info(`↩️ Player exited teleport mode via button`);
-                    }
-                }
-            } else {
-                // Not in teleport mode - enter it
-                if (/** @type {any} */ (scene).enterTeleportMode) {
-                    const success = /** @type {any} */ (scene).enterTeleportMode();
-                    if (success) {
-                        info('✅ Entered teleport mode via button');
-                    }
-                }
-            }
-        }
+        onClick: onTeleport
     });
 
     /**
@@ -209,30 +190,17 @@ export function createEnvironmentPanel(scene, gameState) {
         self.lastValues.timerState = state;
     };
 
-    // Method to update teleport button state
-    /** @type {any} */ (panel).updateTeleportButton = function(gameState, scene) {
-        const self = /** @type {any} */ (this);
-        const button = self.teleportButton;
-        
-        // Determine if button should be disabled (but not when in teleport mode - that's when it's a toggle)
-        // Only while the human can still lock in an action, and isn't aiming
-        const shouldDisable = !gameState || !scene.turrets || !!scene.currentPlayerTurret || !canHumanAct(scene);
-        
-        const teleportMode = gameState.teleportMode || false;
-        
-        button.setDisabled(shouldDisable);
-        button.draw(false, shouldDisable, teleportMode);
+    /**
+     * Update the teleport button.
+     * @param {boolean} enabled - Whether it can be pressed
+     * @param {boolean} choosing - Whether the player is choosing where to teleport to
+     */
+    /** @type {any} */ (panel).updateTeleportButton = function(enabled, choosing) {
+        const button = /** @type {any} */ (this).teleportButton;
+        button.setDisabled(!enabled);
+        button.draw(false, !enabled, choosing);
     };
-    
-    return /** @type {any} */ (panel);
-}
 
-/**
- * Position environment panel at top-left of viewport
- * @param {Phaser.GameObjects.Container} panel - The environment panel
- * @param {number} viewportWidth - Viewport width
- * @param {number} viewportHeight - Viewport height
- */
-export function positionEnvironmentPanel(panel, viewportWidth = 800, viewportHeight = 600) {
-    positionPanel(panel, 'top-left', viewportWidth, viewportHeight, 10);
+    keepPlaced(scene, panel, (width, height) => positionPanel(panel, 'top-left', width, height, 10));
+    return /** @type {any} */ (panel);
 }

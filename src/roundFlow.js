@@ -94,7 +94,7 @@ export function updateRoundFlow(scene) {
     const now = scene.time.now;
     const lockedCpus = lockInDueCpus(gameState, now);
     for (const key of lockedCpus) logLockIn(scene, key);
-    if (lockedCpus.length > 0) scene.playerStatsPanel?.updateDisplay?.(gameState);
+    if (lockedCpus.length > 0) updateGameUI(scene, gameState, { updateEnvironment: false, updateTeleport: false });
 
     const reason = shouldStartResolution(gameState, now);
     if (reason) beginResolution(scene, reason);
@@ -178,6 +178,15 @@ export function exitTeleportMode(scene) {
     scene.activeBaseSelectionCleanup?.();
     updateGameUI(scene, gameState, { updateEnvironment: false, updatePlayers: false });
     return true;
+}
+
+/**
+ * The teleport button was pressed: start choosing a destination, or stop if already choosing.
+ * @param {any} scene
+ */
+export function toggleTeleportMode(scene) {
+    if (isTeleportMode(scene)) exitTeleportMode(scene);
+    else enterTeleportMode(scene);
 }
 
 /**
@@ -330,7 +339,7 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
     const summaryMs = SUMMARY_BASE_MS + SUMMARY_LINE_MS * summary.length;
     // Where a line has to wrap, keep its ending ("from distance: +44 points") together
     const lines = summary.map(line => line.replace(/(from distance: )?\S+ points?$/, ending => ending.replaceAll(' ', '\u00a0')));
-    showBanner(scene, lines.join('\n'), 'top', summaryMs);
+    showBanner(scene.ui, lines.join('\n'), 'top', summaryMs);
 
     if (shouldGameEnd(gameState)) {
         const human = humanPlayerKey(gameState);

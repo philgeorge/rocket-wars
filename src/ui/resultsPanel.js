@@ -4,11 +4,12 @@
 import { createBasePanel, addPanelText, positionPanel, setupPanelInputDismissal } from './panelFactory.js';
 import { info } from '../logger.js';
 import { getRankedPlayers } from '../core/gameState.js';
+import { keepPlaced } from './uiScene.js';
 import { getTeamColorCSS } from '../constants.js';
 
 /**
  * Create a floating results panel showing final game results
- * @param {Phaser.Scene} scene - The Phaser scene
+ * @param {Phaser.Scene} scene - The UI scene
  * @param {Object} gameState - Game state object
  * @param {Array} playerData - Player data with names
  * @returns {Phaser.GameObjects.Container & {updateDisplay: Function, textElements: Object}}
@@ -101,8 +102,7 @@ export function createResultsPanel(scene, gameState, playerData = null) {
         lineHeight: 22
     });
     
-    // Position panel at center
-    positionPanel(panel, 'center', scene.cameras.main.width, scene.cameras.main.height);
+    keepPlaced(scene, panel, (width, height) => positionPanel(panel, 'center', width, height));
     
     // Set panel depth and visibility
     panel.setDepth(1000);
@@ -113,7 +113,7 @@ export function createResultsPanel(scene, gameState, playerData = null) {
 
 /**
  * Setup restart functionality for the results panel using the reusable utility
- * @param {Phaser.Scene} scene - The Phaser scene
+ * @param {Phaser.Scene} scene - The UI scene
  */
 export function setupResultsPanelRestart(scene) {
     info('🎯 Setting up results panel restart functionality');
@@ -137,14 +137,4 @@ export function setupResultsPanelRestart(scene) {
         includeKeyboard: true,
         once: false
     });
-}
-
-/**
- * Position results panel at center of viewport
- * @param {Phaser.GameObjects.Container} panel - The results panel
- * @param {number} viewportWidth - Viewport width
- * @param {number} viewportHeight - Viewport height
- */
-export function positionResultsPanel(panel, viewportWidth, viewportHeight) {
-    positionPanel(panel, 'center', viewportWidth, viewportHeight);
 }

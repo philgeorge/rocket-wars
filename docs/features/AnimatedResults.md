@@ -31,6 +31,6 @@ A key press or tap during the sequence jumps to the finished results. Only a sec
 - A new `src/ui/resultsSequence.js` runs the steps with Phaser tweens.
 - `src/gameLifecycle.js`: start the sequence after the summary, in place of creating the results panel.
 - `src/ui/resultsPanel.js`: removed, with its restart handling moved across.
-- `src/main.js`: the resize handler leaves the panel centred once the game has ended.
+- Resizing: replace the panel's position function (`keepPlaced` in `src/ui/uiScene.js`) with one that centres it.
 
-It doesn't depend on the [separate UI scene](UiScene.md). If this is built first, it moves across with the rest of the panels.
+The panel is in the [UI scene](UiScene.md), so the camera can pan to the winner without affecting the animation.

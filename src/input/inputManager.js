@@ -19,7 +19,7 @@ import { info, warn } from '../logger.js';
 
 /**
  * Setup centralized input management for the game scene
- * @param {Phaser.Scene & {turrets?: any[], currentPlayerTurret?: any, gameState?: any, cameraControls?: any, onShoot?: Function, startPlayerAiming?: Function, stopAimingAndShoot?: Function, environmentPanel?: any}} scene - The Phaser scene
+ * @param {Phaser.Scene & {turrets?: any[], currentPlayerTurret?: any, gameState?: any, cameraControls?: any, onShoot?: Function, startPlayerAiming?: Function, stopAimingAndShoot?: Function}} scene - The Phaser scene
  * @param {Function} onShoot - Callback function called when player shoots
  * @returns {InputManager} Input manager
  */

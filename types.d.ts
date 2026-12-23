@@ -62,7 +62,7 @@ declare global {
   interface EnvironmentPanel extends Phaser.GameObjects.Container {
     updateDisplay: (gameState: GameState) => void;
     updateTimer: (gameState: GameState) => void;
-    updateTeleportButton: (gameState: GameState, scene: Scene) => void;
+    updateTeleportButton: (enabled: boolean, choosing: boolean) => void;
     textElements: any;
     teleportButton: any;
   }
@@ -140,6 +140,14 @@ declare global {
     updateHealthDisplay(healthPercent: number): void;
   }
   
+  // The scene the panels are drawn in
+  interface UiScene extends Phaser.Scene {
+    environmentPanel?: EnvironmentPanel;
+    playerStatsPanel?: PlayerStatsPanel;
+    aimingInstructionsPanel?: Phaser.GameObjects.Container;
+    resultsPanel?: ResultsPanel;
+  }
+
   // Scene extension for custom properties
   interface Scene extends Phaser.Scene {
     // Game state and lifecycle
@@ -152,10 +160,8 @@ declare global {
     currentPlayerTurret?: TurretContainer | null;
     terrain?: import('./src/core/terrain.js').Terrain; // The ground as shown on screen
     
-    // UI panels
-    environmentPanel?: EnvironmentPanel;
-    playerStatsPanel?: PlayerStatsPanel;
-    resultsPanel?: ResultsPanel;
+    // The UI scene, which owns the panels (see src/ui/uiScene.js)
+    ui?: UiScene;
     
     // Teleport state management
     activeBaseSelectionCleanup?: (() => void) | null;

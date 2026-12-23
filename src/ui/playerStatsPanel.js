@@ -2,17 +2,19 @@
 // Player statistics panel: one row per player with their name on a health bar, and their points
 
 import { createBasePanel, positionPanel } from './panelFactory.js';
+import { keepPlaced } from './uiScene.js';
 import { getTeamColorHex } from '../constants.js';
 
 /**
  * Create a floating player stats panel: one row per player, with their name on a health bar in
  * the team colour, then their points. The points turn bright green once they have locked in.
- * @param {Phaser.Scene} scene - The Phaser scene
+ * @param {Phaser.Scene} scene - The UI scene
  * @param {Object} gameState - Game state object containing player data
  * @param {Array} [playerData] - Optional player data with names
+ * @param {Phaser.GameObjects.Container} [environmentPanel] - The top-left panel to keep clear of
  * @returns {Phaser.GameObjects.Container & {updateDisplay: Function, playerElements: Array}}
  */
-export function createPlayerStatsPanel(scene, gameState, playerData = null) {
+export function createPlayerStatsPanel(scene, gameState, playerData = null, environmentPanel = undefined) {
     /** Height of each player's row, and of the health bar in it, in pixels. */
     const ROW_HEIGHT = 22;
     const BAR_HEIGHT = 19;
@@ -99,6 +101,8 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null) {
         });
     };
 
+    keepPlaced(scene, panel, (width, height) => positionPlayerStatsPanel(panel, width, height, environmentPanel));
+
     return panelAny;
 }
 
@@ -110,7 +114,7 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null) {
  * @param {number} viewportHeight - Viewport height
  * @param {Phaser.GameObjects.Container} [environmentPanel] - The top-left panel to keep clear of
  */
-export function positionPlayerStatsPanel(panel, viewportWidth, viewportHeight = 600, environmentPanel = undefined) {
+function positionPlayerStatsPanel(panel, viewportWidth, viewportHeight, environmentPanel = undefined) {
     positionPanel(panel, 'top-right', viewportWidth, viewportHeight, 10);
     const environment = /** @type {any} */ (environmentPanel);
     if (environment && panel.x < environment.x + (environment.panelWidth || 0) + 10) {

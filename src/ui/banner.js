@@ -2,11 +2,12 @@
 // A short message centred across the screen, such as the skip hint or a round summary.
 
 import { createBasePanel } from './panelFactory.js';
+import { keepPlaced } from './uiScene.js';
 
 /**
  * Show a banner of one or more short lines, fixed on screen. The text shrinks a little on narrow
  * screens to keep each line whole, and wraps only if that isn't enough.
- * @param {Phaser.Scene} scene
+ * @param {Phaser.Scene} scene - The UI scene
  * @param {string} message
  * @param {'top'|'bottom'} position - Upper third of the screen, or near the bottom
  * @param {number} [durationMs] - Fade out and remove after this long; otherwise the caller destroys it
@@ -34,9 +35,10 @@ export function showBanner(scene, message, position, durationMs = undefined) {
     const height = text.height + padding * 2 - 4;
     /** @type {any} */ (panel).updateSize(width, height);
 
-    const camera = scene.cameras.main;
-    panel.x = (camera.width - width) / 2;
-    panel.y = position === 'top' ? camera.height * 0.28 : camera.height - height - 20;
+    keepPlaced(scene, panel, (screenWidth, screenHeight) => {
+        panel.x = (screenWidth - width) / 2;
+        panel.y = position === 'top' ? screenHeight * 0.28 : screenHeight - height - 20;
+    });
     panel.setDepth(2000);
 
     if (durationMs !== undefined) {

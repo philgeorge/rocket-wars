@@ -84,49 +84,27 @@ export function createGunTurret(scene, x, y, team = 'player1') {
     // While aiming by dragging: added to the pointer so the aim starts from the previous one
     turret.dragOffset = null;
 
-    // Method to lock tooltip position to current screen coordinates
+    // Method to keep the tooltip where it is on screen, whatever the camera then does: it moves
+    // to the UI scene
     turret.lockTooltipPosition = function() {
-        if (this.aimTooltip && this.aimTooltip.visible) {
-            // Get current screen position before changing scroll factor
-            const camera = scene.cameras.main;
-            const currentScreenX = this.aimTooltip.x - camera.scrollX;
-            const currentScreenY = this.aimTooltip.y - camera.scrollY;
-            
-            // Make tooltip stay fixed on screen regardless of camera movement
-            this.aimTooltip.setScrollFactor(0);
-            
-            // Set position to maintain the same visual location on screen
-            this.aimTooltip.x = currentScreenX;
-            this.aimTooltip.y = currentScreenY;
-        }
+        const tooltip = this.aimTooltip;
+        if (!tooltip?.visible || tooltip.scene !== scene) return;
+        const camera = scene.cameras.main;
+        this.aimTooltip = createAimTooltip(/** @type {any} */ (scene).ui, tooltip.text?.text);
+        this.aimTooltip.setPosition(tooltip.x - camera.scrollX, tooltip.y - camera.scrollY);
+        tooltip.destroy();
     };
 
     // Method to create or update the aiming tooltip
     turret.createOrUpdateTooltip = function(angle, power, aimLineEndX, aimLineEndY) {
-        if (!this.aimTooltip) {
-            // Create tooltip container
-            this.aimTooltip = scene.add.container(0, 0);
-            
-            // Create background rectangle to match status panel style
-            const bg = scene.add.graphics();
-            bg.fillStyle(0x000000, 0.8);
-            bg.lineStyle(2, 0xffffff, 0.6);
-            bg.fillRoundedRect(-35, -25, 70, 50, 8);
-            bg.strokeRoundedRect(-35, -25, 70, 50, 8);
-            
-            // Create text to match status panel style
-            const text = scene.add.text(0, 0, '', {
-                fontSize: '1rem',
-                color: '#ffffff',
-                align: 'center'
-            }).setOrigin(0.5, 0.5);
-            
-            this.aimTooltip.add([bg, text]);
-            /** @type {any} */ (this.aimTooltip).text = text; // Store reference for updates
+        // While aiming it belongs to the world, at the tip of the aiming line. The last one may
+        // have been left in the UI scene.
+        if (this.aimTooltip?.scene !== scene) {
+            this.tooltipTimer?.destroy();
+            this.tooltipTimer = null;
+            this.aimTooltip?.destroy();
+            this.aimTooltip = createAimTooltip(scene);
         }
-        
-        // Reset scroll factor to follow world coordinates (aiming line tip position) while aiming
-        this.aimTooltip.setScrollFactor(1);
         
         // Update tooltip content
         const angleDegrees = Phaser.Math.RadToDeg(angle);
@@ -438,6 +416,29 @@ export function createGunTurret(scene, x, y, team = 'player1') {
     turret.setGunAngle(-15);
     
     return turret;
+}
+
+/**
+ * Create a tooltip for the angle and power being aimed, styled like the panels.
+ * @param {Phaser.Scene} scene - The scene to draw it in
+ * @param {string} [message]
+ * @returns {Phaser.GameObjects.Container & {text?: Phaser.GameObjects.Text}}
+ */
+function createAimTooltip(scene, message = '') {
+    const tooltip = /** @type {any} */ (scene.add.container(0, 0));
+    const background = scene.add.graphics();
+    background.fillStyle(0x000000, 0.8);
+    background.lineStyle(2, 0xffffff, 0.6);
+    background.fillRoundedRect(-35, -25, 70, 50, 8);
+    background.strokeRoundedRect(-35, -25, 70, 50, 8);
+    const text = scene.add.text(0, 0, message, {
+        fontSize: '1rem',
+        color: '#ffffff',
+        align: 'center'
+    }).setOrigin(0.5, 0.5);
+    tooltip.add([background, text]);
+    tooltip.text = text;
+    return tooltip;
 }
 
 /** Shape of the base, in pixels from the turret's centre: a dome on a box. */

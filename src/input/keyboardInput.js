@@ -37,8 +37,8 @@ export function setupKeyboardInput(scene, cameraControls) {
     // This listens on the keyboard as a whole rather than on the Key objects above, because
     // base selection shares those objects and destroys them (removing their listeners) when
     // it finishes.
-    // Presses only count once combat has started: the Enter that confirms the last base
-    // would otherwise also start keyboard aiming straight away.
+    // Presses only count while planning: the Enter that confirms a base or dismisses the
+    // instructions would otherwise also start keyboard aiming straight away.
     const KeyCodes = Phaser.Input.Keyboard.KeyCodes;
     /** @type {Record<number, string>} */
     const pressNames = {
@@ -61,7 +61,7 @@ export function setupKeyboardInput(scene, cameraControls) {
         // Held keys repeat keydown: the hold-to-repeat logic in handleKeyboardAiming covers those
         if (event.repeat) return;
         const name = pressNames[event.keyCode];
-        if (name && scene.gameState && scene.turrets) {
+        if (name && scene.gameState?.phase === 'planning' && scene.turrets) {
             pressed.set(name, (pressed.get(name) || 0) + 1);
         }
     };

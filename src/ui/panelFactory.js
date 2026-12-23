@@ -6,7 +6,7 @@ import { trace, warn } from '../logger.js';
 
 /**
  * Create a base floating panel with common styling
- * @param {Phaser.Scene} scene - The Phaser scene
+ * @param {Phaser.Scene} scene - The UI scene
  * @param {Object} [options] - Panel configuration options
  * @param {number} [options.width] - Fixed width (if not provided, will auto-size)
  * @param {number} [options.height] - Fixed height (if not provided, will auto-size)
@@ -71,15 +71,12 @@ export function createBasePanel(scene, options = {}) {
         panel.updateSize(options.width, options.height);
     }
     
-    // Keep panel fixed on screen regardless of camera movement
-    panel.setScrollFactor(0);
-    
     return panel;
 }
 
 /**
  * Add text content to a panel with automatic sizing
- * @param {Phaser.Scene} scene - The Phaser scene
+ * @param {Phaser.Scene} scene - The UI scene
  * @param {Phaser.GameObjects.Container} panel - The panel container
  * @param {Array<{key?: string, text: string, touchText?: string, style?: Object, x?: number, y?: number}>} textItems - Text configuration (touchText optional override for touch devices; key and style optional)
  * @param {Object} [options] - Layout options
@@ -214,7 +211,7 @@ export function positionPanel(panel, position, viewportWidth, viewportHeight, pa
 
 /**
  * Create an interactive button for panels
- * @param {Phaser.Scene} scene - The Phaser scene
+ * @param {Phaser.Scene} scene - The UI scene
  * @param {Phaser.GameObjects.Container} panel - The panel to add the button to
  * @param {Object} config - Button configuration
  * @param {number} config.x - X position within the panel
@@ -294,9 +291,6 @@ export function addPanelButton(scene, panel, config) {
     buttonZone.setInteractive();
     panel.add(buttonZone);
     
-    // Ensure the zone has the same scroll factor as the panel (should inherit, but make sure)
-    buttonZone.setScrollFactor(0);
-    
     // Button state management
     let isDisabled = false;
     let isToggleOn = false;
@@ -342,8 +336,9 @@ export function addPanelButton(scene, panel, config) {
     
     buttonZone.on('pointerdown', (pointer, localX, localY, event) => {
         if (!isDisabled && onClick) {
-            // Stop the event from propagation to prevent global handlers from processing it
+            // Stop the click here, so it doesn't reach the rest of the UI or the game underneath
             event.stopPropagation();
+            scene.input.stopPropagation();
             onClick();
         }
     });
@@ -377,7 +372,7 @@ export function addPanelButton(scene, panel, config) {
 
 /**
  * Setup reusable input dismissal functionality for panels
- * @param {Phaser.Scene} scene - The Phaser scene
+ * @param {Phaser.Scene} scene - The UI scene
  * @param {Function} onDismiss - Callback function called when panel is dismissed
  * @param {Object} [options] - Configuration options
  * @param {boolean} [options.includeKeyboard=true] - Whether to listen for keyboard input
@@ -402,8 +397,14 @@ export function setupPanelInputDismissal(scene, onDismiss, options = {}) {
         }
     };
     
+    // The click that dismisses a panel shouldn't also do something in the game underneath
+    const handlePointer = () => {
+        scene.input.stopPropagation();
+        handleInput();
+    };
+    
     const cleanup = () => {
-        scene.input.off('pointerdown', handleInput);
+        scene.input.off('pointerdown', handlePointer);
         if (includeKeyboard && scene.input.keyboard) {
             scene.input.keyboard.off('keydown', handleInput);
         }
@@ -411,7 +412,7 @@ export function setupPanelInputDismissal(scene, onDismiss, options = {}) {
     
     // Set up event listeners
     const method = once ? 'once' : 'on';
-    scene.input[method]('pointerdown', handleInput);
+    scene.input[method]('pointerdown', handlePointer);
     if (includeKeyboard && scene.input.keyboard) {
         scene.input.keyboard[method]('keydown', handleInput);
     }

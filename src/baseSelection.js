@@ -2,7 +2,7 @@
 // Base selection stage logic for Rocket Wars
 
 import { createGunTurret } from './turret.js';
-import { createBaseSelectionPanel, hideBaseSelectionPanel, positionBaseSelectionPanel } from './ui/index.js';
+import { createBaseSelectionPanel, hideBaseSelectionPanel } from './ui/index.js';
 import { humanPlayerKey } from './core/players.js';
 import { info, trace, warn, error as logError } from './logger.js';
 import { levelPad, listFreeSlots, slotAtX, turretPositionForSlot } from './core/terrain.js';
@@ -107,7 +107,7 @@ function startBaseSelection(scene, players, resolve) {
             return;
         }
         const position = turretPositionForSlot(terrain, slot);
-        const panel = createBaseSelectionPanel(scene, player, true);
+        const panel = createBaseSelectionPanel(scene.ui, player, true);
         scene.cameras.main.pan(position.x, position.y, CPU_BASE_PAN_MS, 'Power2');
         scene.time.delayedCall(CPU_BASE_PAN_MS, () => {
             placeBase(player, slot, position);
@@ -145,8 +145,6 @@ function startBaseSelection(scene, players, resolve) {
         resolve({ players: players, turrets: setupTurrets });
     }
     
-    // Handle window resize for panel positioning (shared logic will handle this)
-    
     // Start with first player
     showBaseSelection(0);
 }
@@ -163,8 +161,7 @@ function startBaseSelection(scene, players, resolve) {
 function startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, callbacks, isTeleportMode = false) {
     // Track the currently highlighted slot (by mouse/keyboard)
     let highlightedSlot = -1;
-    let currentPanel = createBaseSelectionPanel(scene, player);
-    positionBaseSelectionPanel(currentPanel, scene.cameras.main.width, isTeleportMode);
+    let currentPanel = createBaseSelectionPanel(scene.ui, player, false, isTeleportMode);
     let previewTurret = null;
     let isSelectionActive = true;
     const keyboardHandlers = [];
@@ -187,13 +184,6 @@ function startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, 
     const bumpSuppress = (ms = 250) => { suppressCenterUntil = Math.max(suppressCenterUntil, Date.now() + ms); };
     // Remember the previous cursor; we'll dynamically set during hover
     const prevCursor = scene.game?.canvas?.style?.cursor || '';
-
-    const resizeHandler = () => {
-        if (currentPanel && isSelectionActive) {
-            positionBaseSelectionPanel(currentPanel, scene.cameras.main.width, isTeleportMode);
-        }
-    };
-    window.addEventListener('resize', resizeHandler);
 
     scene.activeBaseSelectionCleanup = cleanup;
 
@@ -504,7 +494,6 @@ function startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, 
         if (pointerMoveHandler) scene.input.off('pointermove', pointerMoveHandler);
         if (pointerDownHandler) scene.input.off('pointerdown', pointerDownHandler);
         if (pointerUpHandler) scene.input.off('pointerup', pointerUpHandler);
-        window.removeEventListener('resize', resizeHandler);
         if (currentPanel) { hideBaseSelectionPanel(currentPanel); currentPanel = null; }
         scene.activeBaseSelectionCleanup = null;
         // Restore previous cursor
