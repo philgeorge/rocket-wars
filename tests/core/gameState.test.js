@@ -43,7 +43,7 @@ describe('createGameState', () => {
         const state = createGameState({ numPlayers: 4 });
         assert.deepEqual(state.playersAlive, [1, 2, 3, 4]);
         for (let i = 1; i <= 4; i++) {
-            assert.deepEqual(state[`player${i}`], { health: 100, points: 0, kills: 0, deaths: 0, turret: null });
+            assert.deepEqual(state[`player${i}`], { health: 100, points: 0, kills: 0, deaths: 0, heavyShots: 0, turret: null });
         }
     });
     it('records who plays, the difficulty and the planning time', () => {

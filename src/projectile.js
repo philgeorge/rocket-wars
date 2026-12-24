@@ -13,15 +13,20 @@ import { launch, PROJECTILE_RADIUS } from './core/trajectory.js';
  * @param {number} angle - Launch angle in radians
  * @param {number} power - Launch power (0.1 to 1.0)
  * @param {string} [team] - Team key of firing turret so projectile/trail use player colour
- * @returns {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number}}
+ * @param {boolean} [heavy=false] - A heavy shot, drawn bigger. It flies the same.
+ * @returns {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number, sizeScale?: number}}
  */
-export function createProjectile(scene, startX, startY, angle, power, team) {
+export function createProjectile(scene, startX, startY, angle, power, team, heavy = false) {
+    /** How much bigger a heavy shot and its trail are drawn. */
+    const HEAVY_SCALE = 2.4;
+
     // Create projectile graphics (small rocket/bullet)
-    const projectile = /** @type {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number}} */ (scene.add.graphics());
+    const projectile = /** @type {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number, sizeScale?: number}} */ (scene.add.graphics());
 
     // Resolve team colour (fallback to existing red if not supplied)
     const baseColor = team ? getTeamColorHex(team) : 0xff6b6b;
     projectile.baseColor = baseColor;
+    projectile.sizeScale = heavy ? HEAVY_SCALE : 1;
 
     // Derive lighter & darker variants for simple contrast
     const colorObj = Phaser.Display.Color.ValueToColor(baseColor);
@@ -38,9 +43,9 @@ export function createProjectile(scene, startX, startY, angle, power, team) {
 
     // Draw projectile using team colour theme
     projectile.fillStyle(lighter, 1);
-    projectile.fillCircle(0, 0, PROJECTILE_RADIUS);
-    projectile.lineStyle(1, darker, 1);
-    projectile.strokeCircle(0, 0, PROJECTILE_RADIUS);
+    projectile.fillCircle(0, 0, PROJECTILE_RADIUS * projectile.sizeScale);
+    projectile.lineStyle(heavy ? 2 : 1, darker, 1);
+    projectile.strokeCircle(0, 0, PROJECTILE_RADIUS * projectile.sizeScale);
     
     // Position at start location
     projectile.x = startX;
@@ -86,7 +91,7 @@ export function updateProjectileTrail(projectile) {
 /**
  * Draw projectile trail as a single connected path with gradient effect
  * @param {Phaser.Scene} scene - The Phaser scene
- * @param {Phaser.GameObjects.Graphics & {trail: Array<{x: number, y: number, time: number}>, trailGraphics?: Phaser.GameObjects.Graphics, baseColor?: number}} projectile
+ * @param {Phaser.GameObjects.Graphics & {trail: Array<{x: number, y: number, time: number}>, trailGraphics?: Phaser.GameObjects.Graphics, baseColor?: number, sizeScale?: number}} projectile
  */
 export function drawProjectileTrail(scene, projectile) {
     if (!projectile.trailGraphics) {
@@ -108,7 +113,7 @@ export function drawProjectileTrail(scene, projectile) {
         if (startIdx >= projectile.trail.length - 1) break;
         
         const alpha = (seg + 1) / numSegments; // Fade from 0 to 1
-        const lineWidth = alpha * 2; // Thicker lines at front of trail
+        const lineWidth = alpha * 2 * (projectile.sizeScale ?? 1); // Thicker lines at front of trail
         
         // Use the stored baseColor (player colour). Slightly fade earlier segments.
         projectile.trailGraphics.lineStyle(lineWidth, projectile.baseColor || 0xff6b6b, alpha * 0.6);

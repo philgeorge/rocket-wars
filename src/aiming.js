@@ -5,6 +5,7 @@
 
 import { aimToPoint, clampAim, DEFAULT_AIM, distanceToLine, pointToAim } from './core/aim.js';
 import { canHumanAct, humanTurret } from './humanPlayer.js';
+import { humanPlayerKey } from './core/players.js';
 import { info } from './logger.js';
 
 /** Length of the gun barrel, where the aiming line starts, in pixels. */
@@ -93,8 +94,9 @@ export function updateAiming(scene) {
     const panel = scene.ui.actionPanel;
     line.setVisible(!!turret);
     // While choosing where to teleport, the panel stays up to cancel it
-    panel.setVisible(canHumanAct(scene));
-    panel.setChoosingBase(scene.gameState.teleportMode);
+    const canAct = canHumanAct(scene);
+    panel.setVisible(canAct);
+    if (canAct) panel.showActions({ choosing: scene.gameState.teleportMode, heavy: scene.gameState[humanPlayerKey(scene.gameState)].heavyShots > 0 });
     if (!turret) {
         scene.aim.drag = null;
         scene.aim.drawn = '';

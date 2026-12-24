@@ -241,7 +241,7 @@ function create() {
         ui.actionPanel = createActionPanel(ui, { onFire: () => fireAim(this), onTeleport: () => toggleTeleportMode(this) });
 
         // Create aiming instructions panel (initially hidden)
-        ui.aimingInstructionsPanel = createAimingInstructionsPanel(ui);
+        ui.aimingInstructionsPanel = createAimingInstructionsPanel(ui, this.gameState.bonusItems > 0);
 
         // Initialize panel displays (single centralized call)
         updateGameUI(this, this.gameState);

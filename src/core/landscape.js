@@ -21,10 +21,10 @@ export function generateLandscapePoints({ width, worldHeight, baseY, numPoints, 
 
     const points = [];
 
-    // Each mountain's peak reaches 35-80% of the world height, chosen once per mountain so they
+    // Each mountain's peak reaches 35-70% of the world height, chosen once per mountain so they
     // range from low hills to tall peaks
     const minMountainHeight = worldHeight * 0.35;
-    const maxMountainHeight = worldHeight * 0.8;
+    const maxMountainHeight = worldHeight * 0.7;
     // Each mountain also gets its own shape: its peak off centre, and a ripple along its slopes
     const mountains = Array.from({ length: numSections }, () => ({
         height: minMountainHeight + random() * (maxMountainHeight - minMountainHeight),

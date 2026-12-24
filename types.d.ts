@@ -18,6 +18,7 @@ declare global {
     points: number; // Points scored so far (see src/core/scoring.js)
     kills: number; // Number of kills
     deaths: number; // Number of deaths
+    heavyShots: number; // Heavy shots loaded, one used per shot fired
     slot?: number | null; // Base slot (null if eliminated or not placed)
     turret: import('./src/core/players.js').TurretState | null; // Null if eliminated or not placed
   }
@@ -44,6 +45,12 @@ declare global {
     players: Record<string, { kind: 'human' | 'cpu'; name: string; level?: number }>;
     difficulty: number;
     cpuMemory: Record<string, import('./src/core/cpu.js').CpuMemory>;
+
+    // Bonus items (see src/core/bonusItems.js)
+    bonusItems: number; // How many balloons there are at once
+    balloons: import('./src/core/bonusItems.js').Balloon[];
+    wonBalloons: import('./src/core/bonusItems.js').Balloon[]; // Won this round
+    nextBalloonId: number;
 
     // Teleport state management
     teleportMode: boolean; // True while the human is choosing where to teleport
@@ -107,7 +114,8 @@ declare global {
   }
   
   interface ActionPanel extends Phaser.GameObjects.Container {
-    setChoosingBase: (choosing: boolean) => void;
+    // choosing: picking where to teleport, so it offers to cancel; heavy: a heavy shot is loaded
+    showActions: (state: { choosing: boolean; heavy: boolean }) => void;
     updateDisplay: (aim: import('./src/core/aim.js').Aim) => void;
     updateSize: (width: number, height: number) => void;
   }
@@ -134,6 +142,7 @@ declare global {
     landscapeGraphics?: Phaser.GameObjects.Graphics;
     groundMoves?: import('./src/landscape.js').GroundMove[]; // Ground still settling
     skyTween?: Phaser.Tweens.Tween | null;
+    balloonSprites?: Map<number, Phaser.GameObjects.Container>; // Bonus item balloons, by id
 
     // The UI scene, which owns the panels (see src/ui/uiScene.js)
     ui?: UiScene;

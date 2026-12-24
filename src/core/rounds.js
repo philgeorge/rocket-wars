@@ -10,6 +10,7 @@ import { updateWind } from './gameState.js';
 import { flightConditions, simulateShot } from './trajectory.js';
 import { digCrater, fallDamage, groundChange, groundYAt, isSlotFree, levelPad, turretPositionForSlot } from './terrain.js';
 import { isLongShot, KILL_POINTS, longShotMultiplier } from './scoring.js';
+import { applyBonus, balloonsTouched, HEAVY_STRENGTH, updateBalloons } from './bonusItems.js';
 import { chooseCpuAction, plannedLockInTime } from './cpu.js';
 import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurret, playerKeyOf, roundWorld } from './players.js';
 
@@ -37,26 +38,34 @@ import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurr
  *       ground: import('./terrain.js').GroundChange|null }
  *   | { type: 'teleport-blocked', playerKey: string, slot: number }
  *   | { type: 'shot', playerKey: string, angle: number, power: number, x: number, y: number, outcome: string,
- *       endX: number, endY: number, speed: number, duration: number, hitPlayerKey: string|null, path: Array<{x: number, y: number}> }
+ *       endX: number, endY: number, speed: number, duration: number, hitPlayerKey: string|null, path: Array<{x: number, y: number}>,
+ *       heavy: boolean, missedBalloons: Array<{balloonId: number, step: number}> }
+ *   | { type: 'bonus', playerKey: string, balloonId: number, kind: import('./bonusItems.js').BonusKind, x: number, y: number,
+ *       step: number } & import('./bonusItems.js').BonusResult
  *   | { type: 'explosion', playerKey: string, kind: 'terrain'|'turret', x: number, y: number, radius: number }
  *   | { type: 'terrain' } & import('./terrain.js').GroundChange
  *   | { type: 'damage', playerKey: string, attackerKey: string|null, cause: 'direct'|'blast'|'fall', amount: number, health: number,
  *       points: number, multiplier: number }
  *   | { type: 'fall', playerKey: string, fromY: number, toY: number }
  *   | { type: 'eliminated', playerKey: string, killerKey: string|null, points: number }} RoundEvent
- *   points: what the attacker or killer scores for it; multiplier: the long shot multiplier in those points
+ *   points: what the attacker or killer scores for it; multiplier: the long shot multiplier in those points;
+ *   step: index along the shot's path where it touched the balloon; missedBalloons: balloons it passed through that an
+ *   earlier shot had already won
  */
 
 /**
- * Start a round's planning phase: change the wind, clear last round's actions and give each
- * CPU its planned lock-in time. With terrain, each CPU also chooses its action now (aiming at
+ * Start a round's planning phase: drift and replace the bonus item balloons, change the wind,
+ * clear last round's actions and give each CPU its planned lock-in time. With terrain, each CPU also chooses its action now (aiming at
  * the terrain as it is at the start of planning).
  * @param {Record<string, any>} gameState
  * @param {number} now - Clock time in milliseconds
  * @param {import('./random.js').RandomSource} [random=Math.random]
- * @param {import('./terrain.js').Terrain} [terrain] - Needed for CPUs to choose their actions
+ * @param {import('./terrain.js').Terrain} [terrain] - Needed for CPUs to choose their actions, and for balloons
+ * @returns {{ lostBalloons: import('./bonusItems.js').Balloon[] }} Balloons that drifted away, where they went
  */
 export function startRound(gameState, now, random = Math.random, terrain = undefined) {
+    // Before the wind changes, so they drift with the wind just played
+    const lostBalloons = terrain ? updateBalloons(gameState, terrain, random) : [];
     updateWind(/** @type {any} */ (gameState), random);
     gameState.phase = 'planning';
     gameState.planningStartTime = now;
@@ -71,6 +80,7 @@ export function startRound(gameState, now, random = Math.random, terrain = undef
             action: terrain ? chooseCpuAction(gameState, key, terrain, random) : null
         };
     }
+    return { lostBalloons };
 }
 
 /**
@@ -214,6 +224,7 @@ export function resolveRound(gameState, terrain) {
     }
 
     const conditions = flightConditions(gameState.gravity, gameState.wind.current);
+    const balloons = [...gameState.balloons];
     for (const { key, action } of actions) {
         if (action.type !== 'fire') continue;
         const shooter = gameState[key].turret;
@@ -222,15 +233,28 @@ export function resolveRound(gameState, terrain) {
         const start = gunTipPosition(shooter, action.angle);
         const outcome = simulateShot({ ...start, angle: action.angle, power: action.power }, conditions, world, { recordPath: true });
         const hitPlayerKey = outcome.type === 'turret' ? keyOfTurret.get(outcome.turret) ?? null : null;
+        // Used up before this shot wins anything, so it can't use a heavy shot it wins itself
+        const heavy = gameState[key].heavyShots > 0;
+        if (heavy) gameState[key].heavyShots--;
+        const strength = heavy ? HEAVY_STRENGTH : 1;
+        const touched = balloonsTouched(outcome.path, balloons);
+        const isLeft = ({ balloon }) => gameState.balloons.includes(balloon);
         events.push({
             type: 'shot', playerKey: key, angle: action.angle, power: action.power, x: start.x, y: start.y,
             outcome: outcome.type, endX: outcome.x, endY: outcome.y, speed: outcome.speed, duration: outcome.time,
-            hitPlayerKey, path: outcome.path
+            hitPlayerKey, path: outcome.path, heavy,
+            missedBalloons: touched.filter(touch => !isLeft(touch)).map(({ balloon, step }) => ({ balloonId: balloon.id, step }))
         });
+        for (const { balloon, step } of touched.filter(isLeft)) {
+            gameState.balloons = gameState.balloons.filter(other => other !== balloon);
+            gameState.wonBalloons.push(balloon);
+            const { id: balloonId, kind, x, y } = balloon;
+            events.push({ type: 'bonus', playerKey: key, balloonId, kind, x, y, step, ...applyBonus(gameState, key, kind) });
+        }
         if (outcome.type !== 'terrain' && outcome.type !== 'turret') continue;
 
         const kind = outcome.type;
-        const radius = explosionRadius(kind, velocityFactor(outcome.speed));
+        const radius = explosionRadius(kind, velocityFactor(outcome.speed), strength);
         events.push({ type: 'explosion', playerKey: key, kind, x: outcome.x, y: outcome.y, radius });
 
         /** @type {Record<string, string|null>} */
@@ -239,7 +263,8 @@ export function resolveRound(gameState, terrain) {
             const victim = gameState[victimKey];
             if (!(victim.health > 0)) return;
             const before = victim.health;
-            applyDamage(gameState, victimKey, amount, key);
+            // The bigger crater already makes falls longer, so they aren't multiplied
+            applyDamage(gameState, victimKey, cause === 'fall' ? amount : Math.round(amount * strength), key);
             const done = before - victim.health;
             const multiplier = longShotMultiplier(Math.abs(victim.turret.slot - shooter.slot));
             const points = victimKey === key ? 0 : Math.round(done * multiplier);
@@ -259,7 +284,7 @@ export function resolveRound(gameState, terrain) {
         // Dig the crater. A direct hit lands above the ground, so its crater goes in the ground below
         const before = [...terrain.heights];
         const craterY = kind === 'turret' ? groundYAt(terrain, outcome.x) : outcome.y;
-        digCrater(terrain, outcome.x, craterY, craterRadius(kind, velocityFactor(outcome.speed)));
+        digCrater(terrain, outcome.x, craterY, craterRadius(kind, velocityFactor(outcome.speed), strength));
         // Pads the crater reached settle level again, and their turrets drop with them
         for (const turret of turrets) levelPad(terrain, turret.slot);
         const ground = groundChange(before, terrain.heights);
@@ -310,13 +335,27 @@ export function endRound(gameState) {
     return removed;
 }
 
+/**
+ * What a bonus did, for the round summary.
+ * @param {Extract<RoundEvent, {type: 'bonus'}>} event
+ * @returns {string}
+ */
+function bonusText({ kind, amount }) {
+    switch (kind) {
+        case 'health': return `won +${amount} health`;
+        case 'points': return `won a bonus: +${amount} points`;
+        case 'drain': return `drained opponents: −${amount} health`;
+        case 'heavy': return 'won a heavy shot';
+    }
+}
+
 /** The most lines a round summary has. */
 export const SUMMARY_LINES = 3;
 
 /**
  * A short summary of a resolved round, one line per thing that happened: who destroyed whom
  * first, then other hits, each with the points earned and in order of points, and saying which
- * were long shots. Lines about the human player are always kept (up to the
+ * were long shots, then the bonuses won, and last those who only hit themselves. Lines about the human player are always kept (up to the
  * limit), so their own hits show even when others hit harder.
  * @param {RoundEvent[]} events
  * @param {(playerKey: string) => string} nameOf - Display name of a player
@@ -348,9 +387,14 @@ export function roundSummary(events, nameOf, humanKey = null) {
             const earned = points === 0 ? 'no points' : points === 1 ? '+1 point' : `+${points} points`;
             return {
                 text: `${nameOf(attackerKey)} ${destroyed ? 'destroyed' : 'hit'} ${target}${longShot ? ' from distance' : ''}: ${earned}`,
-                involves: [attackerKey, victimKey]
+                involves: [attackerKey, victimKey],
+                last: attackerKey === victimKey && !destroyed
             };
         });
+    for (const event of events) {
+        if (event.type === 'bonus' && !event.wasted) lines.push({ text: `${nameOf(event.playerKey)} ${bonusText(event)}`, involves: [event.playerKey], last: false });
+    }
+    lines.sort((a, b) => Number(a.last) - Number(b.last));
     if (lines.length === 0) return ['No hits this round'];
 
     // Keep the human's lines first, then fill up with the rest, and show them in order

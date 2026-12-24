@@ -10,7 +10,7 @@ describe('normaliseSettings', () => {
         assert.deepEqual(normaliseSettings({}), DEFAULT_SETTINGS);
     });
     it('keeps valid saved settings', () => {
-        const saved = { numCpus: 3, rounds: 8, planningTime: 45, windVariation: 70, gravity: 40, playerName: 'Pat', difficulty: 5 };
+        const saved = { numCpus: 3, rounds: 8, planningTime: 45, windVariation: 70, gravity: 40, bonusItems: 0, playerName: 'Pat', difficulty: 5 };
         assert.deepEqual(normaliseSettings(saved), saved);
     });
     it('keeps values within their ranges', () => {

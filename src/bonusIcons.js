@@ -1,0 +1,52 @@
+// bonusIcons.js
+// The icon for each kind of bonus item, drawn on its balloon.
+
+/** Icon colours, chosen to show up on the balloons' cream. */
+const ICON_COLOURS = { health: 0xd9302c, points: 0xd99a00, drain: 0x6a35b8, heavy: 0x222222 };
+
+/** The balloons' cream, which no player's colour is close to. */
+export const BALLOON_COLOUR = 0xf4ead2;
+
+/**
+ * Draw a bonus's icon, about 24px across at a scale of 1: a heart for health, a star for points, a
+ * lightning bolt for draining opponents and a bomb for a heavy shot.
+ * @param {Phaser.GameObjects.Graphics} graphics
+ * @param {import('./core/bonusItems.js').BonusKind} kind
+ * @param {number} x - Centre
+ * @param {number} y
+ * @param {number} [scale=1]
+ */
+export function drawBonusIcon(graphics, kind, x, y, scale = 1) {
+    /** @param {Array<[number, number]>} points */
+    const shape = points => graphics.fillPoints(points.map(([px, py]) => new Phaser.Math.Vector2(x + px * scale, y + py * scale)), true);
+
+    graphics.fillStyle(ICON_COLOURS[kind], 1);
+    switch (kind) {
+        case 'health': {
+            // The classic heart curve
+            /** @type {Array<[number, number]>} */
+            const heart = [];
+            for (let t = 0; t < Math.PI * 2; t += Math.PI / 20) {
+                heart.push([
+                    12 * Math.sin(t) ** 3,
+                    -0.75 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))
+                ]);
+            }
+            shape(heart);
+            break;
+        }
+        case 'points':
+            shape([[0, -12], [2.9, -4], [11.4, -3.7], [4.8, 1.5], [7.1, 9.7], [0, 5], [-7.1, 9.7], [-4.8, 1.5], [-11.4, -3.7], [-2.9, -4]]);
+            break;
+        case 'drain':
+            shape([[3, -12], [-8, 2], [-1, 2], [-4, 12], [8, -3], [1, -3]]);
+            break;
+        case 'heavy':
+            graphics.fillCircle(x - scale, y + 2 * scale, 8.5 * scale);
+            graphics.lineStyle(2 * scale, 0x8a6a3a, 1);
+            graphics.lineBetween(x + 5 * scale, y - 4 * scale, x + 10 * scale, y - 8 * scale);
+            graphics.fillStyle(0xff9933, 1);
+            graphics.fillCircle(x + 11 * scale, y - 8 * scale, 2.6 * scale);
+            break;
+    }
+}

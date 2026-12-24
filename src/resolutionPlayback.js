@@ -9,6 +9,7 @@ import { isLongShot } from './core/scoring.js';
 import { STEP_SECONDS } from './core/trajectory.js';
 import { finishGroundMoves, moveGround, GROUND_MOVE_MS } from './landscape.js';
 import { createProjectile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
+import { popBalloon } from './balloons.js';
 import { scaleLerp } from './frameTime.js';
 import { showBanner } from './ui/banner.js';
 import { updateGameUI } from './ui/updateUI.js';
@@ -238,6 +239,7 @@ async function playShots(playback, shots) {
     let launchAt = 0;
     for (const { shot, effects } of shots) {
         const duration = (shot.path.length - 1) * STEP_SECONDS * 1000;
+        launchAt = Math.max(launchAt, launchAfterBalloons(shot, flights));
         flights.push({ shot, effects, launchAt, duration, state: 'waiting' });
         launchAt += Math.max(MIN_LAUNCH_GAP_MS, duration * LAUNCH_OVERLAP);
     }
@@ -285,7 +287,7 @@ async function playShots(playback, shots) {
             for (const flight of flights) {
                 if (flight.state === 'waiting' && clock >= flight.launchAt) {
                     aimBarrel(scene, flight.shot);
-                    flight.projectile = createProjectile(scene, flight.shot.x, flight.shot.y, flight.shot.angle, flight.shot.power, flight.shot.playerKey);
+                    flight.projectile = createProjectile(scene, flight.shot.x, flight.shot.y, flight.shot.angle, flight.shot.power, flight.shot.playerKey, flight.shot.heavy);
                     flight.state = 'flying';
                 }
                 if (flight.state === 'flying') moveProjectile(playback, flight, clock);
@@ -314,6 +316,27 @@ async function playShots(playback, shots) {
         // A skip ends the flights straight away
         playback.waiting.add(finish);
     }));
+}
+
+/**
+ * The earliest a shot can launch so that it doesn't reach a balloon before the earlier shot that
+ * wins it: by the time it gets there, the balloon should have gone.
+ * @param {any} shot
+ * @param {ShotPlayback[]} earlier - The shots before it
+ * @returns {number} Playback time, in milliseconds
+ */
+function launchAfterBalloons(shot, earlier) {
+    /** Time for the balloon to have gone, in milliseconds. */
+    const POP_MS = 150;
+
+    let launchAt = 0;
+    for (const { balloonId, step } of shot.missedBalloons) {
+        for (const flight of earlier) {
+            const win = flight.effects.find(event => event.type === 'bonus' && event.balloonId === balloonId);
+            if (win) launchAt = Math.max(launchAt, flight.launchAt + (win.step - step) * STEP_SECONDS * 1000 + POP_MS);
+        }
+    }
+    return launchAt;
 }
 
 /**
@@ -356,6 +379,9 @@ function moveProjectile(playback, flight, clock) {
     projectile.flight.vy = (next.y - path[i].y) / STEP_SECONDS;
     updateProjectileTrail(projectile);
     drawProjectileTrail(scene, projectile);
+
+    // Balloons pop as the missile reaches them, before it lands
+    playEffects(playback, flight.effects.filter(event => event.type === 'bonus' && event.step <= position));
 
     if (i >= path.length - 1) {
         cleanupProjectile(projectile);
@@ -420,8 +446,8 @@ function finalPause(flights) {
 }
 
 /**
- * Show what a shot did when it landed: explosion, crater and hits. Turrets that fall need nothing
- * here: they ride on the ground as it sinks (see landscape.js).
+ * Show what a shot did: bonuses won on the way, then its explosion, crater and hits. Turrets that
+ * fall need nothing here: they ride on the ground as it sinks (see landscape.js).
  * @param {Playback} playback
  * @param {any[]} effects - The events after the shot, up to the next shot
  */
@@ -440,7 +466,7 @@ function playEffects(playback, effects) {
             case 'damage': {
                 const delay = event.cause === 'fall' ? GROUND_MOVE_MS : 0;
                 later(playback, delay, () => {
-                    showHealth(scene, event.playerKey, event.health);
+                    changeHealth(scene, event.playerKey, -event.amount);
                     showPoints(scene, event.attackerKey, event.points);
                     if (playback.skipped) return;
                     showDamageNumber(scene, event.playerKey, event.amount);
@@ -448,6 +474,9 @@ function playEffects(playback, effects) {
                 });
                 break;
             }
+            case 'bonus':
+                showBonus(playback, event);
+                break;
             case 'eliminated': {
                 if (event.killerKey) showPoints(scene, event.killerKey, event.points);
                 const turret = turretOf(scene, event.playerKey);
@@ -464,14 +493,42 @@ function playEffects(playback, effects) {
 }
 
 /**
- * Show a player's new health on their turret and in the player panel.
+ * Pop a balloon and show what winning it did.
+ * @param {Playback} playback
+ * @param {any} event
+ */
+function showBonus({ scene, skipped }, event) {
+    /** Green for something good for the winner, red for harm to others. */
+    const GOOD = '#5fe08a';
+    const HARM = '#ff4d4d';
+
+    popBalloon(scene, event.balloonId, !skipped);
+    if (event.kind === 'points') showPoints(scene, event.playerKey, event.amount);
+    if (event.kind === 'health') changeHealth(scene, event.playerKey, event.amount);
+    for (const { playerKey, amount } of event.drained) {
+        changeHealth(scene, playerKey, -amount);
+        if (!skipped) showDamageNumber(scene, playerKey, amount);
+    }
+    if (skipped) return;
+
+    const message = event.wasted === 'destroyed' ? 'Too late'
+        : event.wasted === 'full-health' ? 'Already at full health'
+            : { health: `+${event.amount} health`, points: `+${event.amount} points`, drain: 'Drain opponents', heavy: 'Heavy shot loaded' }[event.kind];
+    floatText(scene, event, message, event.kind === 'drain' ? HARM : GOOD);
+}
+
+/**
+ * Change a player's health as shown on their turret and in the player panel. Shots overlap on
+ * screen, so changes can show in a different order from the one they were worked out in: adding
+ * each one up still ends on the right total.
  * @param {Scene} scene
  * @param {string} playerKey
- * @param {number} health
+ * @param {number} change
  */
-function showHealth(scene, playerKey, health) {
-    if (scene.shownHealth) scene.shownHealth[playerKey] = health;
-    turretOf(scene, playerKey)?.updateHealthDisplay?.(health);
+function changeHealth(scene, playerKey, change) {
+    if (!scene.shownHealth) return;
+    scene.shownHealth[playerKey] += change;
+    turretOf(scene, playerKey)?.updateHealthDisplay?.(scene.shownHealth[playerKey]);
     updateGameUI(scene, scene.gameState, { updateEnvironment: false });
 }
 
@@ -494,7 +551,7 @@ function showPoints(scene, playerKey, points) {
  * @param {number} multiplier
  */
 function showLongShot(scene, playerKey, multiplier) {
-    if (isLongShot(multiplier)) floatText(scene, playerKey, `Long shot ×${multiplier.toFixed(1)}`, '#ffd700', 55);
+    if (isLongShot(multiplier)) floatTextOver(scene, playerKey, `Long shot ×${multiplier.toFixed(1)}`, '#ffd700', 55);
 }
 
 /**
@@ -505,7 +562,7 @@ function showLongShot(scene, playerKey, multiplier) {
  */
 function showDamageNumber(scene, playerKey, amount) {
     const rounded = Math.round(amount);
-    if (rounded > 0) floatText(scene, playerKey, `−${rounded}`, '#ff4d4d', 30);
+    if (rounded > 0) floatTextOver(scene, playerKey, `−${rounded}`, '#ff4d4d', 30);
 }
 
 /**
@@ -516,14 +573,24 @@ function showDamageNumber(scene, playerKey, amount) {
  * @param {string} color
  * @param {number} above - How far above the turret's centre it starts, in pixels
  */
-function floatText(scene, playerKey, message, color, above) {
+function floatTextOver(scene, playerKey, message, color, above) {
+    const turret = turretOf(scene, playerKey);
+    if (turret) floatText(scene, { x: turret.x, y: turret.y - above }, message, color);
+}
+
+/**
+ * Text that floats up from a place and fades.
+ * @param {Scene} scene
+ * @param {{x: number, y: number}} from
+ * @param {string} message
+ * @param {string} color
+ */
+function floatText(scene, { x, y }, message, color) {
     /** How far the text rises and how long it lasts. */
     const RISE = 40;
     const DURATION_MS = 1200;
 
-    const turret = turretOf(scene, playerKey);
-    if (!turret) return;
-    const text = scene.add.text(turret.x, turret.y - above, message, {
+    const text = scene.add.text(x, y, message, {
         fontSize: '1.25rem',
         fontStyle: 'bold',
         color,

@@ -8,9 +8,10 @@ import { info, trace } from '../logger.js';
 /**
  * Create an aiming instructions panel for players at the start of each game
  * @param {Phaser.Scene} scene - The UI scene
+ * @param {boolean} hasBalloons - Whether the game has bonus items to mention
  * @returns {Phaser.GameObjects.Container & {panelWidth?: number, panelHeight?: number}}
  */
-export function createAimingInstructionsPanel(scene) {
+export function createAimingInstructionsPanel(scene, hasBalloons) {
     info('🎯 Creating aiming instructions panel...');
     
     // Define text content for the panel
@@ -86,6 +87,13 @@ export function createAimingInstructionsPanel(scene) {
                 color: '#00ff00'
             }
         },
+        ...(hasBalloons ? [{
+            text: 'Shoot through balloons for bonuses.',
+            style: {
+                fontSize: '0.9rem',
+                color: '#f4ead2'
+            }
+        }] : []),
         {
             text: ''
         },

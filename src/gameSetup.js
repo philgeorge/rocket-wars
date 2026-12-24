@@ -47,10 +47,13 @@ function initializeFormHandlers(onGameStart) {
     const roundsValue = document.getElementById('rounds-value');
     const planningTimeSlider = /** @type {HTMLInputElement} */ (document.getElementById('planning-time'));
     const planningTimeValue = document.getElementById('planning-time-value');
+    const bonusItemsSlider = /** @type {HTMLInputElement} */ (document.getElementById('bonus-items'));
+    const bonusItemsValue = document.getElementById('bonus-items-value');
     const gameVersionInfo = document.getElementById('game-version-info');
     
     if (!form || !windVariationSlider || !windVariationValue || !gravitySlider || !gravityValue || 
-        !planningTimeSlider || !planningTimeValue || !roundsSlider || !roundsValue) {
+        !planningTimeSlider || !planningTimeValue || !roundsSlider || !roundsValue ||
+        !bonusItemsSlider || !bonusItemsValue) {
         error('Could not find required form elements');
         return;
     }
@@ -66,12 +69,14 @@ function initializeFormHandlers(onGameStart) {
     planningTimeSlider.value = savedConfig.planningTime.toString();
     windVariationSlider.value = savedConfig.windVariation.toString();
     gravitySlider.value = savedConfig.gravity.toString();
+    bonusItemsSlider.value = savedConfig.bonusItems.toString();
     
     // Update display values
     roundsValue.textContent = savedConfig.rounds.toString();
     planningTimeValue.textContent = `${savedConfig.planningTime}s`;
     windVariationValue.textContent = `${savedConfig.windVariation}%`;
     gravityValue.textContent = savedConfig.gravity.toString();
+    bonusItemsValue.textContent = savedConfig.bonusItems.toString();
     
     // Set up slider event listeners with a helper function
     const setupSliderListener = (slider, valueElement, formatter = (val) => val) => {
@@ -84,6 +89,7 @@ function initializeFormHandlers(onGameStart) {
     setupSliderListener(planningTimeSlider, planningTimeValue, val => `${val}s`);
     setupSliderListener(windVariationSlider, windVariationValue, val => `${val}%`);
     setupSliderListener(gravitySlider, gravityValue);
+    setupSliderListener(bonusItemsSlider, bonusItemsValue);
     
     // Handle form submission
     form.addEventListener('submit', (e) => {
@@ -96,7 +102,8 @@ function initializeFormHandlers(onGameStart) {
             rounds: parseInt(roundsSlider.value),
             planningTime: parseInt(planningTimeSlider.value),
             windVariation: parseInt(windVariationSlider.value),
-            gravity: parseInt(gravitySlider.value)
+            gravity: parseInt(gravitySlider.value),
+            bonusItems: parseInt(bonusItemsSlider.value)
         };
         
         info('Starting player setup with settings:', gameConfig);

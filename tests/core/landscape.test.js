@@ -36,12 +36,12 @@ describe('generateLandscapePoints', () => {
         }
     });
 
-    it('raises mountains in the odd sections, no higher than 80% of the world', () => {
+    it('raises mountains in the odd sections, no higher than 70% of the world', () => {
         for (let seed = 1; seed <= 20; seed++) {
             const points = generateLandscapePoints(options({ random: createSeededRandom(seed) }));
             const peak = Math.min(...points.slice(10, 20).map(p => p.y));
             assert.ok(peak < 700 - 50, `seed ${seed}: mountain peak at y=${peak} is too low`);
-            assert.ok(peak >= WORLD_HEIGHT * 0.2 - 10, `seed ${seed}: peak at y=${peak} is too high`);
+            assert.ok(peak >= WORLD_HEIGHT * 0.3 - 10, `seed ${seed}: peak at y=${peak} is too high`);
         }
     });
 
@@ -51,9 +51,9 @@ describe('generateLandscapePoints', () => {
             const points = generateLandscapePoints(options({ random: createSeededRandom(seed) }));
             peaks.push(Math.min(...points.slice(10, 20).map(p => p.y)));
         }
-        // Peaks between 35% and 80% of the world height: y from 520 up to 160
+        // Peaks between 35% and 70% of the world height: y from 520 up to 240
         assert.ok(Math.max(...peaks) > 430, `lowest peak at y=${Math.max(...peaks)}`);
-        assert.ok(Math.min(...peaks) < 250, `highest peak at y=${Math.min(...peaks)}`);
+        assert.ok(Math.min(...peaks) < 330, `highest peak at y=${Math.min(...peaks)}`);
     });
 
     it('makes the number of sections asked for', () => {

@@ -18,6 +18,7 @@ import { handleGameEnd } from './gameLifecycle.js';
 import { setGround } from './landscape.js';
 import { canHumanAct, humanTurret } from './humanPlayer.js';
 import { resetAim } from './aiming.js';
+import { updateBalloonSprites } from './balloons.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { BANNER_FADE_MS, showBanner } from './ui/banner.js';
 import { info, trace, warn } from './logger.js';
@@ -74,7 +75,8 @@ function beginPlanning(scene) {
     const gameState = scene.gameState;
     scene.shownRound = null;
     resetAim(scene);
-    startRound(gameState, scene.time.now, Math.random, scene.terrain);
+    const { lostBalloons } = startRound(gameState, scene.time.now, Math.random, scene.terrain);
+    updateBalloonSprites(scene, lostBalloons);
     info(`TLM ROUND_START r=${gameState.currentRound} wind=${gameState.wind.current} limit=${gameState.planningTimeLimit}s alive=${gameState.playersAlive.length}`);
     for (const [key, plan] of Object.entries(gameState.cpuPlans)) {
         trace(`🤖 ${nameOf(gameState, key)} plans to lock in at ${(plan.lockAt / 1000).toFixed(1)}s`);
@@ -281,6 +283,8 @@ function logImpacts(events) {
             info(`TLM IMPACT type=${event.kind} player=${event.playerKey} x=${Math.round(event.x)} y=${Math.round(event.y)} aoe=${Math.round(event.radius)} damaged=${damages.join(',') || 'none'}`);
         } else if (event.type === 'eliminated') {
             info(`TLM ELIM player=${event.playerKey} killers=${event.killerKey ?? 'none'}`);
+        } else if (event.type === 'bonus') {
+            info(`TLM BONUS player=${event.playerKey} kind=${event.kind} amount=${event.amount}${event.wasted ? ` wasted=${event.wasted}` : ''}`);
         }
     }
 }

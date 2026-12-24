@@ -25,6 +25,7 @@ function maxWindFor(variation) {
  * @param {number} [config.gravity=60]
  * @param {number} [config.planningTime=30] - Seconds of planning per round
  * @param {number} [config.difficulty=3] - Game difficulty, 1 to 5
+ * @param {number} [config.bonusItems=0] - Bonus item balloons in the sky at once
  * @param {Array<{kind: 'human'|'cpu', name: string, level?: number}>} [config.players] - Who plays, in player order
  * @param {import('./random.js').RandomSource} [random=Math.random] - Random source for the starting wind
  * @returns {GameState} Game state
@@ -64,11 +65,17 @@ export function createGameState(config = {}, random = Math.random) {
         cpuPlans: {}, // CPU key to { lockAt, action } for this round
         players: {}, // Player key to { kind: 'human'|'cpu', name, level? }
         difficulty: config.difficulty ?? 3,
-        cpuMemory: {} // CPU key to what it remembers between rounds (see core/cpu.js)
+        cpuMemory: {}, // CPU key to what it remembers between rounds (see core/cpu.js)
+
+        // Bonus items (see core/bonusItems.js)
+        bonusItems: config.bonusItems ?? 0, // How many balloons there are at once
+        balloons: [],
+        wonBalloons: [], // Won this round, to make their replacements different
+        nextBalloonId: 1
     };
 
     for (let i = 1; i <= numPlayers; i++) {
-        gameState[`player${i}`] = { health: 100, points: 0, kills: 0, deaths: 0, turret: null };
+        gameState[`player${i}`] = { health: 100, points: 0, kills: 0, deaths: 0, heavyShots: 0, turret: null };
         const player = config.players?.[i - 1];
         if (player) gameState.players[`player${i}`] = { ...player };
     }

@@ -42,9 +42,10 @@ export function velocityFactor(speed) {
  * Explosion radius for an impact: faster projectiles make bigger explosions.
  * @param {'terrain'|'turret'} kind - What the projectile hit
  * @param {number} speedFactor - Result of velocityFactor(), 0 to 1
+ * @param {number} [strength=1] - More than 1 for a heavy shot
  * @returns {number}
  */
-export function explosionRadius(kind, speedFactor) {
+export function explosionRadius(kind, speedFactor, strength = 1) {
     /** Explosion radius ranges in pixels, from a slow projectile to one at full speed. */
     const EXPLOSION_RADIUS = {
         terrain: { min: 75, max: 150 },
@@ -52,7 +53,7 @@ export function explosionRadius(kind, speedFactor) {
     };
 
     const { min, max } = EXPLOSION_RADIUS[kind];
-    return min + (max - min) * speedFactor;
+    return (min + (max - min) * speedFactor) * strength;
 }
 
 /**
@@ -60,15 +61,16 @@ export function explosionRadius(kind, speedFactor) {
  * for a direct hit, where the turret takes most of the blast.
  * @param {'terrain'|'turret'} kind - What the projectile hit
  * @param {number} speedFactor - Result of velocityFactor(), 0 to 1
+ * @param {number} [strength=1] - More than 1 for a heavy shot
  * @returns {number}
  */
-export function craterRadius(kind, speedFactor) {
+export function craterRadius(kind, speedFactor, strength = 1) {
     /** Crater size as a share of the explosion on terrain. */
     const CRATER_SHARE = 0.4;
     /** A direct hit's crater, as a share of one from the same shot hitting terrain. */
     const DIRECT_HIT_SHARE = 0.55;
 
-    const radius = CRATER_SHARE * explosionRadius('terrain', speedFactor);
+    const radius = CRATER_SHARE * explosionRadius('terrain', speedFactor, strength);
     return kind === 'turret' ? radius * DIRECT_HIT_SHARE : radius;
 }
 

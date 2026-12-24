@@ -12,6 +12,9 @@ import { chooseCpuPlayers, cpuDisplayName } from './cpu.js';
  */
 export const MAX_CPUS = 5;
 
+/** Most bonus item balloons in the sky at once. */
+export const MAX_BONUS_ITEMS = 5;
+
 /** Most players in a game: the human and the CPUs. */
 export const MAX_PLAYERS = MAX_CPUS + 1;
 
@@ -26,6 +29,7 @@ export const DEFAULT_PLAYER_NAME = 'Player';
  * @property {number} planningTime - Seconds per round
  * @property {number} windVariation - Percentage, 0 to 100
  * @property {number} gravity
+ * @property {number} bonusItems - Bonus item balloons in the sky at once, 0 to MAX_BONUS_ITEMS
  * @property {string} playerName - The human's name ('' for the default)
  * @property {number} difficulty - Game difficulty, 1 to 5
  */
@@ -37,6 +41,7 @@ export const DEFAULT_SETTINGS = {
     planningTime: 30,
     windVariation: 30,
     gravity: 60,
+    bonusItems: 3,
     playerName: '',
     difficulty: 3
 };
@@ -69,6 +74,7 @@ export function normaliseSettings(saved) {
         planningTime: wholeInRange(raw.planningTime, 10, 60, DEFAULT_SETTINGS.planningTime),
         windVariation: wholeInRange(raw.windVariation, 0, 100, DEFAULT_SETTINGS.windVariation),
         gravity: wholeInRange(raw.gravity, 20, 100, DEFAULT_SETTINGS.gravity),
+        bonusItems: wholeInRange(raw.bonusItems, 0, MAX_BONUS_ITEMS, DEFAULT_SETTINGS.bonusItems),
         playerName: name.trim().slice(0, 10),
         difficulty: wholeInRange(raw.difficulty, 1, 5, DEFAULT_SETTINGS.difficulty)
     };

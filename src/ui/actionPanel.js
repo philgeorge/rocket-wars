@@ -53,17 +53,20 @@ export function createActionPanel(scene, { onFire, onTeleport }) {
     const quiet = { ...buttonSize, x: PADDING, fontSize: 14, colors: QUIET_COLORS, hoverColors: QUIET_HOVER_COLORS, onClick: onTeleport };
     const teleportButton = addPanelButton(scene, panel, { ...quiet, text: 'TELEPORT' });
     const cancelButton = addPanelButton(scene, panel, { ...quiet, text: 'CANCEL' });
-    const fireButton = addPanelButton(scene, panel, {
-        ...buttonSize, x: fireX, fontSize: 22, text: 'FIRE', colors: FIRE_COLORS, hoverColors: FIRE_HOVER_COLORS, onClick: onFire
-    });
+    const fire = { ...buttonSize, x: fireX, fontSize: 22, text: 'FIRE', colors: FIRE_COLORS, hoverColors: FIRE_HOVER_COLORS, onClick: onFire };
+    const fireButton = addPanelButton(scene, panel, fire);
+    // Named after the special shot it will fire, when one is loaded
+    const heavyFireButton = addPanelButton(scene, panel, { ...fire, text: 'HEAVY' });
     const choosingText = scene.add.text((middle + width) / 2, height / 2, 'Choose a new base', { fontSize: '1rem', color: '#ffffff' }).setOrigin(0.5);
     panel.add(choosingText);
 
-    panel.setChoosingBase = choosing => {
+    panel.showActions = ({ choosing, heavy }) => {
         for (const part of [cancelButton, choosingText]) part.setVisible(choosing);
-        for (const part of [teleportButton, fireButton, angleText.title, angleText.value, powerText.title, powerText.value]) part.setVisible(!choosing);
+        fireButton.setVisible(!choosing && !heavy);
+        heavyFireButton.setVisible(!choosing && heavy);
+        for (const part of [teleportButton, angleText.title, angleText.value, powerText.title, powerText.value]) part.setVisible(!choosing);
     };
-    panel.setChoosingBase(false);
+    panel.showActions({ choosing: false, heavy: false });
 
     panel.updateDisplay = ({ angle, power }) => {
         angleText.value.setText(`${elevationDegrees(angle)}°`);
