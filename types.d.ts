@@ -81,6 +81,7 @@ declare global {
     panelHeight: number;
     place: () => void; // Called when the window changes size (see keepPlaced in src/ui/uiScene.js)
     playerElements: any[];
+    barWidth: number;
   }
   
   // Custom Turret interface extending Phaser Container

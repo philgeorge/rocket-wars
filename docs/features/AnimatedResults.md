@@ -9,7 +9,7 @@ At the end of the game, the player panel moves to the centre of the screen and t
 It starts once the last round's summary has gone, so the two never overlap. It takes about 10 seconds in all, set by `STEPS` in `src/ui/resultsSequence.js`.
 
 1. **Move:** the player panel slides to the centre and stretches to fit a "GAME RESULTS" title at the top and a caption at the bottom (0.8s).
-2. **Count the bonus:** a gold "+17" appears beside each survivor's points. Their health bars drain while their points count up by the same amount (3s), captioned "Adding points for remaining health...". Destroyed players stay dimmed and don't change.
+2. **Count the bonus:** a gold "+17" appears between each survivor's health bar and their points. Their health bars drain while their points count up by the same amount (3s), captioned "Adding points for remaining health...". Destroyed players stay dimmed and don't change.
 3. **Re-order:** the rows slide to their final places, survivors first, then destroyed players, each by points (1.4s), captioned "Ordering...".
 4. **Decorate:** the panel stretches to the left for position numbers and the icons (trophy, silver and bronze medals, and a skull for destroyed players), which appear from last place to first (2.2s).
 5. **Finish:** the caption changes to "Click or press any key to restart", and the camera pans to the winner.

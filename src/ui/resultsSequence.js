@@ -36,7 +36,7 @@ const DRAINED_TINT = 0.5;
 
 /** Space added around the player rows, in pixels. */
 const TITLE_HEIGHT = 30;
-const BONUS_WIDTH = 36;
+const BONUS_WIDTH = 40;
 const BADGE_WIDTH = 50;
 /** Room for a caption of up to two lines. */
 const CAPTION_HEIGHT = 40;
@@ -85,7 +85,7 @@ export function playResultsSequence(ui, gameState, ranked, { onFinished, onResta
         const place = ranked.findIndex(player => `player${player.number}` === element.playerKey);
         const { health, points } = gameState[element.playerKey];
         const bonusPoints = ranked[place].points - points;
-        const bonus = ui.add.text(element.points.x + 8, element.points.y, bonusPoints > 0 ? `+${bonusPoints}` : '', {
+        const bonus = ui.add.text(panel.barWidth + 8, element.points.y, bonusPoints > 0 ? `+${bonusPoints}` : '', {
             fontSize: '0.9rem', color: '#ffd700', fontStyle: 'bold'
         }).setOrigin(0, 0.5);
         const number = ui.add.text(-BADGE_WIDTH + 2, element.points.y, String(place + 1), {
@@ -93,7 +93,7 @@ export function playResultsSequence(ui, gameState, ranked, { onFinished, onResta
         }).setOrigin(0, 0.5);
         const icon = ui.add.text(-20, element.points.y, resultIcon(ranked, place), { fontSize: '1rem' }).setOrigin(0.5);
         element.row.add([bonus, number, icon]);
-        return { element, startPlace, place, alive: ranked[place].isAlive, health, points, bonusPoints, bonus, number, icon };
+        return { element, pointsX: element.points.x, startPlace, place, alive: ranked[place].isAlive, health, points, bonusPoints, bonus, number, icon };
     });
 
     let drawnTime = 0;
@@ -110,10 +110,12 @@ export function playResultsSequence(ui, gameState, ranked, { onFinished, onResta
         const reorder = Easing.Cubic.InOut(progress(STEPS.reorder));
         const decorate = Easing.Cubic.InOut(progress(STEPS.decorate));
 
-        // The bonus column on the right makes way for the places and icons on the left
+        // The bonuses go between the health bars and the points, which stay against the right edge.
+        // Their column then makes way for the places and icons on the left.
+        const bonusWidth = BONUS_WIDTH * (move - decorate);
         const left = BADGE_WIDTH * decorate;
         const top = TITLE_HEIGHT * move;
-        const width = from.width + left + BONUS_WIDTH * (move - decorate);
+        const width = from.width + left + bonusWidth;
         const height = from.height + top + CAPTION_HEIGHT * move;
         panel.updateSize(width, height);
         panel.setPosition(
@@ -130,7 +132,7 @@ export function playResultsSequence(ui, gameState, ranked, { onFinished, onResta
             row.element.row.setPosition(PADDING + left, PADDING + top + ROW_HEIGHT * Linear(row.startPlace, row.place, reorder));
             // Survivors' bars settle to a darker team colour, so an empty bar doesn't look destroyed
             panel.drawHealthBar(row.element, row.health * (1 - count), row.alive ? DRAINED_TINT * count : 0);
-            row.element.points.setText(String(Math.round(row.points + row.bonusPoints * count)));
+            row.element.points.setX(row.pointsX + bonusWidth).setText(String(Math.round(row.points + row.bonusPoints * count)));
             row.bonus.setAlpha(progress(STEPS.bonus) * (1 - reorder));
             // Last place first, up to the winner
             const each = STEPS.icons.duration / rows.length;

@@ -58,6 +58,7 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null, envi
     playerElements.forEach(element => element.points.setX(pointsRight));
     panelAny.updateSize(pointsRight + PADDING * 2, numPlayers * ROW_HEIGHT + PADDING * 2 - (ROW_HEIGHT - BAR_HEIGHT));
     panelAny.playerElements = playerElements;
+    panelAny.barWidth = barWidth;
 
     /**
      * Draw a player's health bar: a dark track, filled in the team colour up to their health.
