@@ -6,7 +6,7 @@ import { BALLOON_COLOUR, drawBonusIcon } from './bonusIcons.js';
 
 /**
  * Bring the balloons on screen up to date for a new round: they drift to their new places, new ones
- * rise into view and lost ones fade out as they go. They all lean with the new round's wind.
+ * rise into view, lost ones fade out as they go, and any with something new inside change over. They all lean with the new round's wind.
  * @param {Scene} scene
  * @param {import('./core/bonusItems.js').Balloon[]} lost - Where the lost ones drifted to
  */
@@ -28,8 +28,16 @@ export function updateBalloonSprites(scene, lost) {
     }
     for (const { id, kind, x, y } of scene.gameState.balloons) {
         const sprite = sprites.get(id);
-        if (sprite) {
+        if (sprite?.name === kind) {
             move({ targets: sprite, x });
+            continue;
+        }
+        if (sprite) {
+            // Something else inside: fade from one to the other on the way
+            const changed = createBalloon(scene, kind, sprite.x, y).setAlpha(0).setAngle(sprite.angle);
+            sprites.set(id, changed);
+            move({ targets: changed, x, alpha: 1 });
+            move({ targets: sprite, x, alpha: 0, onComplete: () => sprite.destroy() });
             continue;
         }
         const added = createBalloon(scene, kind, x, y + RISE).setAlpha(0).setAngle(angle);
@@ -127,5 +135,5 @@ function createBalloon(scene, kind, x, y) {
     ];
     graphics.once('destroy', () => idle.forEach(tween => tween.remove()));
     // Behind the aiming line and missiles
-    return scene.add.container(x, y, [graphics]).setDepth(-1);
+    return scene.add.container(x, y, [graphics]).setDepth(-1).setName(kind);
 }

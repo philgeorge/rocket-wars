@@ -2,7 +2,7 @@
 // The icon for each kind of bonus item, drawn on its balloon.
 
 /** Icon colours, chosen to show up on the balloons' cream. */
-const ICON_COLOURS = { health: 0xd9302c, points: 0xd99a00, drain: 0x6a35b8, heavy: 0x222222 };
+const ICON_COLOURS = { health: 0xd9302c, points: 0xd99a00, smallPoints: 0xd99a00, drain: 0x6a35b8, heavy: 0x222222 };
 
 /** The balloons' cream, which no player's colour is close to. */
 export const BALLOON_COLOUR = 0xf4ead2;
@@ -35,6 +35,9 @@ export function drawBonusIcon(graphics, kind, x, y, scale = 1) {
             shape(heart);
             break;
         }
+        case 'smallPoints':
+            drawBonusIcon(graphics, 'points', x, y, scale * 0.55);
+            break;
         case 'points':
             shape([[0, -12], [2.9, -4], [11.4, -3.7], [4.8, 1.5], [7.1, 9.7], [0, 5], [-7.1, 9.7], [-4.8, 1.5], [-11.4, -3.7], [-2.9, -4]]);
             break;

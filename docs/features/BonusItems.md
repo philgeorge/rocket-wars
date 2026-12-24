@@ -46,6 +46,11 @@ Balloons, the setting for how many, and four bonuses. The amounts are starting p
 | Drain opponents | Takes health from every other player still in the game. | 10 each |
 | Heavy shot | Your next shot does more damage, with a bigger explosion and crater. It flies the same way, so aiming doesn't change. | 1.5 times |
 
+A bonus that would be no use gives **10 points** instead:
+
+- **In the last round**, a heavy shot has no next shot to load for. As that round starts, any heavy shot balloons still in the sky change to a small star, worth 10 points, and no new ones appear. Stage 2 bonuses that are used in a later round should do the same.
+- **At full health**, a health balloon gives the 10 points. It can't change in advance, as it depends on who wins it.
+
 Each kind is equally likely, apart from never replacing a balloon with the same kind. CPU players don't aim for balloons in this stage, but win any their shots touch.
 
 ### Rules to build to
@@ -77,7 +82,7 @@ Two shots touched the same balloon in 4% of wins. In about a fifth of those, the
 
 ### On screen
 
-- **Balloon:** cream, a colour no player uses, with the bonus's icon on it and a small crate below. The icons are a red heart (health), a gold star (points), a purple lightning bolt (drain opponents) and a black bomb (heavy shot). It bobs slightly, just for show: shots are checked against its true position.
+- **Balloon:** cream, a colour no player uses, with the bonus's icon on it and a small crate below. The icons are a red heart (health), a gold star (points, smaller for 10 points), a purple lightning bolt (drain opponents) and a black bomb (heavy shot). It bobs slightly, just for show: shots are checked against its true position.
 - **Won:** the balloon pops, and text such as "+25 health" floats up from it, green for something good for the winner and red for draining opponents. Draining also shows the usual damage number over each base.
 - **Drift:** balloons glide to their new places as planning starts. New ones rise into view, and lost ones fade out.
 - **Lean:** balloons lean downwind with the crate trailing behind, more in stronger wind. This shows the current wind, which affects shots, where the drift follows the wind of the round just played. Moving balloons during planning or playback was considered and left out: when a shot launches in the playback depends on everyone else's, so nobody could judge where a moving balloon would be.

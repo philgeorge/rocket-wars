@@ -454,7 +454,7 @@ function showBonus({ scene, skipped }, event) {
     const HARM = '#ff4d4d';
 
     popBalloon(scene, event.balloonId, !skipped);
-    if (event.kind === 'points') showPoints(scene, event.playerKey, event.amount);
+    if (event.kind === 'points' || event.kind === 'smallPoints') showPoints(scene, event.playerKey, event.amount);
     if (event.kind === 'health') changeHealth(scene, event.playerKey, event.amount);
     for (const { playerKey, amount } of event.drained) {
         changeHealth(scene, playerKey, -amount);
@@ -462,9 +462,9 @@ function showBonus({ scene, skipped }, event) {
     }
     if (skipped) return;
 
-    const message = event.wasted === 'destroyed' ? 'Too late'
-        : event.wasted === 'full-health' ? 'Already at full health'
-            : { health: `+${event.amount} health`, points: `+${event.amount} points`, drain: 'Drain opponents', heavy: 'Heavy shot loaded' }[event.kind];
+    const points = `+${event.amount} points`;
+    const message = event.wasted ? 'Too late'
+        : { health: `+${event.amount} health`, points, smallPoints: points, drain: 'Drain opponents', heavy: 'Heavy shot loaded' }[event.kind];
     // Starting below the balloon, so that it doesn't rise behind the panels
     floatText(scene, { x: event.x, y: event.y + 45 }, message, event.kind === 'drain' ? HARM : GOOD);
 }

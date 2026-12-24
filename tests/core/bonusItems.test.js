@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    applyBonus, BALLOON_MIN_Y, BALLOON_RADIUS, balloonsTouched, BONUS_HEALTH, BONUS_KINDS, BONUS_POINTS, DRAIN_DAMAGE, updateBalloons
+    applyBonus, BALLOON_MIN_Y, BALLOON_RADIUS, balloonsTouched, BONUS_HEALTH, BONUS_KINDS, BONUS_POINTS, DRAIN_DAMAGE, SMALL_BONUS_POINTS, updateBalloons
 } from '../../src/core/bonusItems.js';
 import { generateLandscapePoints } from '../../src/core/landscape.js';
 import { createSeededRandom } from '../../src/core/random.js';
@@ -96,6 +96,21 @@ describe('updateBalloons', () => {
         assert.ok(y >= BALLOON_MIN_Y && GROUND_Y - y >= 80);
     });
 
+    it('changes heavy shots to a few points for the last round, and adds no more of them', () => {
+        for (let seed = 1; seed <= 40; seed++) {
+            const { gameState, terrain } = gameWith([{ x: 1000, y: 300, kind: 'heavy' }, { x: 2000, y: 300, kind: 'drain' }]);
+            gameState.bonusItems = 5;
+            gameState.currentRound = gameState.maxRounds - 1;
+            updateBalloons(gameState, terrain, createSeededRandom(seed));
+            assert.equal(gameState.balloons[0].kind, 'heavy');
+            gameState.balloons.length = 2;
+            gameState.currentRound++;
+            updateBalloons(gameState, terrain, createSeededRandom(seed));
+            assert.deepEqual(gameState.balloons.slice(0, 2).map(b => [b.id, b.kind]), [[1, 'smallPoints'], [2, 'drain']]);
+            assert.ok(gameState.balloons.every(b => b.kind !== 'heavy'));
+        }
+    });
+
     it('drifts with the wind just played, not the new one', () => {
         const { gameState, terrain } = gameWith([{ x: 1000, y: 300 }]);
         gameState.wind = { current: 10, variation: 100 };
@@ -132,8 +147,13 @@ describe('applyBonus', () => {
         assert.equal(gameState.player1.health, 40 + BONUS_HEALTH);
         gameState.player1.health = 95;
         assert.equal(applyBonus(gameState, 'player1', 'health').amount, 5);
-        assert.equal(applyBonus(gameState, 'player1', 'health').wasted, 'full-health');
         assert.equal(gameState.player1.health, 100);
+    });
+
+    it('gives a few points instead of health at full health', () => {
+        const { gameState } = makeGame();
+        assert.deepEqual(applyBonus(gameState, 'player1', 'health'), { kind: 'smallPoints', amount: SMALL_BONUS_POINTS, drained: [] });
+        assert.deepEqual([gameState.player1.health, gameState.player1.points], [100, SMALL_BONUS_POINTS]);
     });
 
     it('drains every opponent without destroying them, scoring nothing', () => {
@@ -226,6 +246,6 @@ describe('bonuses in a round', () => {
         assert.deepEqual(roundSummary([bonus('player1', 'points', 25)], nameOf), ['Pat won a bonus: +25 points']);
         const selfHit = /** @type {any} */ ({ type: 'damage', playerKey: 'player1', attackerKey: 'player1', cause: 'blast', amount: 5, points: 0, multiplier: 1 });
         assert.deepEqual(roundSummary([selfHit, bonus('player2', 'heavy', 1)], nameOf), ['Hal won a heavy shot', 'Pat hit themself: no points']);
-        assert.deepEqual(roundSummary([bonus('player1', 'health', 0, { wasted: 'full-health' })], nameOf), ['No hits this round']);
+        assert.deepEqual(roundSummary([bonus('player1', 'health', 0, { wasted: 'destroyed' })], nameOf), ['No hits this round']);
     });
 });

@@ -40,7 +40,7 @@ import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurr
  *   | { type: 'shot', playerKey: string, angle: number, power: number, x: number, y: number, outcome: string,
  *       endX: number, endY: number, speed: number, duration: number, hitPlayerKey: string|null, path: Array<{x: number, y: number}>,
  *       heavy: boolean, missedBalloons: Array<{balloonId: number, step: number}> }
- *   | { type: 'bonus', playerKey: string, balloonId: number, kind: import('./bonusItems.js').BonusKind, x: number, y: number,
+ *   | { type: 'bonus', playerKey: string, balloonId: number, x: number, y: number,
  *       step: number } & import('./bonusItems.js').BonusResult
  *   | { type: 'explosion', playerKey: string, kind: 'terrain'|'turret', x: number, y: number, radius: number }
  *   | { type: 'terrain' } & import('./terrain.js').GroundChange
@@ -257,8 +257,8 @@ export function resolveRound(gameState, terrain) {
         for (const { balloon, step } of touched.filter(isLeft)) {
             gameState.balloons = gameState.balloons.filter(other => other !== balloon);
             gameState.wonBalloons.push(balloon);
-            const { id: balloonId, kind, x, y } = balloon;
-            events.push({ type: 'bonus', playerKey: key, balloonId, kind, x, y, step, ...applyBonus(gameState, key, kind) });
+            const { id: balloonId, x, y } = balloon;
+            events.push({ type: 'bonus', playerKey: key, balloonId, x, y, step, ...applyBonus(gameState, key, balloon.kind) });
         }
         if (outcome.type !== 'terrain' && outcome.type !== 'turret') continue;
 
@@ -352,7 +352,8 @@ export function endRound(gameState) {
 function bonusText({ kind, amount }) {
     switch (kind) {
         case 'health': return `won +${amount} health`;
-        case 'points': return `won a bonus: +${amount} points`;
+        case 'points':
+        case 'smallPoints': return `won a bonus: +${amount} points`;
         case 'drain': return `drained opponents: −${amount} health`;
         case 'heavy': return 'won a heavy shot';
     }
