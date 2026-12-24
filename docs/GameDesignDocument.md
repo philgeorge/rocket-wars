@@ -19,7 +19,7 @@ This describes the overall vision. For what is built, what is next and future id
   - Bases have health or durability that decreases when hit.
   - Each game should be limited to something like 10 turns each so that games don't go on forever.
   - The opponent can be a computer controlled player; future enhancement is to have online multi-player
-  - Players can win bonuses, including a heavy shot, by flying a shot through a balloon (see [Bonus Items](features/BonusItems.md))
+  - Players can win bonuses, including heavy and cluster shots, by flying a shot through a balloon (see [Bonus Items](features/BonusItems.md))
 - **Objective**: 
   - Primary: To destroy the other player's base before they destroy yours
   - Secondary: To have greater base health left than your opponent after all turns completed
@@ -30,7 +30,7 @@ This describes the overall vision. For what is built, what is next and future id
 - **Rewards**: 
   - Points for destroying part or all of the opponent's base, more for long shots (see [Scoring](features/Scoring.md))
   - Bonus points based on how much of your base is left at the end of a game
-  - Balloons can also repair a base or drain opponents' health; a shield is a future enhancement (see [Bonus Items](features/BonusItems.md))
+  - Balloons can also repair a base or drain opponents' health (see [Bonus Items](features/BonusItems.md))
 
 ## 3. Visual and Audio Design
 - **Art Style**: 

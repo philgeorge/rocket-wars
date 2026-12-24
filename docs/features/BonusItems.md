@@ -1,6 +1,6 @@
 # Bonus Items
 
-Status: stage 1 is built, ready to play-test and tune. Stage 2 is an outline. See the [feature index](../Features.md).
+Status: stages 1 and 2 are built, with stage 2 ready to play-test and tune. Stage 3 is planned. See the [feature index](../Features.md).
 
 Crates hang from balloons in the sky. A shot that touches one on its way past wins what's inside, then carries on along the same path. This replaces two earlier ideas, landscape power-ups and special weapons, as a better weapon is just one kind of bonus.
 
@@ -48,10 +48,10 @@ Balloons, the setting for how many, and four bonuses. The amounts are starting p
 
 A bonus that would be no use gives **10 points** instead:
 
-- **In the last round**, a heavy shot has no next shot to load for. As that round starts, any heavy shot balloons still in the sky change to a small star, worth 10 points, and no new ones appear. Stage 2 bonuses that are used in a later round should do the same.
+- **In the last round**, a heavy shot has no next shot to load for. As that round starts, any heavy shot balloons still in the sky change to a small star, worth 10 points, and no new ones appear. The same goes for the stage 2 bonuses that are used later.
 - **At full health**, a health balloon gives the 10 points. It can't change in advance, as it depends on who wins it.
 
-Each kind is equally likely, apart from never replacing a balloon with the same kind. CPU players don't aim for balloons in this stage, but win any their shots touch.
+Each kind is equally likely, apart from never replacing a balloon with the same kind. CPU players don't aim for balloons, but win any their shots touch.
 
 ### Rules to build to
 
@@ -105,21 +105,90 @@ Two shots touched the same balloon in 4% of wins. In about a fifth of those, the
 
 - **Finding balloons on a phone:** the screen shows only part of the world, so some balloons are out of view until you scroll. The sweep before round 1 helps, but later rounds don't have one. If they still get missed, arrows at the screen edge could point to them.
 - **Whether 25 points is worth it** beside a typical hit.
-- **Whether luck gives CPU players too many**, or too few to feel like a race before stage 2.
+- **Whether luck gives CPU players too many**, or too few to feel like a race.
 
 ## Stage 2
 
-Built next, before sound effects.
+Built, in the four parts below. The game is heading for online multiplayer, so these are designed for people playing each other. CPU players win them by luck, as in stage 1, and don't get any cleverer.
 
-- **CPU players go after balloons**, and better ones try more. Low levels still win them only by luck, while higher levels increasingly look for a shot that wins one and still hits their target.
-- **More bonuses**, to choose from:
+### 1. How often each kind appears
 
-| Bonus | Effect |
+Each kind has a weight, set in one table in `src/core/bonusItems.js` so it is easy to tune.
+
+| Kinds | Weight |
 |---|---|
-| Shield | Absorbs the next hit. |
-| Cluster shot | Your next shot splits in flight. Loads like a heavy shot, and the button says CLUSTER. |
-| Free teleport | Teleport and fire in the same round. The teleport button says FREE TELEPORT, over two lines. This changes how a round is planned. |
-| Move an opponent | Teleports another player between rounds. |
-| Double points | On your next hit. |
+| Heavy shot, points | 4 |
+| Health, drain opponents, cluster shot (and free teleport in stage 3) | 2 |
+| Double points, teleport the leader | 1 |
 
-Doubling the planning time was considered and left out: planning ends when the human fires, and it does nothing for CPU players.
+How likely a game is to show at least one balloon of a kind depends mostly on its length, as only balloons that are won or lost get replaced. From simulated games of 4 CPU players with 3 balloons, so these are approximate:
+
+| Rounds | Balloons seen | Won | Heavy shot or points | Health, drain or cluster | Double points or teleport the leader |
+|---|---|---|---|---|---|
+| 3 | 4 | 1.4 | 65% each | 45% each | 20% each |
+| 6 | 5 | 2.4 | 75% each | 50% each | 25% each |
+| 10 | 7 | 3.6 | 85% each | 55% each | 40% each |
+| 20 | 10 | 5.9 | 90% each | 75% each | 50% each |
+
+- Health falls from 25% of balloons in stage 1 to about 13%. Check that in play-testing.
+
+### 2. Cluster shot
+
+- Loads for the next shot, like a heavy shot, and the button says CLUSTER.
+- The missile splits into three at the top of its arc. The middle one carries on along the normal path, so aiming doesn't change. The others spread to either side, landing about 70px away. A shot that never climbs splits after half a second, and one that lands before it can split hits as a single normal shot.
+- Each has 80% of the usual damage, explosion and crater. It is more forgiving of a near miss than a normal shot, where a heavy shot rewards accuracy.
+- We compared at least 3,000 shots by CPU players for each setting, each fired as every kind. At the 60% first planned, a cluster shot did no more damage overall than a normal one, so it was raised:
+
+| | Normal | Cluster at 60% | Cluster at 80% | Heavy |
+|---|---|---|---|---|
+| Damage per shot, levels 1 to 3 | 3.5 | 3.9 | 6.3 | 6.9 |
+| Damage per shot, levels 4 and 5 | 8.8 | 8.6 | 13.7 | 16.1 |
+| Shots that hurt somebody, levels 4 and 5 | 53% | 63% | 68% | 66% |
+
+- Each of the three can win balloons.
+- **Several special shots loaded:** they are used one per shot, in the order they were won. The button shows the next one.
+
+### 3. Teleport the leader
+
+- Can happen to anyone, including the human: a CPU can win this by luck now, and other people will win it once the game is online.
+- Moves the player with the most points, leaving out whoever won the bonus, to a random free base at least 15 slots (600px) away. If several are level, one of them is picked at random.
+- It happens after the round's results and before the next round's planning starts, so everyone aims at the new position. The leader is worked out then, from the scores at the end of the round, and has to be still in the game.
+- The camera shows the move after the round summary, then goes to the player's own base before the planning clock starts, so being moved costs no planning time.
+- The messages depend on who is watching: "Teleported by Pat!" floats over a base that isn't yours, and "Pat teleported you!" over your own. Working that out from the viewer, rather than assuming the human is player 1, means it carries over to multiplayer.
+- The rule itself is one event from `src/core`, holding who won it, who moved and where to, so a server can decide it and every player sees the same move.
+- Landing does no damage. The new base is chosen at random, so it can turn out better or worse. Without a minimum distance, about 1 move in 6 was 10 slots or fewer, which could look as if nothing had happened.
+- If two are won in one round, the second moves the leader again, or the next player if it was the leader who won it.
+- A CPU that is moved forgets its aim corrections and starts finding its range again, as a person would have to.
+
+### 4. Double points
+
+- The next shot that damages an opponent scores double, including any points for destroying them. Misses don't use it up.
+- It works with any kind of shot. The action panel shows "×2" while it is waiting.
+
+### Shared changes
+
+- **Last round:** cluster shot, teleport the leader and double points change to small stars, as heavy shots do, because none of them does anything until a later shot or round. New balloons are then only points, health or drain opponents.
+- **Icons and messages when won:**
+
+| Kind | Icon | Message at the balloon | Round summary |
+|---|---|---|---|
+| Cluster shot | Three black balls | Cluster shot loaded | Pat won a cluster shot |
+| Teleport the leader | A blue crown over a two-way arrow | Teleport the leader (in red, like drain opponents) | Pat teleported Hal |
+| Double points | A green ×2 | Double points loaded | Pat won double points |
+
+### Left out
+
+- **CPU players aiming for balloons:** they are there to make up the numbers. If anything changes, it will be how well each level aims.
+- **Shield:** health already does a similar job.
+- **Moving an opponent of your choice:** replaced by teleport the leader, which needs no choosing and helps close up a game.
+- **Doubling the planning time:** planning ends when the human fires, and it does nothing for CPU players.
+
+## Stage 3: free teleport
+
+On its own because it is the largest: a round's action has to hold a move and a shot, and aiming has to work from a base the player hasn't moved to yet.
+
+- The TELEPORT button says FREE TELEPORT, over two lines. Using it doesn't end the player's planning: they choose a new base, then aim and fire from there in the same round.
+- As with other teleports, the move happens before any shots. Consider if it's possible to allow "FIRE" and "TELEPORT" in either order within the planning time?
+- If someone else takes the selected spot first, the landscape should be updated immediately and the player can choose another spot. This should only be an issue in future multiplayer online games since CPU players never teleport.
+- CPU players can win it, but never use it.
+- It changes to a small star in the last round, like the other bonuses for a later round.

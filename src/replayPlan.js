@@ -14,10 +14,11 @@ const PICKUP_TAIL_MS = 900;
 export const IMPACT_HOLD_MS = 700;
 
 /**
- * One shot in the replay.
+ * One missile in the replay: a shot, or one of the three from a cluster shot.
  * @typedef {Object} Flight
  * @property {any} shot - The shot event
  * @property {any[]} effects - What follows from it, up to the next shot
+ * @property {Flight[]} pieces - Every missile from the same shot, this one included, the main one first
  * @property {number} launchAt
  * @property {number} duration
  * @property {number[]} pickups - When it reaches each balloon it wins
@@ -60,22 +61,33 @@ export function planFlights(shots, humanKey) {
 
     /** @type {Flight[]} */
     const flights = [];
-    let launchAt = 0;
-    for (const { shot, effects } of shots) {
-        /** @type {Flight} */
-        const flight = {
-            shot, effects, launchAt, state: 'waiting',
-            duration: (shot.path.length - 1) * STEP_SECONDS * 1000,
-            pickups: effects.filter(event => event.type === 'bonus').map(event => event.step * STEP_SECONDS * 1000)
-        };
-        flight.launchAt = Math.max(launchAt, launchAfterBalloons(shot, flights));
-        // Each delay can cause another clash, but they only ever get later, so this always ends
-        for (let delay = clashDelay(flight, flights, humanKey); delay > 0; delay = clashDelay(flight, flights, humanKey)) {
-            flight.launchAt += delay;
+    let nextLaunch = 0;
+    for (let i = 0; i < shots.length;) {
+        // A cluster shot's missiles come one after another, the main one first
+        const count = 1 + shots.slice(i + 1).findIndex(({ shot }) => !shot.splitStep);
+        const group = shots.slice(i, count > 0 ? i + count : shots.length);
+        i += group.length;
+
+        /** @type {Flight[]} */
+        const pieces = [];
+        for (const { shot, effects } of group) {
+            pieces.push({
+                shot, effects, pieces, state: 'waiting',
+                launchAt: (shot.splitStep ?? 0) * STEP_SECONDS * 1000,
+                duration: (shot.path.length - 1) * STEP_SECONDS * 1000,
+                pickups: effects.filter(event => event.type === 'bonus').map(event => event.step * STEP_SECONDS * 1000)
+            });
         }
-        flight.pickups = flight.pickups.map(time => time + flight.launchAt);
-        flights.push(flight);
-        launchAt = flight.launchAt + Math.max(MIN_LAUNCH_GAP_MS, flight.duration * LAUNCH_OVERLAP);
+        const delayAll = (/** @type {number} */ ms) => {
+            for (const piece of pieces) piece.launchAt += ms;
+        };
+        delayAll(Math.max(nextLaunch, ...pieces.map(piece => launchAfterBalloons(piece.shot, flights) - piece.launchAt)));
+        // Each delay can cause another clash, but they only ever get later, so this always ends
+        const clash = () => Math.max(...pieces.map(piece => clashDelay(piece, flights, humanKey)));
+        for (let delay = clash(); delay > 0; delay = clash()) delayAll(delay);
+        for (const piece of pieces) piece.pickups = piece.pickups.map(time => time + piece.launchAt);
+        flights.push(...pieces);
+        nextLaunch = pieces[0].launchAt + Math.max(MIN_LAUNCH_GAP_MS, pieces[0].duration * LAUNCH_OVERLAP);
     }
     return flights;
 }
@@ -158,7 +170,7 @@ export function planMoments(flights, humanKey) {
                 || flights.some(other => landsAt(other) > from - IMPACT_HOLD_MS && landsAt(other) < to);
             if (isBusy) continue;
             const following = soonestToLand(flights.filter(other => other.launchAt <= from && landsAt(other) > from));
-            if (following === flight) continue; // Already on it
+            if (following && flight.pieces.includes(following)) continue; // Already on it
             const distance = Math.max(...[from, to].map(time => Math.abs(positionAt(following, time).x - positionAt(flight, pickup).x)));
             if (distance <= MAX_DETOUR) moments.push({ flight, from, to, isHumans: false });
         }
@@ -167,11 +179,12 @@ export function planMoments(flights, humanKey) {
 }
 
 /**
+ * The next shot to land. For a cluster shot that is the main missile, as the others land close to it.
  * @param {Flight[]} flights
  * @returns {Flight|null}
  */
 function soonestToLand(flights) {
-    return flights.reduce((/** @type {Flight|null} */ best, flight) => (!best || landsAt(flight) < landsAt(best) ? flight : best), null);
+    return flights.filter(({ shot }) => !shot.splitStep).reduce((/** @type {Flight|null} */ best, flight) => (!best || landsAt(flight) < landsAt(best) ? flight : best), null);
 }
 
 /**
@@ -221,8 +234,10 @@ export function replaySpeed(flight, clock) {
 
     if (!flight) return 1;
     const windows = flight.pickups.map(at => ({ at, ...PICKUP_SLOW }));
-    const isBigHit = flight.shot.outcome === 'turret' || flight.effects.some(event => event.type === 'eliminated');
-    if (isBigHit) windows.push({ at: landsAt(flight), ...IMPACT_SLOW });
+    for (const piece of flight.pieces) {
+        const isBigHit = piece.shot.outcome === 'turret' || piece.effects.some(event => event.type === 'eliminated');
+        if (isBigHit) windows.push({ at: landsAt(piece), ...IMPACT_SLOW });
+    }
     // How far the time is outside the nearest window
     const outside = Math.min(...windows.map(({ at, before, after }) => Math.max(0, at - before - clock, clock - at - after)));
     return SLOWEST + (1 - SLOWEST) * Math.min(1, outside / EASE_MS);

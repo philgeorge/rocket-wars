@@ -96,7 +96,10 @@ export function updateAiming(scene) {
     // While choosing where to teleport, the panel stays up to cancel it
     const canAct = canHumanAct(scene);
     panel.setVisible(canAct);
-    if (canAct) panel.showActions({ choosing: scene.gameState.teleportMode, heavy: scene.gameState[humanPlayerKey(scene.gameState)].heavyShots > 0 });
+    if (canAct) {
+        const { specialShots, doublePoints } = scene.gameState[humanPlayerKey(scene.gameState)];
+        panel.showActions({ choosing: scene.gameState.teleportMode, special: specialShots[0] ?? null, doublePoints: doublePoints > 0 });
+    }
     if (!turret) {
         scene.aim.drag = null;
         scene.aim.drawn = '';

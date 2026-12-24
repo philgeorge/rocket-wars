@@ -12,7 +12,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
-| [Bonus items, stage 2](features/BonusItems.md) | CPU players aim for balloons, and there are more kinds of bonus, such as a shield or cluster shot. |
+| [Bonus items, stage 3](features/BonusItems.md) | A free teleport: move, then still fire in the same round. |
 | Sound effects | Optional launch and explosion sounds, with a mute button. |
 
 ## Future
@@ -50,7 +50,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | [Separate UI scene](features/UiScene.md) | The panels are drawn in their own Phaser scene, so camera effects don't affect them. |
 | Mobile support | Touch controls, compact panels and a camera that follows each shot. |
 | [Points scoring](features/Scoring.md) | Score for damage to others, more for long shots, plus bonuses for kills and for surviving. |
-| [Bonus items](features/BonusItems.md) | Balloons carrying crates drift across the sky. Fly a shot through one to win health, points, a heavy shot or health drained from opponents. |
+| [Bonus items](features/BonusItems.md) | Balloons carrying crates drift across the sky. Fly a shot through one to win health, points, a heavy or cluster shot, double points, health drained from opponents, or the leader teleported. |
 | Results table | Survivors first, then destroyed players, each ranked by points. |
 
 ## Discarded

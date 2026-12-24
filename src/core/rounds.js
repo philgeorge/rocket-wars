@@ -7,11 +7,13 @@
 
 import { applyDamage, blastDamage, craterRadius, directHitDamage, explosionRadius, velocityFactor } from './damage.js';
 import { updateWind } from './gameState.js';
-import { flightConditions, simulateShot } from './trajectory.js';
-import { digCrater, fallDamage, groundChange, groundYAt, isSlotFree, levelPad, turretPositionForSlot } from './terrain.js';
+import { finishFlight, flightConditions, launch } from './trajectory.js';
+import { digCrater, fallDamage, groundChange, groundYAt, isSlotFree, listFreeSlots, levelPad, turretPositionForSlot } from './terrain.js';
 import { isLongShot, KILL_POINTS, longShotMultiplier } from './scoring.js';
-import { applyBonus, balloonsTouched, HEAVY_STRENGTH, updateBalloons } from './bonusItems.js';
+import { applyBonus, balloonsTouched, DOUBLE_POINTS, HEAVY_STRENGTH, updateBalloons } from './bonusItems.js';
+import { CLUSTER_STRENGTH, simulateCluster } from './cluster.js';
 import { chooseCpuAction, plannedLockInTime } from './cpu.js';
+import { pickOne } from './random.js';
 import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurret, playerKeyOf, roundWorld } from './players.js';
 
 /**
@@ -35,22 +37,24 @@ import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurr
 /**
  * One thing that happens during a round's resolution, in the order it happens.
  * @typedef {{ type: 'teleport', playerKey: string, slot: number, fromX: number, fromY: number, toX: number, toY: number,
- *       ground: import('./terrain.js').GroundChange|null }
+ *       ground: import('./terrain.js').GroundChange|null, causedBy: string|null }
  *   | { type: 'teleport-blocked', playerKey: string, slot: number }
  *   | { type: 'shot', playerKey: string, angle: number, power: number, x: number, y: number, outcome: string,
  *       endX: number, endY: number, speed: number, duration: number, hitPlayerKey: string|null, path: Array<{x: number, y: number}>,
- *       heavy: boolean, missedBalloons: Array<{balloonId: number, step: number}> }
+ *       special: import('./bonusItems.js').SpecialShot|null, splitStep: number, missedBalloons: Array<{balloonId: number, step: number}> }
  *   | { type: 'bonus', playerKey: string, balloonId: number, x: number, y: number,
  *       step: number } & import('./bonusItems.js').BonusResult
  *   | { type: 'explosion', playerKey: string, kind: 'terrain'|'turret', x: number, y: number, radius: number }
  *   | { type: 'terrain' } & import('./terrain.js').GroundChange
  *   | { type: 'damage', playerKey: string, attackerKey: string|null, cause: 'direct'|'blast'|'fall', amount: number, health: number,
- *       points: number, multiplier: number }
+ *       points: number, multiplier: number, isDoubled: boolean }
  *   | { type: 'fall', playerKey: string, fromY: number, toY: number }
  *   | { type: 'eliminated', playerKey: string, killerKey: string|null, points: number }} RoundEvent
  *   points: what the attacker or killer scores for it; multiplier: the long shot multiplier in those points;
  *   step: index along the shot's path where it touched the balloon; missedBalloons: balloons it passed through that an
- *   earlier shot had already won
+ *   earlier shot had already won; splitStep: 0, or for the extra missiles of a cluster shot, how many steps after launch
+ *   its path starts, each following the main one's event and effects; causedBy: who won the bonus that teleported the
+ *   leader, or null for a teleport the player chose; isDoubled: the first points a shot scores with double points
  */
 
 /**
@@ -215,6 +219,7 @@ export function resolveRound(gameState, terrain) {
         .sort((a, b) => a.action.lockedAt - b.action.lockedAt || playerOrder.indexOf(a.key) - playerOrder.indexOf(b.key));
 
     const eliminated = new Set(playerOrder.filter(key => !(gameState[key].health > 0)));
+    const balloonsAtStart = [...gameState.balloons];
 
     // Teleports first, so a teleport dodges shots aimed at the old position
     for (const { key, action } of actions) {
@@ -225,102 +230,216 @@ export function resolveRound(gameState, terrain) {
             events.push({ type: 'teleport-blocked', playerKey: key, slot: action.slot });
             continue;
         }
-        const from = { x: turret.x, y: turret.y };
-        const before = [...terrain.heights];
-        const moved = placeTurret(gameState, key, terrain, action.slot);
-        const ground = groundChange(before, terrain.heights);
-        events.push({ type: 'teleport', playerKey: key, slot: action.slot, fromX: from.x, fromY: from.y, toX: moved.x, toY: moved.y, ground });
+        events.push(teleport(gameState, terrain, key, action.slot, null));
     }
 
-    const conditions = flightConditions(gameState.gravity, gameState.wind.current);
-    const balloons = [...gameState.balloons];
     for (const { key, action } of actions) {
-        if (action.type !== 'fire') continue;
-        const shooter = gameState[key].turret;
-        if (!shooter) continue;
-        const { world, turrets, keyOfTurret } = roundWorld(gameState, terrain);
-        const start = gunTipPosition(shooter, action.angle);
-        const outcome = simulateShot({ ...start, angle: action.angle, power: action.power }, conditions, world, { recordPath: true });
-        const hitPlayerKey = outcome.type === 'turret' ? keyOfTurret.get(outcome.turret) ?? null : null;
-        // Used up before this shot wins anything, so it can't use a heavy shot it wins itself
-        const heavy = gameState[key].heavyShots > 0;
-        if (heavy) gameState[key].heavyShots--;
-        const strength = heavy ? HEAVY_STRENGTH : 1;
-        const touched = balloonsTouched(outcome.path, balloons);
-        const isLeft = ({ balloon }) => gameState.balloons.includes(balloon);
-        events.push({
-            type: 'shot', playerKey: key, angle: action.angle, power: action.power, x: start.x, y: start.y,
-            outcome: outcome.type, endX: outcome.x, endY: outcome.y, speed: outcome.speed, duration: outcome.time,
-            hitPlayerKey, path: outcome.path, heavy,
-            missedBalloons: touched.filter(touch => !isLeft(touch)).map(({ balloon, step }) => ({ balloonId: balloon.id, step }))
-        });
-        for (const { balloon, step } of touched.filter(isLeft)) {
-            gameState.balloons = gameState.balloons.filter(other => other !== balloon);
-            gameState.wonBalloons.push(balloon);
-            const { id: balloonId, x, y } = balloon;
-            events.push({ type: 'bonus', playerKey: key, balloonId, x, y, step, ...applyBonus(gameState, key, balloon.kind) });
-        }
-        if (outcome.type !== 'terrain' && outcome.type !== 'turret') continue;
-
-        const kind = outcome.type;
-        const radius = explosionRadius(kind, velocityFactor(outcome.speed), strength);
-        events.push({ type: 'explosion', playerKey: key, kind, x: outcome.x, y: outcome.y, radius });
-
-        /** @type {Record<string, string|null>} */
-        const fatalBy = {};
-        const hurt = (victimKey, amount, cause) => {
-            const victim = gameState[victimKey];
-            if (!(victim.health > 0)) return;
-            const before = victim.health;
-            // The bigger crater already makes falls longer, so they aren't multiplied
-            applyDamage(gameState, victimKey, cause === 'fall' ? amount : Math.round(amount * strength), key);
-            const done = before - victim.health;
-            const multiplier = longShotMultiplier(Math.abs(victim.turret.slot - shooter.slot));
-            const points = victimKey === key ? 0 : Math.round(done * multiplier);
-            gameState[key].points += points;
-            events.push({ type: 'damage', playerKey: victimKey, attackerKey: key, cause, amount: done, health: victim.health, points, multiplier });
-            if (victim.health <= 0) fatalBy[victimKey] = victimKey === key ? null : key;
-        };
-
-        if (kind === 'turret' && hitPlayerKey) {
-            hurt(hitPlayerKey, directHitDamage(outcome.distance ?? 0, velocityFactor(outcome.speed)), 'direct');
-        }
-        const others = turrets.filter(t => t !== outcome.turret);
-        for (const { turret, damage } of blastDamage(outcome.x, outcome.y, radius, others)) {
-            hurt(keyOfTurret.get(turret), damage, 'blast');
-        }
-
-        // Dig the crater. A direct hit lands above the ground, so its crater goes in the ground below
-        const before = [...terrain.heights];
-        const craterY = kind === 'turret' ? groundYAt(terrain, outcome.x) : outcome.y;
-        digCrater(terrain, outcome.x, craterY, craterRadius(kind, velocityFactor(outcome.speed), strength));
-        // Pads the crater reached settle level again, and their turrets drop with them
-        for (const turret of turrets) levelPad(terrain, turret.slot);
-        const ground = groundChange(before, terrain.heights);
-        if (ground) events.push({ type: 'terrain', ...ground });
-
-        for (const turret of turrets) {
-            const victimKey = keyOfTurret.get(turret);
-            const { y } = turretPositionForSlot(terrain, turret.slot);
-            if (y === turret.y) continue;
-            // A turret hit directly has already taken its damage: it drops without any more
-            const damage = turret === outcome.turret ? 0 : fallDamage(y - turret.y);
-            events.push({ type: 'fall', playerKey: victimKey, fromY: turret.y, toY: y });
-            turret.y = y;
-            if (damage > 0) hurt(victimKey, damage, 'fall');
-        }
-
-        for (const victimKey of playerOrder) {
-            if (eliminated.has(victimKey) || gameState[victimKey].health > 0) continue;
-            eliminated.add(victimKey);
-            const killerKey = fatalBy[victimKey] ?? null;
-            const points = killerKey ? KILL_POINTS : 0;
-            if (killerKey) gameState[killerKey].points += points;
-            events.push({ type: 'eliminated', playerKey: victimKey, killerKey, points });
-        }
+        if (action.type === 'fire') resolveShot(gameState, terrain, { key, action, events, eliminated, balloonsAtStart });
     }
 
     return events;
+}
+
+/**
+ * Work out one player's shot, adding what happens to the round's events. A cluster shot is up to three
+ * missiles, each with its own shot event followed by its effects.
+ * @param {Record<string, any>} gameState
+ * @param {import('./terrain.js').Terrain} terrain
+ * @param {{ key: string, action: Extract<LockedAction, {type: 'fire'}>, events: RoundEvent[], eliminated: Set<string>,
+ *   balloonsAtStart: import('./bonusItems.js').Balloon[] }} round - eliminated: players destroyed so far, added to here
+ */
+function resolveShot(gameState, terrain, { key, action, events, eliminated, balloonsAtStart }) {
+    const player = gameState[key];
+    const shooter = player.turret;
+    if (!shooter) return;
+
+    // Used up before this shot wins anything, so it can't use what it wins itself
+    const special = player.specialShots.shift() ?? null;
+    const isDouble = player.doublePoints > 0;
+    let hasScored = false;
+    /** Score points for this shot, doubled if it should be. @param {number} points */
+    const score = points => {
+        const isDoubled = isDouble && !hasScored && points > 0;
+        if (points > 0) hasScored = true;
+        const scored = isDouble ? points * DOUBLE_POINTS : points;
+        player.points += scored;
+        return { points: scored, isDoubled };
+    };
+
+    const conditions = flightConditions(gameState.gravity, gameState.wind.current);
+    const start = gunTipPosition(shooter, action.angle);
+    const launched = { ...start, angle: action.angle, power: action.power };
+    const { world } = roundWorld(gameState, terrain);
+    /** @type {Array<{ splitStep: number, path: Array<{x: number, y: number}>, outcome: import('./trajectory.js').FlightOutcome,
+     *   refly?: Function, events: RoundEvent[], touched: ReturnType<typeof balloonsTouched> }>} */
+    let missiles;
+    if (special === 'cluster') {
+        missiles = simulateCluster(launched, conditions, world).map(missile => ({ ...missile, events: [], touched: [] }));
+    } else {
+        const path = [start];
+        const outcome = finishFlight(launch(start.x, start.y, action.angle, action.power), conditions, world, path);
+        missiles = [{ splitStep: 0, path, outcome, events: [], touched: [] }];
+    }
+    const strength = special === 'heavy' ? HEAVY_STRENGTH : missiles.length > 1 ? CLUSTER_STRENGTH : 1;
+
+    // Bonuses, in the order the missiles reach the balloons
+    for (const missile of missiles) missile.touched = balloonsTouched(missile.path, balloonsAtStart);
+    const wins = missiles
+        .flatMap(missile => missile.touched.map(({ balloon, step }) => ({ missile, balloon, step })))
+        .sort((a, b) => a.missile.splitStep + a.step - b.missile.splitStep - b.step);
+    /** @type {Set<import('./bonusItems.js').Balloon>} */
+    const wonHere = new Set();
+    for (const { missile, balloon, step } of wins) {
+        if (!gameState.balloons.includes(balloon)) continue;
+        gameState.balloons = gameState.balloons.filter(other => other !== balloon);
+        gameState.wonBalloons.push(balloon);
+        wonHere.add(balloon);
+        const { id: balloonId, x, y } = balloon;
+        missile.events.push({ type: 'bonus', playerKey: key, balloonId, x, y, step, ...applyBonus(gameState, key, balloon.kind) });
+    }
+
+    // Impacts, in the order they land. Each changes the world for the missiles still flying.
+    const landed = [];
+    const flying = [...missiles];
+    const landsAt = (/** @type {typeof missiles[0]} */ { splitStep, path }) => splitStep + path.length;
+    while (flying.length > 0) {
+        flying.sort((a, b) => landsAt(a) - landsAt(b));
+        const missile = /** @type {typeof missiles[0]} */ (flying.shift());
+        const { outcome, path, splitStep } = missile;
+        missile.events.unshift({
+            type: 'shot', playerKey: key, angle: action.angle, power: action.power, x: path[0].x, y: path[0].y,
+            outcome: outcome.type, endX: outcome.x, endY: outcome.y, speed: outcome.speed, duration: outcome.time,
+            hitPlayerKey: outcome.type === 'turret' ? roundWorld(gameState, terrain).keyOfTurret.get(outcome.turret) ?? null : null, path, special, splitStep,
+            missedBalloons: missile.touched.filter(({ balloon }) => !wonHere.has(balloon) && !gameState.balloons.includes(balloon))
+                .map(({ balloon, step }) => ({ balloonId: balloon.id, step }))
+        });
+        landed.push(missile);
+        if (outcome.type === 'terrain' || outcome.type === 'turret') {
+            resolveImpact(gameState, terrain, {
+                key, slot: shooter.slot, outcome, strength, score, events: missile.events, eliminated
+            });
+            for (const other of flying) {
+                if (other.refly) Object.assign(other, other.refly(roundWorld(gameState, terrain).world));
+            }
+        }
+    }
+    if (isDouble && hasScored) player.doublePoints--;
+    // The main missile first, whichever landed first
+    for (const missile of missiles) events.push(...missile.events);
+}
+
+/**
+ * Work out what a missile does where it lands: damage, its crater, anyone who falls into it and anyone
+ * destroyed.
+ * @param {Record<string, any>} gameState
+ * @param {import('./terrain.js').Terrain} terrain
+ * @param {{ key: string, slot: number, outcome: import('./trajectory.js').FlightOutcome, strength: number,
+ *   score: (points: number) => {points: number, isDoubled: boolean}, events: RoundEvent[], eliminated: Set<string> }} impact -
+ *   key and slot: the shooter, and the base they fired from
+ */
+function resolveImpact(gameState, terrain, { key, slot, outcome, strength, score, events, eliminated }) {
+    const kind = /** @type {'terrain'|'turret'} */ (outcome.type);
+    const { turrets, keyOfTurret } = roundWorld(gameState, terrain);
+    const radius = explosionRadius(kind, velocityFactor(outcome.speed), strength);
+    events.push({ type: 'explosion', playerKey: key, kind, x: outcome.x, y: outcome.y, radius });
+
+    /** @type {Record<string, string|null>} */
+    const fatalBy = {};
+    const hurt = (victimKey, amount, cause) => {
+        const victim = gameState[victimKey];
+        if (!(victim.health > 0)) return;
+        const before = victim.health;
+        // The bigger crater already makes falls longer, so they aren't multiplied
+        applyDamage(gameState, victimKey, cause === 'fall' ? amount : Math.round(amount * strength), key);
+        const done = before - victim.health;
+        const multiplier = longShotMultiplier(Math.abs(victim.turret.slot - slot));
+        const { points, isDoubled } = score(victimKey === key ? 0 : Math.round(done * multiplier));
+        events.push({ type: 'damage', playerKey: victimKey, attackerKey: key, cause, amount: done, health: victim.health, points, multiplier, isDoubled });
+        if (victim.health <= 0) fatalBy[victimKey] = victimKey === key ? null : key;
+    };
+
+    if (kind === 'turret') {
+        hurt(keyOfTurret.get(outcome.turret), directHitDamage(outcome.distance ?? 0, velocityFactor(outcome.speed)), 'direct');
+    }
+    const others = turrets.filter(t => t !== outcome.turret);
+    for (const { turret, damage } of blastDamage(outcome.x, outcome.y, radius, others)) {
+        hurt(keyOfTurret.get(turret), damage, 'blast');
+    }
+
+    // Dig the crater. A direct hit lands above the ground, so its crater goes in the ground below
+    const before = [...terrain.heights];
+    const craterY = kind === 'turret' ? groundYAt(terrain, outcome.x) : outcome.y;
+    digCrater(terrain, outcome.x, craterY, craterRadius(kind, velocityFactor(outcome.speed), strength));
+    // Pads the crater reached settle level again, and their turrets drop with them
+    for (const turret of turrets) levelPad(terrain, turret.slot);
+    const ground = groundChange(before, terrain.heights);
+    if (ground) events.push({ type: 'terrain', ...ground });
+
+    for (const turret of turrets) {
+        const victimKey = keyOfTurret.get(turret);
+        const { y } = turretPositionForSlot(terrain, turret.slot);
+        if (y === turret.y) continue;
+        // A turret hit directly has already taken its damage: it drops without any more
+        const damage = turret === outcome.turret ? 0 : fallDamage(y - turret.y);
+        events.push({ type: 'fall', playerKey: victimKey, fromY: turret.y, toY: y });
+        turret.y = y;
+        if (damage > 0) hurt(victimKey, damage, 'fall');
+    }
+
+    for (const victimKey of alivePlayerKeys(gameState)) {
+        if (eliminated.has(victimKey) || gameState[victimKey].health > 0) continue;
+        eliminated.add(victimKey);
+        const killerKey = fatalBy[victimKey] ?? null;
+        const { points } = score(killerKey ? KILL_POINTS : 0);
+        events.push({ type: 'eliminated', playerKey: victimKey, killerKey, points });
+    }
+}
+
+/**
+ * After a round, when destroyed players have gone: teleport the leader once for each bonus won that
+ * does that. The leader is whoever has the most points, leaving out whoever won the bonus; if several
+ * are level, one of them at random. They go to a free base at random, far enough
+ * away that everyone has to aim again, and landing does no damage.
+ * @param {Record<string, any>} gameState
+ * @param {import('./terrain.js').Terrain} terrain
+ * @param {import('./random.js').RandomSource} [random=Math.random]
+ * @returns {Array<Extract<RoundEvent, {type: 'teleport'}>>}
+ */
+export function teleportLeaders(gameState, terrain, random = Math.random) {
+    /** The least they move, in base slots of 40px: about one and a half phone screens. */
+    const MIN_SLOTS = 15;
+
+    const events = [];
+    for (const causedBy of gameState.leaderTeleports.splice(0)) {
+        const others = alivePlayerKeys(gameState).filter(key => key !== causedBy);
+        const most = Math.max(...others.map(key => gameState[key].points));
+        const playerKey = pickOne(others.filter(key => gameState[key].points === most), random);
+        if (playerKey === undefined) continue;
+        const from = gameState[playerKey].turret.slot;
+        const free = listFreeSlots(terrain, alivePlayerKeys(gameState).map(key => gameState[key].turret.slot));
+        const slot = pickOne(free.filter(other => Math.abs(other - from) >= MIN_SLOTS), random);
+        if (slot === undefined) continue;
+        // A CPU has to find its range again from a new base
+        if (gameState.cpuMemory) delete gameState.cpuMemory[playerKey];
+        events.push(teleport(gameState, terrain, playerKey, slot, causedBy));
+    }
+    return events;
+}
+
+/**
+ * Move a player's base.
+ * @param {Record<string, any>} gameState
+ * @param {import('./terrain.js').Terrain} terrain
+ * @param {string} playerKey
+ * @param {number} slot
+ * @param {string|null} causedBy - Who won the bonus that did it, or null if the player chose to
+ * @returns {Extract<RoundEvent, {type: 'teleport'}>}
+ */
+function teleport(gameState, terrain, playerKey, slot, causedBy) {
+    const { x: fromX, y: fromY } = gameState[playerKey].turret;
+    const before = [...terrain.heights];
+    const { x: toX, y: toY } = placeTurret(gameState, playerKey, terrain, slot);
+    return { type: 'teleport', playerKey, slot, fromX, fromY, toX, toY, ground: groundChange(before, terrain.heights), causedBy };
 }
 
 /**
@@ -356,6 +475,9 @@ function bonusText({ kind, amount }) {
         case 'smallPoints': return `won a bonus: +${amount} points`;
         case 'drain': return `drained opponents: −${amount} health`;
         case 'heavy': return 'won a heavy shot';
+        case 'cluster': return 'won a cluster shot';
+        case 'doublePoints': return 'won double points';
+        case 'teleportLeader': return 'won teleport the leader';
     }
 }
 
@@ -401,7 +523,13 @@ export function roundSummary(events, nameOf, humanKey = null) {
                 last: attackerKey === victimKey && !destroyed
             };
         });
+    const teleported = events.filter(event => event.type === 'teleport' && event.causedBy);
     for (const event of events) {
+        if (event.type === 'teleport' && event.causedBy) {
+            lines.push({ text: `${nameOf(event.causedBy)} teleported ${nameOf(event.playerKey)}`, involves: [event.causedBy, event.playerKey], last: false });
+        }
+        // Who was teleported says more than the bonus that did it
+        if (event.type === 'bonus' && event.kind === 'teleportLeader' && teleported.length > 0) continue;
         if (event.type === 'bonus' && !event.wasted) lines.push({ text: `${nameOf(event.playerKey)} ${bonusText(event)}`, involves: [event.playerKey], last: false });
     }
     lines.sort((a, b) => Number(a.last) - Number(b.last));

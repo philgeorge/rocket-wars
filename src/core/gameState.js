@@ -71,11 +71,12 @@ export function createGameState(config = {}, random = Math.random) {
         bonusItems: config.bonusItems ?? 0, // How many balloons there are at once
         balloons: [],
         wonBalloons: [], // Won this round, to make their replacements different
-        nextBalloonId: 1
+        nextBalloonId: 1,
+        leaderTeleports: [], // Who won a bonus this round that teleports the leader
     };
 
     for (let i = 1; i <= numPlayers; i++) {
-        gameState[`player${i}`] = { health: 100, points: 0, kills: 0, deaths: 0, heavyShots: 0, turret: null };
+        gameState[`player${i}`] = { health: 100, points: 0, kills: 0, deaths: 0, specialShots: [], doublePoints: 0, turret: null };
         const player = config.players?.[i - 1];
         if (player) gameState.players[`player${i}`] = { ...player };
     }

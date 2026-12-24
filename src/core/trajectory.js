@@ -206,19 +206,31 @@ export function flightDrawPosition(flight) {
  * @returns {FlightOutcome & {path?: Array<{x: number, y: number}>}}
  */
 export function simulateShot(shot, conditions, world, options = {}) {
+    const flight = launch(shot.x, shot.y, shot.angle, shot.power);
+    if (!options.recordPath) return finishFlight(flight, conditions, world);
+    const path = [{ x: flight.x, y: flight.y }];
+    return { ...finishFlight(flight, conditions, world, path), path };
+}
+
+/**
+ * Fly a flight on until it ends.
+ * @param {Flight} flight - Moved to where it ends
+ * @param {FlightConditions} conditions
+ * @param {FlightWorld} world
+ * @param {Array<{x: number, y: number}>|null} [path] - Every step's position is added to this
+ * @returns {FlightOutcome}
+ */
+export function finishFlight(flight, conditions, world, path = null) {
     const MAX_STEPS = Math.ceil(MAX_FLIGHT_SECONDS / STEP_SECONDS);
 
-    const flight = launch(shot.x, shot.y, shot.angle, shot.power);
-    const path = options.recordPath ? [{ x: flight.x, y: flight.y }] : null;
     for (let i = 0; i < MAX_STEPS; i++) {
         stepFlight(flight, conditions);
         if (path) path.push({ x: flight.x, y: flight.y });
         const outcome = checkFlight(flight, world);
         // The path ends where the shot landed, which can be part way through the last step
         if (outcome && path) path[path.length - 1] = { x: outcome.x, y: outcome.y };
-        if (outcome) return path ? { ...outcome, path } : outcome;
+        if (outcome) return outcome;
     }
     // Floating-point time can fall just short of the limit after MAX_STEPS steps
-    const timeout = { type: /** @type {'timeout'} */ ('timeout'), x: flight.x, y: flight.y, speed: Math.hypot(flight.vx, flight.vy), time: flight.time };
-    return path ? { ...timeout, path } : timeout;
+    return { type: 'timeout', x: flight.x, y: flight.y, speed: Math.hypot(flight.vx, flight.vy), time: flight.time };
 }

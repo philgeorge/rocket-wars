@@ -6,7 +6,7 @@
 
 import {
     endRound, lockInAction, lockInDueCpus, resolveRound, roundSummary, shouldStartResolution, startPlanningClock,
-    startRound
+    startRound, teleportLeaders
 } from './core/rounds.js';
 import { setSky } from './sky.js';
 import { getRankedPlayers, shouldGameEnd } from './core/gameState.js';
@@ -14,7 +14,7 @@ import { alivePlayerKeys, humanPlayerKey, isCpuPlayer, placeTurret } from './cor
 import { copyTerrain, turretPositionForSlot } from './core/terrain.js';
 import { createGunTurret } from './turret.js';
 import { initializeTeleportBaseSelection } from './baseSelection.js';
-import { playResolution } from './resolutionPlayback.js';
+import { playLeaderTeleports, playResolution } from './resolutionPlayback.js';
 import { handleGameEnd } from './gameLifecycle.js';
 import { setGround } from './landscape.js';
 import { canHumanAct, humanTurret } from './humanPlayer.js';
@@ -321,11 +321,12 @@ function logImpacts(events) {
  * @param {number} roundStart - Clock time planning started
  * @param {import('./core/rounds.js').RoundEvent[]} events - The round's timeline, for its summary
  */
-function finishRound(scene, plannedTerrain, roundStart, events) {
+async function finishRound(scene, plannedTerrain, roundStart, events) {
     /** How long the round summary shows: a base time plus some for each line. The next round's
      * planning starts after it. */
     const SUMMARY_BASE_MS = 1000;
     const SUMMARY_LINE_MS = 1000;
+    const HOME_PAN_MS = 700;
 
     const gameState = scene.gameState;
 
@@ -350,14 +351,20 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
     info(`TLM ROUND_END r=${round} duration=${((scene.time.now - roundStart) / 1000).toFixed(1)}`);
     updateGameUI(scene, gameState);
 
-    const summary = roundSummary(events, key => nameOf(gameState, key), humanPlayerKey(gameState));
+    // Worked out on a copy, as in the round itself: the real ground changes as the move is shown
+    const isOver = shouldGameEnd(gameState);
+    const nextTerrain = copyTerrain(scene.terrain);
+    const teleports = isOver ? [] : teleportLeaders(gameState, nextTerrain);
+    for (const { causedBy, playerKey, slot } of teleports) info(`TLM TELEPORT_LEADER player=${playerKey} slot=${slot} by=${causedBy}`);
+
+    const summary = roundSummary([...events, ...teleports], key => nameOf(gameState, key), humanPlayerKey(gameState));
     info(`📣 Round ${round}: ${summary.join('. ')}`);
     const summaryMs = SUMMARY_BASE_MS + SUMMARY_LINE_MS * summary.length;
     // Where a line has to wrap, keep its ending ("from distance: +44 points") together
     const lines = summary.map(line => line.replace(/(from distance: )?\S+ points?$/, ending => ending.replaceAll(' ', '\u00a0')));
     showBanner(scene.ui, lines.join('\n'), 'top', summaryMs);
 
-    if (shouldGameEnd(gameState)) {
+    if (isOver) {
         const human = humanPlayerKey(gameState);
         const reason = human && !(gameState[human].health > 0) ? 'human_destroyed'
             : gameState.playersAlive.length <= 1 ? 'last_player' : 'max_rounds';
@@ -367,8 +374,14 @@ function finishRound(scene, plannedTerrain, roundStart, events) {
         handleGameEnd(scene, reason, summaryMs + BANNER_FADE_MS);
         return;
     }
-    scene.time.delayedCall(summaryMs, () => {
-        if (!scene.gameEnded) beginPlanning(scene);
-    });
+    await new Promise(resolve => scene.time.delayedCall(summaryMs, resolve));
+    if (teleports.length > 0) {
+        await playLeaderTeleports(scene, teleports);
+        setGround(scene, nextTerrain);
+        // Back to the player's own base before the planning clock starts
+        panCameraToTurret(scene, humanTurret(scene), HOME_PAN_MS);
+        await new Promise(resolve => scene.time.delayedCall(HOME_PAN_MS, resolve));
+    }
+    if (!scene.gameEnded) beginPlanning(scene);
 }
 

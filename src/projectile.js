@@ -13,40 +13,17 @@ import { launch, PROJECTILE_RADIUS } from './core/trajectory.js';
  * @param {number} angle - Launch angle in radians
  * @param {number} power - Launch power (0.1 to 1.0)
  * @param {string} [team] - Team key of firing turret so projectile/trail use player colour
- * @param {boolean} [heavy=false] - A heavy shot, drawn bigger. It flies the same.
+ * @param {import('./core/bonusItems.js').SpecialShot|null} [special] - A heavy shot is drawn bigger, and a cluster shot as three together
  * @returns {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number, sizeScale?: number}}
  */
-export function createProjectile(scene, startX, startY, angle, power, team, heavy = false) {
-    /** How much bigger a heavy shot and its trail are drawn. */
-    const HEAVY_SCALE = 2.4;
-
+export function createProjectile(scene, startX, startY, angle, power, team, special = null) {
     // Create projectile graphics (small rocket/bullet)
     const projectile = /** @type {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number, sizeScale?: number}} */ (scene.add.graphics());
 
-    // Resolve team colour (fallback to existing red if not supplied)
-    const baseColor = team ? getTeamColorHex(team) : 0xff6b6b;
-    projectile.baseColor = baseColor;
-    projectile.sizeScale = heavy ? HEAVY_SCALE : 1;
+    // Team colour (red if not supplied)
+    projectile.baseColor = team ? getTeamColorHex(team) : 0xff6b6b;
+    drawMissile(projectile, special);
 
-    // Derive lighter & darker variants for simple contrast
-    const colorObj = Phaser.Display.Color.ValueToColor(baseColor);
-    const lighter = Phaser.Display.Color.ObjectToColor({
-        r: Math.min(255, colorObj.red + 40),
-        g: Math.min(255, colorObj.green + 40),
-        b: Math.min(255, colorObj.blue + 40)
-    }).color;
-    const darker = Phaser.Display.Color.ObjectToColor({
-        r: Math.max(0, colorObj.red - 40),
-        g: Math.max(0, colorObj.green - 40),
-        b: Math.max(0, colorObj.blue - 40)
-    }).color;
-
-    // Draw projectile using team colour theme
-    projectile.fillStyle(lighter, 1);
-    projectile.fillCircle(0, 0, PROJECTILE_RADIUS * projectile.sizeScale);
-    projectile.lineStyle(heavy ? 2 : 1, darker, 1);
-    projectile.strokeCircle(0, 0, PROJECTILE_RADIUS * projectile.sizeScale);
-    
     // Position at start location
     projectile.x = startX;
     projectile.y = startY;
@@ -63,6 +40,36 @@ export function createProjectile(scene, startX, startY, angle, power, team, heav
     projectile.startTime = scene.time.now;
     
     return projectile;
+}
+
+/**
+ * Draw a missile, replacing how it was drawn before.
+ * @param {Phaser.GameObjects.Graphics & {baseColor?: number, sizeScale?: number}} projectile
+ * @param {import('./core/bonusItems.js').SpecialShot|null} special
+ */
+export function drawMissile(projectile, special) {
+    /** How much bigger special shots and their trails are drawn. */
+    const SCALES = { heavy: 2.4, cluster: 1.3 };
+
+    const scale = special ? SCALES[special] : 1;
+    projectile.sizeScale = scale;
+    const radius = PROJECTILE_RADIUS * scale;
+    // The three in a cluster touch each other until they split
+    const centres = special === 'cluster' ? [[0, -radius * 1.15], [-radius, radius * 0.6], [radius, radius * 0.6]] : [[0, 0]];
+
+    // Lighter and darker variants of the team colour for simple contrast
+    const { red, green, blue } = Phaser.Display.Color.ValueToColor(projectile.baseColor ?? 0xff6b6b);
+    const shade = (/** @type {number} */ change) => {
+        const [r, g, b] = [red, green, blue].map(value => Math.max(0, Math.min(255, value + change)));
+        return Phaser.Display.Color.GetColor(r, g, b);
+    };
+    projectile.clear();
+    projectile.fillStyle(shade(40), 1);
+    projectile.lineStyle(special === 'heavy' ? 2 : 1, shade(-40), 1);
+    for (const [x, y] of centres) {
+        projectile.fillCircle(x, y, radius);
+        projectile.strokeCircle(x, y, radius);
+    }
 }
 
 /**

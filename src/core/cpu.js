@@ -6,6 +6,7 @@
 
 import { CPU_NAMES } from './cpuNames.js';
 import { distanceBetween } from './damage.js';
+import { pickOne } from './random.js';
 import { alivePlayerKeys, gunTipPosition, roundWorld } from './players.js';
 import { flightConditions, simulateShot } from './trajectory.js';
 import { listFreeSlots, slotGroundY } from './terrain.js';
@@ -58,17 +59,6 @@ const DEG = Math.PI / 180;
  */
 function spread(random, max) {
     return (random() * 2 - 1) * max;
-}
-
-/**
- * Pick an item at random.
- * @template T
- * @param {T[]} items
- * @param {import('./random.js').RandomSource} random
- * @returns {T}
- */
-function pickOne(items, random) {
-    return items[Math.floor(random() * items.length)];
 }
 
 /**

@@ -8,7 +8,7 @@ A browser-based artillery game where players fire rockets at each other's bases.
 - **Plan-then-resolve rounds**: everyone locks in a shot or teleport at the same time, then the round plays out
 - **Physics-based projectiles**: Realistic trajectory with wind effects
 - **Dynamic landscape**: Destructible terrain
-- **Bonus items**: Fly a shot through a drifting balloon to win health, points, a heavy shot or a drain on every opponent
+- **Bonus items**: Fly a shot through a drifting balloon to win health, points, a heavy or cluster shot, double points, a drain on every opponent or a teleport for the leader
 - **Mobile-friendly**: Touch controls and responsive camera
 - **Camera following**: Automatic projectile tracking for better gameplay on small screens
 

@@ -8,7 +8,7 @@
 import { isLongShot } from './core/scoring.js';
 import { STEP_SECONDS } from './core/trajectory.js';
 import { finishGroundMoves, moveGround, GROUND_MOVE_MS } from './landscape.js';
-import { createProjectile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
+import { createProjectile, drawMissile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
 import { popBalloon } from './balloons.js';
 import { chooseFollowed, planFlights, planMoments, replaySpeed } from './replayPlan.js';
 import { scaleLerp } from './frameTime.js';
@@ -27,6 +27,9 @@ export const REPLAY_ZOOM = 0.6;
 
 /** How faded a destroyed turret is until the round ends. */
 const DESTROYED_ALPHA = 0.35;
+
+/** Colour of text about harm to somebody. */
+const HARM = '#ff4d4d';
 
 /** @typedef {import('./replayPlan.js').Flight} Flight */
 
@@ -141,7 +144,7 @@ export async function playResolution(scene, events) {
 
     // The human's shot this round replaces their last one, which goes while it flies
     const humanKey = humanPlayerKey(scene.gameState);
-    const humanShot = shots.find(({ shot }) => shot.playerKey === humanKey);
+    const humanShot = shots.find(({ shot }) => shot.playerKey === humanKey); // The main missile, for a cluster shot
     if (humanShot) clearLastShotPath(scene);
 
     try {
@@ -159,6 +162,29 @@ export async function playResolution(scene, events) {
         if (humanShot && turret) showLastShotPath(scene, humanShot.shot, turret);
         else clearLastShotPathIfMoved(scene, turret);
     }
+}
+
+/**
+ * Show the leader being teleported by a bonus somebody won, once the round is over.
+ * @param {Scene} scene
+ * @param {any[]} teleports - Events from core/rounds.js teleportLeaders
+ * @returns {Promise<void>}
+ */
+export async function playLeaderTeleports(scene, teleports) {
+    /** Time to take in who did it, and where they have gone. */
+    const LOOK_MS = 1800;
+
+    /** @type {Playback} */
+    const playback = { scene, skipped: false, applied: new Set(), waiting: new Set(), timers: new Set() };
+    for (const event of teleports) {
+        const by = scene.gameState.players[event.causedBy]?.name ?? event.causedBy;
+        // From the point of view of whoever is playing here
+        const message = event.playerKey === humanPlayerKey(scene.gameState) ? `${by} teleported you!` : `Teleported by ${by}!`;
+        await playTeleport(playback, event);
+        floatTextOver(scene, event.playerKey, message, HARM, 45, LOOK_MS);
+        await wait(playback, LOOK_MS);
+    }
+    clearLastShotPathIfMoved(scene, turretOf(scene, humanPlayerKey(scene.gameState)));
 }
 
 /**
@@ -272,7 +298,11 @@ async function playShots(playback, shots) {
             for (const flight of flights) {
                 if (flight.state === 'waiting' && clock >= flight.launchAt) {
                     aimBarrel(scene, flight.shot);
-                    flight.projectile = createProjectile(scene, flight.shot.x, flight.shot.y, flight.shot.angle, flight.shot.power, flight.shot.playerKey, flight.shot.heavy);
+                    const { x, y, angle, power, playerKey, special } = flight.shot;
+                    const isSplitting = flight !== flight.pieces[0];
+                    flight.projectile = createProjectile(scene, x, y, angle, power, playerKey, isSplitting ? null : special);
+                    const main = flight.pieces[0].projectile;
+                    if (isSplitting && main) drawMissile(main, null);
                     flight.state = 'flying';
                 }
                 if (flight.state === 'flying') moveProjectile(playback, flight, clock);
@@ -422,6 +452,7 @@ function playEffects(playback, effects) {
                     if (playback.skipped) return;
                     showDamageNumber(scene, event.playerKey, event.amount);
                     if (event.cause !== 'fall' && event.points > 0) showLongShot(scene, event.playerKey, event.multiplier);
+                    if (event.isDoubled) floatTextOver(scene, event.playerKey, 'Double points ×2', '#ffd700', 80);
                 });
                 break;
             }
@@ -449,9 +480,8 @@ function playEffects(playback, effects) {
  * @param {any} event
  */
 function showBonus({ scene, skipped }, event) {
-    /** Green for something good for the winner, red for harm to others. */
+    /** For something good for the winner. Harm to others is in HARM. */
     const GOOD = '#5fe08a';
-    const HARM = '#ff4d4d';
 
     popBalloon(scene, event.balloonId, !skipped);
     if (event.kind === 'points' || event.kind === 'smallPoints') showPoints(scene, event.playerKey, event.amount);
@@ -464,9 +494,12 @@ function showBonus({ scene, skipped }, event) {
 
     const points = `+${event.amount} points`;
     const message = event.wasted ? 'Too late'
-        : { health: `+${event.amount} health`, points, smallPoints: points, drain: 'Drain opponents', heavy: 'Heavy shot loaded' }[event.kind];
+        : {
+            health: `+${event.amount} health`, points, smallPoints: points, drain: 'Drain opponents', teleportLeader: 'Teleport the leader',
+            heavy: 'Heavy shot loaded', cluster: 'Cluster shot loaded', doublePoints: 'Double points loaded'
+        }[event.kind];
     // Starting below the balloon, so that it doesn't rise behind the panels
-    floatText(scene, { x: event.x, y: event.y + 45 }, message, event.kind === 'drain' ? HARM : GOOD);
+    floatText(scene, { x: event.x, y: event.y + 45 }, message, ['drain', 'teleportLeader'].includes(event.kind) ? HARM : GOOD);
 }
 
 /**
@@ -514,7 +547,7 @@ function showLongShot(scene, playerKey, multiplier) {
  */
 function showDamageNumber(scene, playerKey, amount) {
     const rounded = Math.round(amount);
-    if (rounded > 0) floatTextOver(scene, playerKey, `−${rounded}`, '#ff4d4d', 30);
+    if (rounded > 0) floatTextOver(scene, playerKey, `−${rounded}`, HARM, 30);
 }
 
 /**
@@ -524,23 +557,25 @@ function showDamageNumber(scene, playerKey, amount) {
  * @param {string} message
  * @param {string} color
  * @param {number} above - How far above the turret's centre it starts, in pixels
+ * @param {number} [durationMs]
  */
-function floatTextOver(scene, playerKey, message, color, above) {
+function floatTextOver(scene, playerKey, message, color, above, durationMs) {
     const turret = turretOf(scene, playerKey);
-    if (turret) floatText(scene, { x: turret.x, y: turret.y - above }, message, color);
+    if (turret) floatText(scene, { x: turret.x, y: turret.y - above }, message, color, durationMs);
 }
 
 /**
- * Text that floats up from a place and fades.
+ * Text that floats up from a place and fades. It is kept within the sides of the screen.
  * @param {Scene} scene
  * @param {{x: number, y: number}} from
  * @param {string} message
  * @param {string} color
+ * @param {number} [durationMs]
  */
-function floatText(scene, { x, y }, message, color) {
-    /** How far the text rises and how long it lasts. */
+function floatText(scene, { x, y }, message, color, durationMs = 1200) {
     const RISE = 40;
-    const DURATION_MS = 1200;
+    /** Space left at each side of the screen, in pixels. */
+    const MARGIN = 8;
 
     const text = scene.add.text(x, y, message, {
         fontSize: '1.25rem',
@@ -548,12 +583,21 @@ function floatText(scene, { x, y }, message, color) {
         color,
         stroke: '#000000',
         strokeThickness: 4
-    }).setOrigin(0.5, 1).setDepth(1000).setScale(1 / scene.cameras.main.zoom); // The same size on screen however far out the camera is
+    }).setOrigin(0.5, 1).setDepth(1000);
+    // The same size on screen however far out the camera is, unless it is too wide for the screen
+    const { zoom, worldView } = scene.cameras.main;
+    const widest = worldView.width - 2 * MARGIN / zoom;
+    text.setScale(Math.min(1 / zoom, widest / text.width));
+    // Only when it is over something on screen: anywhere else, it stays where it is
+    if (worldView.contains(x, y)) {
+        const reach = text.displayWidth / 2 + MARGIN / zoom;
+        text.x = Phaser.Math.Clamp(x, worldView.left + reach, worldView.right - reach);
+    }
     scene.tweens.add({
         targets: text,
         y: text.y - RISE,
         alpha: 0,
-        duration: DURATION_MS,
+        duration: durationMs,
         ease: 'Cubic.easeOut',
         onComplete: () => text.destroy()
     });

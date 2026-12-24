@@ -124,3 +124,42 @@ describe('replaySpeed', () => {
         assert.equal(replaySpeed(null, 100), 1);
     });
 });
+
+describe('cluster shots in the replay', () => {
+    /** A cluster shot: the main missile, then two that leave it half way. */
+    function cluster(playerKey, { wins = [], outcome = 'terrain' } = {}) {
+        const side = options => {
+            const piece = shot(playerKey, { from: 600, steps: 120, ...options });
+            return { ...piece, shot: { ...piece.shot, splitStep: 120 } };
+        };
+        return [shot(playerKey), side({ wins, outcome }), side({})];
+    }
+
+    it('launches the extra missiles as the main one reaches the split, and the next shot after it as usual', () => {
+        const flights = planFlights([shot('player2'), ...cluster('player3'), shot('player4')], 'player1');
+        assert.deepEqual(flights.map(f => Math.round(f.launchAt)), [0, 1000, 2000, 2000, 2000]);
+        assert.equal(flights[1].pieces.length, 3);
+        assert.equal(flights[2].pieces, flights[1].pieces);
+    });
+
+    it('keeps the missiles together when they have to wait for a balloon the human wins', () => {
+        const flights = planFlights([shot('player1', { wins: [[1, 230]] }), ...cluster('player2')], 'player1');
+        const [pickup] = flights[0].pickups;
+        for (const piece of flights.slice(1)) assert.ok(landing(piece) >= pickup + 899 || landing(piece) <= pickup - 1199);
+        assert.equal(Math.round(flights[2].launchAt - flights[1].launchAt), 1000);
+    });
+
+    it('follows the main missile, except while another wins the human a balloon', () => {
+        const flights = planFlights(cluster('player1', { wins: [[1, 60]] }), 'player1');
+        for (const flight of flights) flight.state = 'flying';
+        const moments = planMoments(flights, 'player1');
+        const none = { flight: null, moment: null };
+        assert.equal(chooseFollowed(flights, moments, 100, none).flight, flights[0]);
+        assert.equal(chooseFollowed(flights, moments, flights[1].pickups[0], none).flight, flights[1]);
+    });
+
+    it('slows down when any of them hits a base', () => {
+        const flights = planFlights(cluster('player2', { outcome: 'turret' }), 'player1');
+        assert.ok(replaySpeed(flights[0], landing(flights[1]) - 100) < 0.5);
+    });
+});

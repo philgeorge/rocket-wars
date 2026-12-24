@@ -18,7 +18,8 @@ declare global {
     points: number; // Points scored so far (see src/core/scoring.js)
     kills: number; // Number of kills
     deaths: number; // Number of deaths
-    heavyShots: number; // Heavy shots loaded, one used per shot fired
+    specialShots: import('./src/core/bonusItems.js').SpecialShot[]; // Loaded, one used per shot fired, in this order
+    doublePoints: number; // How many more shots that hit an opponent score double
     slot?: number | null; // Base slot (null if eliminated or not placed)
     turret: import('./src/core/players.js').TurretState | null; // Null if eliminated or not placed
   }
@@ -51,6 +52,7 @@ declare global {
     balloons: import('./src/core/bonusItems.js').Balloon[];
     wonBalloons: import('./src/core/bonusItems.js').Balloon[]; // Won this round
     nextBalloonId: number;
+    leaderTeleports: string[]; // Who won a bonus this round that teleports the leader
 
     // Teleport state management
     teleportMode: boolean; // True while the human is choosing where to teleport
@@ -114,8 +116,9 @@ declare global {
   }
   
   interface ActionPanel extends Phaser.GameObjects.Container {
-    // choosing: picking where to teleport, so it offers to cancel; heavy: a heavy shot is loaded
-    showActions: (state: { choosing: boolean; heavy: boolean }) => void;
+    // choosing: picking where to teleport, so it offers to cancel; special: the next shot, if it
+    // isn't a normal one; doublePoints: the next hit scores double
+    showActions: (state: { choosing: boolean; special: import('./src/core/bonusItems.js').SpecialShot | null; doublePoints: boolean }) => void;
     updateDisplay: (aim: import('./src/core/aim.js').Aim) => void;
     updateSize: (width: number, height: number) => void;
   }

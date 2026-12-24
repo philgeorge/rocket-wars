@@ -1,11 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    applyBonus, BALLOON_MIN_Y, BALLOON_RADIUS, balloonsTouched, BONUS_HEALTH, BONUS_KINDS, BONUS_POINTS, DRAIN_DAMAGE, SMALL_BONUS_POINTS, updateBalloons
+    applyBonus, BALLOON_MIN_Y, BALLOON_RADIUS, balloonsTouched, BONUS_HEALTH, BONUS_KINDS, BONUS_POINTS, BONUS_WEIGHTS, DRAIN_DAMAGE, SMALL_BONUS_POINTS, updateBalloons
 } from '../../src/core/bonusItems.js';
 import { generateLandscapePoints } from '../../src/core/landscape.js';
 import { createSeededRandom } from '../../src/core/random.js';
-import { lockInAction, resolveRound, roundSummary, startRound } from '../../src/core/rounds.js';
+import { CLUSTER_SPREAD, CLUSTER_STRENGTH } from '../../src/core/cluster.js';
+import { lockInAction, resolveRound, roundSummary, startRound, teleportLeaders } from '../../src/core/rounds.js';
 import { createTerrain, groundYAt } from '../../src/core/terrain.js';
 import { GROUND_Y, makeGame, WORLD_HEIGHT, WORLD_WIDTH } from './roundFixtures.js';
 
@@ -171,7 +172,7 @@ describe('applyBonus', () => {
         const { gameState } = makeGame();
         gameState.player1.health = 0;
         for (const kind of BONUS_KINDS) applyBonus(gameState, 'player1', kind);
-        assert.deepEqual([gameState.player1.health, gameState.player1.heavyShots, gameState.player1.points], [0, 0, BONUS_POINTS]);
+        assert.deepEqual([gameState.player1.health, gameState.player1.specialShots, gameState.player1.doublePoints, gameState.player1.points], [0, [], 0, BONUS_POINTS]);
         assert.equal(gameState.player2.health, 100 - DRAIN_DAMAGE);
     });
 });
@@ -217,25 +218,25 @@ describe('bonuses in a round', () => {
             gameState.phase = 'planning';
             lockInAction(gameState, 'player1', SHOT, 100);
             const events = resolveRound(gameState, terrain);
-            return { heavy: events.find(event => event.type === 'shot').heavy, radius: events.find(event => event.type === 'explosion').radius };
+            return { special: events.find(event => event.type === 'shot').special, radius: events.find(event => event.type === 'explosion').radius };
         };
         const winning = fire();
-        assert.equal(winning.heavy, false);
-        assert.equal(gameState.player1.heavyShots, 1);
+        assert.equal(winning.special, null);
+        assert.deepEqual(gameState.player1.specialShots, ['heavy']);
         const heavy = fire();
-        assert.equal(heavy.heavy, true);
+        assert.equal(heavy.special, 'heavy');
         assert.ok(heavy.radius > winning.radius * 1.4);
-        assert.equal(fire().heavy, false);
+        assert.equal(fire().special, null);
     });
 
     it('does 1.5 times the damage with a heavy shot', () => {
-        const damage = heavyShots => {
+        const damage = specialShots => {
             const { gameState, terrain } = gameWith([], { slots: [10, 11, 90] });
-            gameState.player1.heavyShots = heavyShots;
+            gameState.player1.specialShots = specialShots;
             lockInAction(gameState, 'player1', { type: 'fire', angle: 0, power: 1 }, 100);
             return resolveRound(gameState, terrain).find(event => event.type === 'damage' && event.cause === 'direct').amount;
         };
-        assert.equal(damage(1), Math.round(damage(0) * 1.5));
+        assert.equal(damage(['heavy']), Math.round(damage([]) * 1.5));
     });
 
     it('describes bonuses in the summary, leaving out wasted ones', () => {
@@ -247,5 +248,228 @@ describe('bonuses in a round', () => {
         const selfHit = /** @type {any} */ ({ type: 'damage', playerKey: 'player1', attackerKey: 'player1', cause: 'blast', amount: 5, points: 0, multiplier: 1 });
         assert.deepEqual(roundSummary([selfHit, bonus('player2', 'heavy', 1)], nameOf), ['Hal won a heavy shot', 'Pat hit themself: no points']);
         assert.deepEqual(roundSummary([bonus('player1', 'health', 0, { wasted: 'destroyed' })], nameOf), ['No hits this round']);
+    });
+});
+
+/** Fire SHOT, or another shot, for player1 with special shots or double points loaded. */
+function fireWith(loaded, { balloons = [], options, shot = SHOT, turrets = {} } = {}) {
+    const { gameState, terrain } = gameWith(balloons, options);
+    Object.assign(gameState.player1, loaded);
+    for (const [key, health] of Object.entries(turrets)) gameState[key].health = health;
+    lockInAction(gameState, 'player1', shot, 100);
+    const events = resolveRound(gameState, terrain);
+    return { gameState, terrain, events, shots: events.filter(event => event.type === 'shot') };
+}
+
+describe('how often each kind appears', () => {
+    it('follows the weights', () => {
+        const random = createSeededRandom(1);
+        const counts = Object.fromEntries(BONUS_KINDS.map(kind => [kind, 0]));
+        const games = 3000;
+        for (let i = 0; i < games; i++) {
+            const { gameState, terrain } = gameWith([]);
+            gameState.bonusItems = 1;
+            updateBalloons(gameState, terrain, random);
+            counts[gameState.balloons[0].kind]++;
+        }
+        const total = Object.values(BONUS_WEIGHTS).reduce((sum, weight) => sum + weight, 0);
+        for (const kind of BONUS_KINDS) {
+            const expected = BONUS_WEIGHTS[kind] / total;
+            assert.ok(Math.abs(counts[kind] / games - expected) < 0.03, `${kind}: ${counts[kind] / games}, expected ${expected}`);
+        }
+    });
+
+    it('has nothing for a later round in the last one', () => {
+        for (let seed = 1; seed <= 60; seed++) {
+            const { gameState, terrain } = gameWith([{ x: 1000, y: 300, kind: 'cluster' }, { x: 1500, y: 300, kind: 'doublePoints' }, { x: 2000, y: 300, kind: 'teleportLeader' }]);
+            gameState.bonusItems = 5;
+            gameState.currentRound = gameState.maxRounds;
+            updateBalloons(gameState, terrain, createSeededRandom(seed));
+            assert.deepEqual(gameState.balloons.slice(0, 3).map(b => b.kind), ['smallPoints', 'smallPoints', 'smallPoints']);
+            for (const { kind } of gameState.balloons.slice(3)) assert.ok(['points', 'health', 'drain'].includes(kind), kind);
+        }
+    });
+});
+
+describe('cluster shots', () => {
+    const CLUSTER = () => ({ specialShots: ['cluster'] });
+
+    it('split in three at the top of the arc, with the main one flying as a normal shot does', () => {
+        const { shots } = fireWith(CLUSTER());
+        assert.deepEqual(shots.map(shot => shot.special), ['cluster', 'cluster', 'cluster']);
+        const [main, left, right] = shots;
+        assert.deepEqual(main.path, pathOf());
+        assert.equal(main.splitStep, 0);
+        const top = main.path.reduce((best, point, i) => (point.y < main.path[best].y ? i : best), 0);
+        for (const side of [left, right]) {
+            assert.ok(Math.abs(side.splitStep - top) <= 1);
+            assert.deepEqual(side.path[0], main.path[side.splitStep]);
+        }
+        assert.ok(Math.abs(main.endX - left.endX - CLUSTER_SPREAD) < 8, `left lands ${main.endX - left.endX} away`);
+        assert.ok(Math.abs(right.endX - main.endX - CLUSTER_SPREAD) < 8, `right lands ${right.endX - main.endX} away`);
+    });
+
+    it('split after half a second when fired level', () => {
+        const { gameState, terrain } = gameWith([]);
+        gameState.player1.specialShots = ['cluster'];
+        gameState.player1.turret.y = 300;
+        lockInAction(gameState, 'player1', { type: 'fire', angle: 0, power: 0.3 }, 100);
+        const sides = resolveRound(gameState, terrain).filter(event => event.type === 'shot').slice(1);
+        assert.equal(sides.length, 2);
+        for (const { splitStep } of sides) assert.ok(Math.abs(splitStep - 60) <= 1);
+    });
+
+    it('stay as one full-strength missile when they land before they can split', () => {
+        const options = { slots: [10, 11, 90] };
+        const shot = { type: 'fire', angle: 0, power: 1 };
+        const cluster = fireWith(CLUSTER(), { options, shot });
+        const normal = fireWith({}, { options, shot });
+        assert.equal(cluster.shots.length, 1);
+        const direct = events => events.find(event => event.cause === 'direct').amount;
+        assert.equal(direct(cluster.events), direct(normal.events));
+    });
+
+    it('make a smaller explosion for each missile, and a crater each', () => {
+        const radius = events => events.filter(event => event.type === 'explosion').map(event => event.radius);
+        const [normal] = radius(fireWith({}).events);
+        const { events } = fireWith(CLUSTER());
+        assert.equal(radius(events).length, 3);
+        assert.ok(Math.abs(radius(events)[0] - normal * CLUSTER_STRENGTH) < 1);
+        assert.equal(events.filter(event => event.type === 'terrain').length, 3);
+    });
+
+    it('can win a balloon with any of the three, and each balloon only once', () => {
+        const { shots: [main, left] } = fireWith(CLUSTER());
+        const near = left.path[left.path.length - 40];
+        const both = main.path[40];
+        const { events, gameState } = fireWith(CLUSTER(), { balloons: [near, both] });
+        const wins = events.filter(event => event.type === 'bonus');
+        assert.deepEqual(wins.map(event => event.balloonId).sort(), [1, 2]);
+        assert.equal(gameState.player1.points >= BONUS_POINTS * 2, true);
+        assert.deepEqual(events.filter(event => event.type === 'shot').flatMap(event => event.missedBalloons), []);
+    });
+
+    it('are used in the order special shots were won', () => {
+        const { gameState, terrain } = gameWith([]);
+        applyBonus(gameState, 'player1', 'heavy');
+        applyBonus(gameState, 'player1', 'cluster');
+        const used = [1, 2, 3].map(() => {
+            gameState.lockedActions = {};
+            gameState.phase = 'planning';
+            lockInAction(gameState, 'player1', SHOT, 100);
+            return resolveRound(gameState, terrain).find(event => event.type === 'shot').special;
+        });
+        assert.deepEqual(used, ['heavy', 'cluster', null]);
+    });
+});
+
+describe('double points', () => {
+    const options = { slots: [10, 11, 90] };
+    const HIT = { type: 'fire', angle: 0, power: 1 };
+
+    it('doubles the points of a hit, including for destroying them, once', () => {
+        for (const turrets of [{}, { player2: 5 }]) {
+            const normal = fireWith({}, { options, shot: HIT, turrets });
+            const double = fireWith({ doublePoints: 1 }, { options, shot: HIT, turrets });
+            assert.ok(normal.gameState.player1.points > 0);
+            assert.equal(double.gameState.player1.points, normal.gameState.player1.points * 2);
+            assert.equal(double.gameState.player1.doublePoints, 0);
+            assert.equal(double.events.filter(event => event.isDoubled).length, 1);
+            const shown = double.events.reduce((sum, event) => sum + (event.points ?? 0), 0);
+            assert.equal(shown, double.gameState.player1.points);
+        }
+    });
+
+    it('waits when a shot misses, or only hurts the player who fired it', () => {
+        assert.equal(fireWith({ doublePoints: 1 }).gameState.player1.doublePoints, 1);
+        const own = fireWith({ doublePoints: 1 }, { shot: { type: 'fire', angle: -Math.PI / 2, power: 0.2 } });
+        assert.ok(own.gameState.player1.health < 100);
+        assert.deepEqual([own.gameState.player1.doublePoints, own.gameState.player1.points], [1, 0]);
+    });
+
+    it('does not double the shot that wins it, or bonus points', () => {
+        const { gameState } = fireWith({}, { balloons: [{ ...pathOf()[80], kind: 'doublePoints' }] });
+        assert.equal(gameState.player1.doublePoints, 1);
+        const bonus = fireWith({ doublePoints: 1 }, { balloons: [{ ...pathOf()[80] }] });
+        assert.deepEqual([bonus.gameState.player1.points, bonus.gameState.player1.doublePoints], [BONUS_POINTS, 1]);
+    });
+
+    it('counts all three missiles of a cluster shot as one shot', () => {
+        const { shots: [main] } = fireWith({ specialShots: ['cluster'] });
+        const slots = [10, Math.floor(main.endX / 40), 90];
+        const loaded = doublePoints => ({ specialShots: ['cluster'], doublePoints });
+        const normal = fireWith(loaded(0), { options: { slots } }).gameState.player1;
+        const double = fireWith(loaded(1), { options: { slots } }).gameState.player1;
+        assert.ok(normal.points > 0);
+        assert.deepEqual([double.points, double.doublePoints], [normal.points * 2, 0]);
+    });
+});
+
+describe('teleportLeaders', () => {
+    const won = (points, ...winners) => {
+        const { gameState, terrain } = makeGame();
+        points.forEach((score, i) => { gameState[`player${i + 1}`].points = score; });
+        for (const winner of winners) applyBonus(gameState, winner, 'teleportLeader');
+        return { gameState, terrain };
+    };
+
+    it('moves whoever has the most points, whether human or CPU, leaving out whoever won it', () => {
+        for (const [points, winner, moved] of [[[50, 40, 30], 'player2', 'player1'], [[50, 40, 30], 'player1', 'player2'], [[0, 40, 90], 'player1', 'player3']]) {
+            const { gameState, terrain } = won(points, winner);
+            const slots = [1, 2, 3].map(i => gameState[`player${i}`].turret.slot);
+            const events = teleportLeaders(gameState, terrain, createSeededRandom(1));
+            assert.deepEqual(events.map(event => [event.playerKey, event.causedBy]), [[moved, winner]]);
+            assert.ok(!slots.includes(events[0].slot));
+            assert.equal(gameState[moved].turret.slot, events[0].slot);
+            assert.equal(gameState[moved].health, 100);
+            assert.deepEqual(gameState.leaderTeleports, []);
+        }
+    });
+
+    it('moves them at least 15 slots, either way, from anywhere in the world', () => {
+        for (const slot of [0, 7, 50, 92, 98]) {
+            const directions = new Set();
+            for (let seed = 1; seed <= 80; seed++) {
+                const { gameState, terrain } = makeGame({ slots: [30, slot, 70] });
+                gameState.player2.points = 50;
+                applyBonus(gameState, 'player1', 'teleportLeader');
+                const [event] = teleportLeaders(gameState, terrain, createSeededRandom(seed));
+                assert.ok(Math.abs(event.slot - slot) >= 15, `from ${slot} to ${event.slot}`);
+                directions.add(Math.sign(event.slot - slot));
+            }
+            assert.equal(directions.size, slot === 50 ? 2 : 1, `from ${slot}`);
+        }
+    });
+
+    it('picks one at random when several are level', () => {
+        const moved = new Set();
+        for (let seed = 1; seed <= 30; seed++) {
+            const { gameState, terrain } = won([0, 20, 20], 'player1');
+            moved.add(teleportLeaders(gameState, terrain, createSeededRandom(seed))[0].playerKey);
+        }
+        assert.deepEqual([...moved].sort(), ['player2', 'player3']);
+    });
+
+    it('still works for a winner who has been destroyed, and never moves a player who has', () => {
+        const { gameState, terrain } = won([90, 80, 10], 'player2');
+        gameState.playersAlive = [3];
+        assert.deepEqual(teleportLeaders(gameState, terrain, createSeededRandom(1)).map(event => event.playerKey), ['player3']);
+    });
+
+    it('makes a CPU that is moved find its range again', () => {
+        const { gameState, terrain } = won([0, 90, 0], 'player1');
+        const memory = { targetKey: 'player1', aimError: { angle: 1, power: 0.01 } };
+        gameState.cpuMemory = { player2: memory, player3: memory };
+        teleportLeaders(gameState, terrain, createSeededRandom(1));
+        assert.deepEqual(Object.keys(gameState.cpuMemory), ['player3']);
+    });
+
+    it('says who was teleported in the summary, instead of the bonus', () => {
+        const { gameState, terrain } = won([0, 90, 0], 'player1');
+        const nameOf = key => ({ player1: 'Pat', player2: 'Hal' }[key]);
+        const bonus = /** @type {any} */ ({ type: 'bonus', playerKey: 'player1', kind: 'teleportLeader', amount: 1, drained: [] });
+        const teleports = teleportLeaders(gameState, terrain, createSeededRandom(1));
+        assert.deepEqual(roundSummary([bonus, ...teleports], nameOf), ['Pat teleported Hal']);
+        assert.deepEqual(roundSummary([bonus], nameOf), ['Pat won teleport the leader']);
     });
 });

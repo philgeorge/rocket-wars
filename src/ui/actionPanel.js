@@ -56,17 +56,26 @@ export function createActionPanel(scene, { onFire, onTeleport }) {
     const fire = { ...buttonSize, x: fireX, fontSize: 22, text: 'FIRE', colors: FIRE_COLORS, hoverColors: FIRE_HOVER_COLORS, onClick: onFire };
     const fireButton = addPanelButton(scene, panel, fire);
     // Named after the special shot it will fire, when one is loaded
-    const heavyFireButton = addPanelButton(scene, panel, { ...fire, text: 'HEAVY' });
+    const specialButtons = {
+        heavy: addPanelButton(scene, panel, { ...fire, text: 'HEAVY' }),
+        cluster: addPanelButton(scene, panel, { ...fire, text: 'CLUSTER', fontSize: 17 })
+    };
+    const doubleBadge = scene.add.container(fireX + BUTTON_WIDTH - 2, PADDING - 4, [
+        scene.add.circle(0, 0, 14, 0xf4ead2).setStrokeStyle(2, 0x23803a),
+        scene.add.text(0, 0, '×2', { fontSize: '15px', color: '#23803a', fontStyle: 'bold' }).setOrigin(0.5)
+    ]);
+    panel.add(doubleBadge);
     const choosingText = scene.add.text((middle + width) / 2, height / 2, 'Choose a new base', { fontSize: '1rem', color: '#ffffff' }).setOrigin(0.5);
     panel.add(choosingText);
 
-    panel.showActions = ({ choosing, heavy }) => {
+    panel.showActions = ({ choosing, special, doublePoints }) => {
         for (const part of [cancelButton, choosingText]) part.setVisible(choosing);
-        fireButton.setVisible(!choosing && !heavy);
-        heavyFireButton.setVisible(!choosing && heavy);
+        fireButton.setVisible(!choosing && !special);
+        for (const [kind, button] of Object.entries(specialButtons)) button.setVisible(!choosing && kind === special);
+        doubleBadge.setVisible(!choosing && doublePoints);
         for (const part of [teleportButton, angleText.title, angleText.value, powerText.title, powerText.value]) part.setVisible(!choosing);
     };
-    panel.showActions({ choosing: false, heavy: false });
+    panel.showActions({ choosing: false, special: null, doublePoints: false });
 
     panel.updateDisplay = ({ angle, power }) => {
         angleText.value.setText(`${elevationDegrees(angle)}°`);

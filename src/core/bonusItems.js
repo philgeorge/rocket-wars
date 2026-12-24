@@ -16,14 +16,31 @@ export const BALLOON_MIN_Y = 160;
 /**
  * What a crate can hold. smallPoints is what one holds, or gives, instead of something that would be
  * no use.
- * @typedef {'health'|'points'|'drain'|'heavy'|'smallPoints'} BonusKind
+ * @typedef {'heavy'|'points'|'health'|'drain'|'cluster'|'doublePoints'|'teleportLeader'|'smallPoints'} BonusKind
  */
 
-/** The kinds a new balloon can be. @type {BonusKind[]} */
-export const BONUS_KINDS = ['health', 'points', 'drain', 'heavy'];
+/**
+ * A shot that does something different, loaded by winning it.
+ * @typedef {'heavy'|'cluster'} SpecialShot
+ */
 
-/** Kinds that are used in a later round, so are no use in the last one. @type {BonusKind[]} */
-const NEXT_ROUND_KINDS = ['heavy'];
+/**
+ * The kinds a new balloon can be, and how often each comes up compared with the others.
+ * @type {Partial<Record<BonusKind, number>>}
+ */
+export const BONUS_WEIGHTS = {
+    heavy: 4,
+    points: 4,
+    health: 2,
+    drain: 2,
+    cluster: 2,
+    doublePoints: 1,
+    teleportLeader: 1
+};
+export const BONUS_KINDS = /** @type {BonusKind[]} */ (Object.keys(BONUS_WEIGHTS));
+
+/** Kinds that do nothing until a later shot or round, so are no use in the last round. @type {BonusKind[]} */
+const NEXT_ROUND_KINDS = ['heavy', 'cluster', 'doublePoints', 'teleportLeader'];
 
 /** Health repaired, points scored, and health taken from each opponent. */
 export const BONUS_HEALTH = 25;
@@ -34,6 +51,9 @@ export const DRAIN_DAMAGE = 10;
 /** How much more a heavy shot does than a normal one: damage, explosion and crater. */
 export const HEAVY_STRENGTH = 1.5;
 
+/** What double points multiplies a shot's points by. */
+export const DOUBLE_POINTS = 2;
+
 /**
  * @typedef {{ id: number, kind: BonusKind, x: number, y: number }} Balloon
  *   x and y: the centre of the balloon, in world pixels
@@ -43,7 +63,7 @@ export const HEAVY_STRENGTH = 1.5;
  * What winning a bonus did.
  * @typedef {Object} BonusResult
  * @property {BonusKind} kind - What it gave, which is smallPoints for health won at full health
- * @property {number} amount - Health repaired, points scored, most taken from an opponent, or heavy shots loaded
+ * @property {number} amount - Health repaired, points scored, most taken from an opponent, or 1 for anything used later
  * @property {Array<{playerKey: string, amount: number}>} drained - Health taken from each opponent
  * @property {'destroyed'} [wasted] - Why it did nothing, if it didn't
  */
@@ -78,11 +98,26 @@ export function updateBalloons(gameState, terrain, random = Math.random) {
         const kinds = BONUS_KINDS.filter(kind => kind !== gone[i]?.kind && !(isLastRound && NEXT_ROUND_KINDS.includes(kind)));
         gameState.balloons.push({
             id: gameState.nextBalloonId++,
-            kind: kinds[Math.floor(random() * kinds.length)],
+            kind: pickKind(kinds, random),
             ...balloonPosition(gameState, terrain, gone, random)
         });
     }
     return lost;
+}
+
+/**
+ * Pick a kind of bonus at random, allowing for how often each should come up.
+ * @param {BonusKind[]} kinds
+ * @param {import('./random.js').RandomSource} random
+ * @returns {BonusKind}
+ */
+function pickKind(kinds, random) {
+    let roll = random() * kinds.reduce((sum, kind) => sum + (BONUS_WEIGHTS[kind] ?? 0), 0);
+    for (const kind of kinds) {
+        roll -= BONUS_WEIGHTS[kind] ?? 0;
+        if (roll < 0) return kind;
+    }
+    return kinds[kinds.length - 1];
 }
 
 /**
@@ -144,8 +179,8 @@ export function balloonsTouched(path, balloons) {
 }
 
 /**
- * Give a player a bonus. A player destroyed earlier in the round can still score points and drain
- * opponents, but health and heavy shots are too late for them.
+ * Give a player a bonus. A player destroyed earlier in the round can still score points, drain
+ * opponents and have the leader teleported, but anything for their own base or next shot is too late.
  * @param {Record<string, any>} gameState
  * @param {string} playerKey - Who won it
  * @param {BonusKind} kind
@@ -167,9 +202,17 @@ export function applyBonus(gameState, playerKey, kind) {
         for (const { playerKey: key, amount } of drained) gameState[key].health -= amount;
         return { kind, amount: Math.max(0, ...drained.map(({ amount }) => amount)), drained };
     }
+    if (kind === 'teleportLeader') {
+        gameState.leaderTeleports.push(playerKey);
+        return { kind, amount: 1, drained: [] };
+    }
     if (destroyed) return { kind, amount: 0, drained: [], wasted: 'destroyed' };
-    if (kind === 'heavy') {
-        player.heavyShots++;
+    if (kind === 'heavy' || kind === 'cluster') {
+        player.specialShots.push(kind);
+        return { kind, amount: 1, drained: [] };
+    }
+    if (kind === 'doublePoints') {
+        player.doublePoints++;
         return { kind, amount: 1, drained: [] };
     }
     if (player.health >= 100) return applyBonus(gameState, playerKey, 'smallPoints');

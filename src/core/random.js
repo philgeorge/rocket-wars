@@ -34,3 +34,14 @@ export function createSeededRandom(seed) {
 export function randomInt(random, min, max) {
     return min + Math.floor(random() * (max - min + 1));
 }
+
+/**
+ * Pick an item at random.
+ * @template T
+ * @param {T[]} items
+ * @param {RandomSource} random
+ * @returns {T}
+ */
+export function pickOne(items, random) {
+    return items[Math.floor(random() * items.length)];
+}
