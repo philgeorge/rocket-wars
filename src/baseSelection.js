@@ -62,7 +62,8 @@ export function initializeBaseSelection(scene, gameConfig) {
  * @param {Function} resolve - Promise resolve function
  */
 function startBaseSelection(scene, players, resolve) {
-    const CPU_BASE_PAUSE_MS = 700;
+    /** How long each new base is shown before the next player chooses, or the game starts, in milliseconds. */
+    const BASE_PAUSE_MS = 700;
 
     const terrain = scene.terrain;
     let currentPlayerIndex = 0;
@@ -86,19 +87,21 @@ function startBaseSelection(scene, players, resolve) {
 
         // Move to next player or complete setup
         currentPlayerIndex++;
-        if (currentPlayerIndex < players.length) {
-            showBaseSelection(currentPlayerIndex);
-        } else {
-            completeSetup();
-        }
+        scene.time.delayedCall(BASE_PAUSE_MS, () => {
+            if (currentPlayerIndex < players.length) {
+                showBaseSelection(currentPlayerIndex);
+            } else {
+                completeSetup();
+            }
+        });
     }
 
     /**
-     * A CPU chooses its base: pan the camera there, pause so the player sees it, then place it.
+     * A CPU chooses its base: pan the camera there, then place it.
      * @param {PlayerData} player
      */
     function placeCpuBase(player) {
-        /** How long the camera takes to pan to a CPU's base, and how long it then shows it, in milliseconds. */
+        /** How long the camera takes to pan to a CPU's base, in milliseconds. */
         const CPU_BASE_PAN_MS = 600;
 
         const slot = chooseBaseSlot(terrain, occupiedSlots());
@@ -110,9 +113,9 @@ function startBaseSelection(scene, players, resolve) {
         const panel = createBaseSelectionPanel(scene.ui, player, true);
         scene.cameras.main.pan(position.x, position.y, CPU_BASE_PAN_MS, 'Power2');
         scene.time.delayedCall(CPU_BASE_PAN_MS, () => {
+            // The panel stays up while the new base is shown, and goes before what comes next
+            scene.time.delayedCall(BASE_PAUSE_MS, () => panel.destroy());
             placeBase(player, slot, position);
-            // Keep the panel up a moment so the new base is seen
-            scene.time.delayedCall(CPU_BASE_PAUSE_MS, () => panel.destroy());
         });
     }
 
@@ -122,8 +125,7 @@ function startBaseSelection(scene, players, resolve) {
         info(`🎯 Starting base selection for ${player.name} (${playerIndex + 1}/${players.length})`);
 
         if (player.kind === 'cpu') {
-            // Wait a moment after the previous base appears before the CPU chooses
-            scene.time.delayedCall(currentPlayerIndex === 0 ? 0 : CPU_BASE_PAUSE_MS, () => placeCpuBase(player));
+            placeCpuBase(player);
             return;
         }
         
