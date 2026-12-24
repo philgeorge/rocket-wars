@@ -7,7 +7,7 @@ This is a feature that allows the user to move their turret to a different base,
 ## Controls
 
 - **Initiate teleport by keyboard**: Press "T" key
-- **Initiate teleport by UI button**: Click the "T" button in the environment panel
+- **Initiate teleport by UI button**: Click TELEPORT in the action panel at the bottom of the screen, and CANCEL to change your mind
 - **Cancel teleport mode**: Press "ESC" key to exit teleportation mode without moving. Player can use remaining turn time to take a shot instead.
 
 ## Behavior
@@ -27,6 +27,9 @@ This feature requires integration with multiple existing systems and should be i
 - Log T key presses for verification
 
 ### Step 2: Add teleport button to environment panel ✅
+
+The button has since moved to the action panel, next to FIRE: see [Aiming](Aiming.md).
+
 - Create interactive "T" button in the top-left environment panel using `panelFactory.js`
 - Ensure button is only clickable during active player turns (not during projectile flight or game end)
 - Button should trigger the same teleport initiation as the T key
@@ -46,7 +49,7 @@ This feature requires integration with multiple existing systems and should be i
 
 ### Step 5: Implement turret movement and turn ending ✅
 - End current player's turn when teleport is completed (similar to shooting)
-- Properly cancel base selection when teleport mode is exited via T button, T key, or ESC key (player can continue with remaining turn time)
+- Properly cancel base selection when teleport mode is exited via CANCEL, T key, or ESC key (player can continue with remaining turn time)
 - Ensure base selection highlights and UI are cleaned up when cancelling teleport mode
 - Verify turret movement integration works correctly with turn management
 
@@ -55,4 +58,4 @@ This feature requires integration with multiple existing systems and should be i
 - Handle teleport timeout (turn timer runs out) by advancing to next player without moving
 - Test interaction with projectile collisions and game end conditions
 - Verify teleport works correctly with 2, 3, and 4 player games
-- Test that "T" button in environment panel works identically to T key press
+- Test that the TELEPORT button works identically to T key press

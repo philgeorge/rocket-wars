@@ -24,14 +24,14 @@ export function createAimingInstructionsPanel(scene) {
             }
         },
         {
-            text: 'Drag your turret or line to aim,',
+            text: 'Drag your turret aim line,',
             style: {
                 fontSize: '1rem',
                 color: '#cccccc'
             }
         },
         {
-            text: 'then press FIRE.',
+            text: 'then click FIRE.',
             style: {
                 fontSize: '1rem',
                 color: '#cccccc'
@@ -45,7 +45,7 @@ export function createAimingInstructionsPanel(scene) {
             }
         },
         {
-            text: 'Keyboard: Enter then ↑,↓,←,→ keys,',
+            text: 'Keyboard: Enter to start aiming,',
             touchText: '',
             style: {
                 fontSize: '1rem',
@@ -53,7 +53,7 @@ export function createAimingInstructionsPanel(scene) {
             }
         },
         {
-            text: 'then Enter again to fire.',
+            text: '↑,↓,←,→ to adjust, Enter to fire.',
             touchText: '',
             style: {
                 fontSize: '1rem',
@@ -61,7 +61,7 @@ export function createAimingInstructionsPanel(scene) {
             }
         },
         {
-            text: 'ESC to cancel aiming.',
+            text: 'ESC to scroll with keys again.',
             touchText: '',
             style: {
                 fontSize: '1rem',
@@ -72,23 +72,15 @@ export function createAimingInstructionsPanel(scene) {
             text: ''
         },
         {
-            text: 'Click "T" button or press "T" key',
-            touchText: 'Tap "T" button',
+            text: 'Or TELEPORT to a new base instead',
             style: {
                 fontSize: '0.9rem',
                 color: '#00ff00'
             }
         },
         {
-            text: 'to teleport (instead of firing).',
-            style: {
-                fontSize: '0.9rem',
-                color: '#00ff00'
-            }
-        },
-        {
-            text: 'Click or press key again to cancel.',
-            touchText: 'Tap again to cancel.',
+            text: 'of firing. The T key also works.',
+            touchText: 'of firing.',
             style: {
                 fontSize: '0.9rem',
                 color: '#00ff00'

@@ -3,7 +3,6 @@
 
 import { getRankedPlayers } from './core/gameState.js';
 import { info } from './logger.js';
-import { updateGameUI } from './ui/updateUI.js';
 import { playResultsSequence, hideAimingInstructionsPanel } from './ui/index.js';
 
 /**
@@ -17,9 +16,6 @@ export function handleGameEnd(scene, reason, summaryMs) {
     
     // Set game ended flag for keyboard input handling
     scene.gameEnded = true;
-    
-    // Update UI (teleport button included) to reflect game end state
-    updateGameUI(scene, scene.gameState, { updateEnvironment: false, updatePlayers: false, updateTeleport: true });
     
     // Hide aiming instructions panel if it's still visible
     const ui = scene.ui;

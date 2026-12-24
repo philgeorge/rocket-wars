@@ -1,7 +1,7 @@
 // keyboardInput.js
 // Keyboard input handling for Rocket Wars
 
-import { cancelAim, isKeyboardAiming, nudgeAim, startKeyboardAim } from '../aiming.js';
+import { arrowKeysAim, cancelAim, nudgeAim, startKeyboardAim } from '../aiming.js';
 import { info, trace } from '../logger.js';
 import { getFrameScale } from '../frameTime.js';
 
@@ -130,14 +130,14 @@ export function setupKeyboardInput(scene, cameraControls, onFire) {
         }
         
         // Handle arrow key controls for keyboard aiming
-        if (isKeyboardAiming(scene) && scene.input.keyboard.enabled) {
+        if (arrowKeysAim(scene) && scene.input.keyboard.enabled) {
             handleKeyboardAiming(scene, cursors, wasd, pressCount);
         }
         
         // Handle keyboard camera movement (disabled while following projectile, when keyboard is disabled, or during keyboard aiming)
         if (scene.input.keyboard.enabled && 
             !cameraControls.isDragging() && !cameraControls.isPanning() && 
-            !isKeyboardAiming(scene) && !cameraControls.followingProjectile) {
+            !arrowKeysAim(scene) && !cameraControls.followingProjectile) {
             
             handleKeyboardCameraMovement(scene, cursors, wasd);
         }
@@ -205,7 +205,8 @@ function handleKeyboardAiming(scene, cursors, wasd, pressCount) {
     }
     
     const currentTime = scene.time.now;
-    const deltaTime = currentTime - scene.keyHoldState.lastUpdateTime;
+    // Capped, as this only runs while aiming: time since the last aim isn't time spent holding a key
+    const deltaTime = Math.min(currentTime - scene.keyHoldState.lastUpdateTime, 100);
     scene.keyHoldState.lastUpdateTime = currentTime;
     
     // Check key states and update hold times

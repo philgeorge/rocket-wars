@@ -21,8 +21,8 @@ const DRAG_THRESHOLD = 4;
 
 /**
  * @typedef {Object} AimState
- * @property {boolean} isSet - The human has aimed this round, so Enter fires, as does running out of time
- * @property {boolean} byKeyboard - The arrow keys are moving the aim (rather than the camera)
+ * @property {boolean} isSet - The human has aimed this round, with any input. The arrow keys then adjust
+ *   the aim (rather than moving the camera), and Enter fires it, as does running out of time.
  * @property {AimDrag|null} drag - The drag in progress
  * @property {Phaser.GameObjects.Graphics} line
  * @property {string} drawn - What is drawn now, to redraw only on changes
@@ -43,8 +43,8 @@ const DRAG_THRESHOLD = 4;
  * @param {Scene} scene
  */
 export function resetAim(scene) {
-    scene.aim ??= { isSet: false, byKeyboard: false, drag: null, line: scene.add.graphics(), drawn: '' };
-    Object.assign(scene.aim, { isSet: false, byKeyboard: false, drag: null });
+    scene.aim ??= { isSet: false, drag: null, line: scene.add.graphics(), drawn: '' };
+    Object.assign(scene.aim, { isSet: false, drag: null });
 }
 
 /**
@@ -82,20 +82,21 @@ function setAim(scene, turret, aim) {
 }
 
 /**
- * Called every frame: show the aiming line and panel while the human can aim, and hide them when
- * they can't.
+ * Called every frame: show the aiming line while the human can aim, and the action panel while they
+ * can fire or teleport.
  * @param {Scene} scene
  */
 export function updateAiming(scene) {
     if (!scene.aim) return;
     const { line } = scene.aim;
     const turret = aimingTurret(scene);
-    const panel = scene.ui.aimPanel;
+    const panel = scene.ui.actionPanel;
     line.setVisible(!!turret);
-    panel.setVisible(!!turret);
+    // While choosing where to teleport, the panel stays up to cancel it
+    panel.setVisible(canHumanAct(scene));
+    panel.setChoosingBase(scene.gameState.teleportMode);
     if (!turret) {
         scene.aim.drag = null;
-        scene.aim.byKeyboard = false;
         scene.aim.drawn = '';
         return;
     }
@@ -134,7 +135,6 @@ export function startAimDrag(scene, pointer) {
 
     // The camera may still be moving to the turret at the start of the round
     scene.cameras.main.panEffect.reset();
-    scene.aim.byKeyboard = false;
     scene.aim.drag = {
         pointerId: pointer.id, x: pointer.x, y: pointer.y, point,
         onTurret: distanceToLine(pressed, pivot, pivot) <= GRAB_DISTANCE, moved: false
@@ -191,23 +191,22 @@ export function endAimDrag(scene, pointer) {
 }
 
 /**
- * Start moving the aim with the arrow keys.
+ * Start aiming with the arrow keys, from wherever the aim is now.
  * @param {Scene} scene
  */
 export function startKeyboardAim(scene) {
     if (!aimingTurret(scene)) return;
     info('⌨️ Aiming with the keyboard');
-    scene.aim.byKeyboard = true;
     scene.aim.isSet = true;
 }
 
 /**
- * Whether the arrow keys are moving the aim.
+ * Whether the arrow keys adjust the aim: once it has been set by dragging or with the keyboard.
  * @param {Scene} scene
  * @returns {boolean}
  */
-export function isKeyboardAiming(scene) {
-    return !!scene.aim?.byKeyboard;
+export function arrowKeysAim(scene) {
+    return !!scene.aim?.isSet && !!aimingTurret(scene);
 }
 
 /**
@@ -227,5 +226,5 @@ export function nudgeAim(scene, degrees, power) {
  * @param {Scene} scene
  */
 export function cancelAim(scene) {
-    if (scene.aim) Object.assign(scene.aim, { isSet: false, byKeyboard: false, drag: null });
+    if (scene.aim) Object.assign(scene.aim, { isSet: false, drag: null });
 }

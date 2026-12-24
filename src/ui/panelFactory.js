@@ -210,164 +210,55 @@ export function positionPanel(panel, position, viewportWidth, viewportHeight, pa
 }
 
 /**
- * Create an interactive button for panels
+ * How a button looks, resting and with the pointer over it.
+ * @typedef {{ fill: number, stroke: number, text: string }} ButtonColors
+ */
+
+/**
+ * Add a button to a panel.
  * @param {Phaser.Scene} scene - The UI scene
  * @param {Phaser.GameObjects.Container} panel - The panel to add the button to
- * @param {Object} config - Button configuration
- * @param {number} config.x - X position within the panel
- * @param {number} config.y - Y position within the panel
- * @param {number} [config.width=24] - Button width
- * @param {number} [config.height=24] - Button height
- * @param {string} config.text - Button text
- * @param {Function} config.onClick - Click handler function
- * @param {number} [config.fontSize=14] - Font size for button text
- * @returns {Object} Button object with background, text, and control methods
+ * @param {Object} config
+ * @param {number} config.x - Position and size within the panel, in pixels
+ * @param {number} config.y
+ * @param {number} config.width
+ * @param {number} config.height
+ * @param {string} config.text
+ * @param {number} config.fontSize - In pixels
+ * @param {ButtonColors} config.colors
+ * @param {ButtonColors} config.hoverColors
+ * @param {() => void} config.onClick
+ * @returns {Phaser.GameObjects.Container} The button, to show or hide
  */
-export function addPanelButton(scene, panel, config) {
-    const {
-        x,
-        y,
-        width = 24,
-        height = 24,
-        text,
-        onClick,
-        fontSize = 14
-    } = config;
-    
-    // Fixed button styling
-    const buttonStyle = {
-        fontSize: fontSize,
-        cornerRadius: 4,
-        normal: {
-            fill: 0x004400, // darker green
-            fillAlpha: 0.9,
-            stroke: 0x006600,
-            strokeAlpha: 1.0,
-            strokeWidth: 1,
-            textColor: '#ffffff'
-        },
-        hover: {
-            fill: 0x00ff00,
-            fillAlpha: 0.9,
-            stroke: 0x00aa00,
-            strokeAlpha: 1.0,
-            strokeWidth: 2,
-            textColor: '#000000'
-        },
-        disabled: {
-            fill: 0x666666,
-            fillAlpha: 0.5,
-            stroke: 0x999999,
-            strokeAlpha: 0.5,
-            strokeWidth: 1,
-            textColor: '#999999'
-        },
-        toggleOn: {
-            fill: 0x00aa00,
-            fillAlpha: 0.7,
-            stroke: 0x00ff00,
-            strokeAlpha: 0.8,
-            strokeWidth: 1,
-            textColor: '#ffffff'
-        }
-    };
-    
-    // Button background (rounded rectangle)
-    const buttonBg = scene.add.graphics();
-    buttonBg.setPosition(x, y);
-    panel.add(buttonBg);
-    
-    // Button text
-    const buttonText = scene.add.text(x + width/2, y + height/2, text, {
-        fontSize: `${buttonStyle.fontSize}px`,
-        color: buttonStyle.normal.textColor,
-        fontStyle: 'bold'
-    });
-    buttonText.setOrigin(0.5, 0.5);
-    panel.add(buttonText);
-    
-    // Create invisible interactive zone for reliable click detection
-    const buttonZone = scene.add.zone(x + width/2, y + height/2, width, height);
-    buttonZone.setInteractive();
-    panel.add(buttonZone);
-    
-    // Button state management
-    let isDisabled = false;
-    let isToggleOn = false;
-    
-    // Button drawing function
-    const drawButton = (isHovered = false, disabled = false, toggleOn = false) => {
-        buttonBg.clear();
-        
-        let stateStyle;
-        if (disabled) {
-            stateStyle = buttonStyle.disabled;
-        } else if (toggleOn) {
-            stateStyle = buttonStyle.toggleOn;
-        } else if (isHovered) {
-            stateStyle = buttonStyle.hover;
-        } else {
-            stateStyle = buttonStyle.normal;
-        }
+export function addPanelButton(scene, panel, { x, y, width, height, text, fontSize, colors, hoverColors, onClick }) {
+    const background = scene.add.graphics();
+    const label = scene.add.text(width / 2, height / 2, text, { fontSize: `${fontSize}px`, fontStyle: 'bold' }).setOrigin(0.5);
+    // An invisible zone makes the whole button reliably clickable
+    const zone = scene.add.zone(width / 2, height / 2, width, height).setInteractive();
 
-        // Draw button background
-        buttonBg.fillStyle(stateStyle.fill, stateStyle.fillAlpha);
-        buttonBg.lineStyle(stateStyle.strokeWidth, stateStyle.stroke, stateStyle.strokeAlpha);
-        buttonBg.fillRoundedRect(0, 0, width, height, buttonStyle.cornerRadius);
-        buttonBg.strokeRoundedRect(0, 0, width, height, buttonStyle.cornerRadius);
-        
-        // Update text color
-        buttonText.setColor(stateStyle.textColor);
+    /** @param {ButtonColors} style */
+    const draw = style => {
+        background.clear();
+        background.fillStyle(style.fill, 1);
+        background.lineStyle(1, style.stroke, 1);
+        background.fillRoundedRect(0, 0, width, height, 4);
+        background.strokeRoundedRect(0, 0, width, height, 4);
+        label.setColor(style.text);
     };
-    
-    // Initial button draw
-    drawButton();
-    
-    // Button interaction handlers
-    buttonZone.on('pointerover', () => {
-        if (!isDisabled) {
-            drawButton(true, false, isToggleOn);
-        }
+    draw(colors);
+
+    zone.on('pointerover', () => draw(hoverColors));
+    zone.on('pointerout', () => draw(colors));
+    zone.on('pointerdown', (pointer, localX, localY, event) => {
+        // Stop the click here, so it doesn't reach the rest of the UI or the game underneath
+        event.stopPropagation();
+        scene.input.stopPropagation();
+        onClick();
     });
-    
-    buttonZone.on('pointerout', () => {
-        drawButton(false, isDisabled, isToggleOn);
-    });
-    
-    buttonZone.on('pointerdown', (pointer, localX, localY, event) => {
-        if (!isDisabled && onClick) {
-            // Stop the click here, so it doesn't reach the rest of the UI or the game underneath
-            event.stopPropagation();
-            scene.input.stopPropagation();
-            onClick();
-        }
-    });
-    
-    // Return button object with control methods
-    return {
-        background: buttonBg,
-        text: buttonText,
-        zone: buttonZone,
-        draw: (isHovered = false, disabled = false, toggleOn = false) => {
-            // Update internal state
-            isToggleOn = toggleOn;
-            // Call the draw function
-            drawButton(isHovered, disabled, toggleOn);
-        },
-        setDisabled: (disabled) => {
-            isDisabled = disabled;
-            drawButton(false, disabled, isToggleOn);
-        },
-        setEnabled: (enabled) => {
-            isDisabled = !enabled;
-            drawButton(false, !enabled, isToggleOn);
-        },
-        destroy: () => {
-            buttonBg.destroy();
-            buttonText.destroy();
-            buttonZone.destroy();
-        }
-    };
+
+    const button = scene.add.container(x, y, [background, label, zone]);
+    panel.add(button);
+    return button;
 }
 
 /**

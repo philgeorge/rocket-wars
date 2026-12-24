@@ -68,9 +68,7 @@ declare global {
   interface EnvironmentPanel extends Phaser.GameObjects.Container {
     updateDisplay: (gameState: GameState, now?: number, shownRound?: number | null) => void;
     updateTimer: (gameState: GameState, now?: number) => void;
-    updateTeleportButton: (enabled: boolean, choosing: boolean) => void;
     textElements: any;
-    teleportButton: any;
   }
   
   interface PlayerStatsPanel extends Phaser.GameObjects.Container {
@@ -108,17 +106,17 @@ declare global {
     updateHealthDisplay(healthPercent: number): void;
   }
   
-  interface AimPanel extends Phaser.GameObjects.Container {
+  interface ActionPanel extends Phaser.GameObjects.Container {
+    setChoosingBase: (choosing: boolean) => void;
     updateDisplay: (aim: import('./src/core/aim.js').Aim) => void;
     updateSize: (width: number, height: number) => void;
-    fireButton: any;
   }
 
   // The scene the panels are drawn in
   interface UiScene extends Phaser.Scene {
     environmentPanel?: EnvironmentPanel;
     playerStatsPanel?: PlayerStatsPanel;
-    aimPanel?: AimPanel;
+    actionPanel?: ActionPanel;
     aimingInstructionsPanel?: Phaser.GameObjects.Container;
   }
 

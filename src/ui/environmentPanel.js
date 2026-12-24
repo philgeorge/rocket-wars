@@ -1,7 +1,7 @@
 // environmentPanel.js
-// Environment panel showing round, wind, gravity, a planning timer bar and the teleport button
+// Environment panel showing round, wind, gravity and a planning timer bar
 
-import { createBasePanel, addPanelText, addPanelButton, positionPanel } from './panelFactory.js';
+import { createBasePanel, addPanelText, positionPanel } from './panelFactory.js';
 import { planningTimeRemaining } from '../core/rounds.js';
 import { keepPlaced } from './uiScene.js';
 
@@ -9,10 +9,9 @@ import { keepPlaced } from './uiScene.js';
  * Create a floating environment panel showing wind and gravity
  * @param {Phaser.Scene} scene - The UI scene
  * @param {Object} gameState - Game state object containing wind and gravity data
- * @param {() => void} onTeleport - Called when the teleport button is pressed, to start or cancel choosing
  * @returns {EnvironmentPanel}
  */
-export function createEnvironmentPanel(scene, gameState, onTeleport) {
+export function createEnvironmentPanel(scene, gameState) {
     // Create base panel
     const panel = createBasePanel(scene);
     
@@ -49,11 +48,8 @@ export function createEnvironmentPanel(scene, gameState, onTeleport) {
     const PADDING = 8;
     /** Spacing between text lines, in pixels. */
     const LINE_HEIGHT = 18;
-    /** Size of the square teleport button, in pixels. */
-    const BUTTON_SIZE = 24;
-    /** Space between the timer bar and the teleport button, in pixels. */
-    const BUTTON_GAP = 6;
-    /** Height of the timer bar, in pixels: its bottom lines up with the teleport button's. */
+    /** Space above the timer bar, and its height, in pixels. */
+    const TIMER_BAR_GAP = 3;
     const TIMER_BAR_HEIGHT = 19;
 
     // Add text elements, then size the panel ourselves to fit the timer row underneath
@@ -64,11 +60,8 @@ export function createEnvironmentPanel(scene, gameState, onTeleport) {
         minWidth: 0
     });
     const contentWidth = Math.max(...Object.values(textElements).map(text => text.width));
-    const rowY = PADDING + textItems.length * LINE_HEIGHT;
-
-    // The timer bar and teleport button together are no wider than the gravity line
-    const timerBarWidth = textElements.gravity.width - BUTTON_GAP - BUTTON_SIZE;
-    const timerBarY = rowY + BUTTON_SIZE - TIMER_BAR_HEIGHT;
+    const timerBarWidth = textElements.gravity.width;
+    const timerBarY = PADDING + textItems.length * LINE_HEIGHT + TIMER_BAR_GAP;
     const timerBar = scene.add.graphics();
     const timerLabel = scene.add.text(PADDING + timerBarWidth / 2, timerBarY + TIMER_BAR_HEIGHT / 2, '', {
         fontSize: '13px',
@@ -79,16 +72,7 @@ export function createEnvironmentPanel(scene, gameState, onTeleport) {
         strokeThickness: 3
     }).setOrigin(0.5, 0.5);
     panel.add([timerBar, timerLabel]);
-    /** @type {any} */ (panel).updateSize(contentWidth + PADDING * 2, rowY + BUTTON_SIZE + PADDING);
-
-    const teleportButton = addPanelButton(scene, panel, {
-        x: PADDING + timerBarWidth + BUTTON_GAP,
-        y: rowY,
-        width: BUTTON_SIZE,
-        height: BUTTON_SIZE,
-        text: 'T',
-        onClick: onTeleport
-    });
+    /** @type {any} */ (panel).updateSize(contentWidth + PADDING * 2, timerBarY + TIMER_BAR_HEIGHT + PADDING);
 
     /**
      * Draw the timer bar: a dark track filled from the left in the given colour.
@@ -111,9 +95,6 @@ export function createEnvironmentPanel(scene, gameState, onTeleport) {
     }
     drawTimerBar(0, 0x888888);
 
-    // Store button reference
-    /** @type {any} */ (panel).teleportButton = teleportButton;
-    
     // Store text elements reference
     /** @type {any} */ (panel).textElements = textElements;
     
@@ -188,17 +169,6 @@ export function createEnvironmentPanel(scene, gameState, onTeleport) {
             }
         }
         self.lastValues.timerState = state;
-    };
-
-    /**
-     * Update the teleport button.
-     * @param {boolean} enabled - Whether it can be pressed
-     * @param {boolean} choosing - Whether the player is choosing where to teleport to
-     */
-    /** @type {any} */ (panel).updateTeleportButton = function(enabled, choosing) {
-        const button = /** @type {any} */ (this).teleportButton;
-        button.setDisabled(!enabled);
-        button.draw(false, !enabled, choosing);
     };
 
     keepPlaced(scene, panel, (width, height) => positionPanel(panel, 'top-left', width, height, 10));

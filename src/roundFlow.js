@@ -96,7 +96,7 @@ export function updateRoundFlow(scene) {
     const now = scene.time.now;
     const lockedCpus = lockInDueCpus(gameState, now);
     for (const key of lockedCpus) logLockIn(scene, key);
-    if (lockedCpus.length > 0) updateGameUI(scene, gameState, { updateEnvironment: false, updateTeleport: false });
+    if (lockedCpus.length > 0) updateGameUI(scene, gameState, { updateEnvironment: false });
 
     const reason = shouldStartResolution(gameState, now);
     if (!reason) return;
@@ -158,7 +158,6 @@ export function enterTeleportMode(scene) {
         return false;
     }
     gameState.teleportMode = true;
-    updateGameUI(scene, gameState, { updateEnvironment: false, updatePlayers: false });
     info('🔄 Choosing a teleport destination');
 
     initializeTeleportBaseSelection(scene, gameState)
@@ -180,12 +179,11 @@ export function exitTeleportMode(scene) {
     if (!gameState?.teleportMode) return false;
     gameState.teleportMode = false;
     scene.activeBaseSelectionCleanup?.();
-    updateGameUI(scene, gameState, { updateEnvironment: false, updatePlayers: false });
     return true;
 }
 
 /**
- * The teleport button was pressed: start choosing a destination, or stop if already choosing.
+ * The teleport or cancel button was pressed: start choosing a destination, or stop.
  * @param {Scene} scene
  */
 export function toggleTeleportMode(scene) {

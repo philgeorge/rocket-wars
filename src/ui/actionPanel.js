@@ -1,47 +1,73 @@
-// aimPanel.js
-// The aim while planning, with the button that fires it, at the bottom of the screen.
+// actionPanel.js
+// What the player can do while planning, at the bottom of the screen: teleport, or fire the aim it
+// shows. While they choose where to teleport to, it offers to cancel instead.
 
 import { addPanelButton, createBasePanel } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
 import { elevationDegrees } from '../core/aim.js';
 
+/** Firing is the main action, so it stands out: the same red as the timer bar's "FIRING!". */
+const FIRE_COLORS = { fill: 0xcc0000, stroke: 0xff6666, text: '#ffffff' };
+const FIRE_HOVER_COLORS = { fill: 0xee2222, stroke: 0xff9999, text: '#ffffff' };
+const QUIET_COLORS = { fill: 0x333333, stroke: 0x777777, text: '#dddddd' };
+const QUIET_HOVER_COLORS = { fill: 0x555555, stroke: 0xaaaaaa, text: '#ffffff' };
+
 /**
- * Create the aim panel, hidden until the player can aim.
+ * Create the action panel, hidden until the player can act.
  * @param {Phaser.Scene} scene - The UI scene
- * @param {() => void} onFire - Called when the fire button is pressed
- * @returns {AimPanel}
+ * @param {{ onFire: () => void, onTeleport: () => void }} callbacks - Called when a button is
+ *   pressed. onTeleport is for both TELEPORT and CANCEL.
+ * @returns {ActionPanel}
  */
-export function createAimPanel(scene, onFire) {
-    /** Sizes in pixels. The button is big enough for a thumb. */
-    const COLUMN_WIDTH = 66;
+export function createActionPanel(scene, { onFire, onTeleport }) {
+    /** Sizes in pixels. The buttons are big enough for a thumb, and it all fits across a phone. */
+    const PADDING = 8;
     const BUTTON_WIDTH = 84;
     const BUTTON_HEIGHT = 44;
-    const PADDING = 8;
+    const COLUMN_WIDTH = 64;
 
-    const panel = /** @type {AimPanel} */ (/** @type {any} */ (createBasePanel(scene)));
-    const width = PADDING * 2 + COLUMN_WIDTH * 2 + BUTTON_WIDTH;
+    const panel = /** @type {ActionPanel} */ (/** @type {any} */ (createBasePanel(scene)));
+    const middle = PADDING + BUTTON_WIDTH;
+    const fireX = middle + COLUMN_WIDTH * 2;
+    const width = fireX + BUTTON_WIDTH + PADDING;
     const height = PADDING * 2 + BUTTON_HEIGHT;
     panel.updateSize(width, height);
 
+    // Clicks on the panel stop there, so a near miss doesn't choose the base behind it
+    const backdrop = scene.add.zone(width / 2, height / 2, width, height).setInteractive();
+    backdrop.on('pointerdown', () => scene.input.stopPropagation());
+    panel.add(backdrop);
+
     /** A small label with its value under it. @param {string} label @param {number} column */
     const addValue = (label, column) => {
-        const x = PADDING + COLUMN_WIDTH * (column + 0.5) - 4;
+        const x = middle + COLUMN_WIDTH * (column + 0.5);
         const title = scene.add.text(x, PADDING + 2, label, { fontSize: '0.75rem', color: '#aaaaaa' }).setOrigin(0.5, 0);
         const value = scene.add.text(x, PADDING + BUTTON_HEIGHT, '', { fontSize: '1.3rem', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5, 1);
         panel.add([title, value]);
-        return value;
+        return { title, value };
     };
     const angleText = addValue('ANGLE', 0);
     const powerText = addValue('POWER', 1);
 
-    panel.fireButton = addPanelButton(scene, panel, {
-        x: PADDING + COLUMN_WIDTH * 2, y: PADDING, width: BUTTON_WIDTH, height: BUTTON_HEIGHT,
-        text: 'FIRE', fontSize: 22, onClick: onFire
+    const buttonSize = { y: PADDING, width: BUTTON_WIDTH, height: BUTTON_HEIGHT };
+    const quiet = { ...buttonSize, x: PADDING, fontSize: 14, colors: QUIET_COLORS, hoverColors: QUIET_HOVER_COLORS, onClick: onTeleport };
+    const teleportButton = addPanelButton(scene, panel, { ...quiet, text: 'TELEPORT' });
+    const cancelButton = addPanelButton(scene, panel, { ...quiet, text: 'CANCEL' });
+    const fireButton = addPanelButton(scene, panel, {
+        ...buttonSize, x: fireX, fontSize: 22, text: 'FIRE', colors: FIRE_COLORS, hoverColors: FIRE_HOVER_COLORS, onClick: onFire
     });
+    const choosingText = scene.add.text((middle + width) / 2, height / 2, 'Choose a new base', { fontSize: '1rem', color: '#ffffff' }).setOrigin(0.5);
+    panel.add(choosingText);
+
+    panel.setChoosingBase = choosing => {
+        for (const part of [cancelButton, choosingText]) part.setVisible(choosing);
+        for (const part of [teleportButton, fireButton, angleText.title, angleText.value, powerText.title, powerText.value]) part.setVisible(!choosing);
+    };
+    panel.setChoosingBase(false);
 
     panel.updateDisplay = ({ angle, power }) => {
-        angleText.setText(`${elevationDegrees(angle)}°`);
-        powerText.setText(`${Math.round(power * 100)}%`);
+        angleText.value.setText(`${elevationDegrees(angle)}°`);
+        powerText.value.setText(`${Math.round(power * 100)}%`);
     };
 
     keepPlaced(scene, panel, (screenWidth, screenHeight) => {

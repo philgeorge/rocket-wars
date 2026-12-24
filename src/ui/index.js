@@ -13,4 +13,4 @@ export {
     showAimingInstructionsIfNeeded
 } from './aimingInstructionsPanel.js';
 export { launchUiScene, uiSceneConfig } from './uiScene.js';
-export { createAimPanel } from './aimPanel.js';
+export { createActionPanel } from './actionPanel.js';

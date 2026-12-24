@@ -472,7 +472,7 @@ function playEffects(playback, effects) {
 function showHealth(scene, playerKey, health) {
     if (scene.shownHealth) scene.shownHealth[playerKey] = health;
     turretOf(scene, playerKey)?.updateHealthDisplay?.(health);
-    updateGameUI(scene, scene.gameState, { updateEnvironment: false, updateTeleport: false });
+    updateGameUI(scene, scene.gameState, { updateEnvironment: false });
 }
 
 /**
@@ -484,7 +484,7 @@ function showHealth(scene, playerKey, health) {
 function showPoints(scene, playerKey, points) {
     if (!scene.shownPoints || points === 0) return;
     scene.shownPoints[playerKey] += points;
-    updateGameUI(scene, scene.gameState, { updateEnvironment: false, updateTeleport: false });
+    updateGameUI(scene, scene.gameState, { updateEnvironment: false });
 }
 
 /**

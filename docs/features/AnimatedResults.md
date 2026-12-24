@@ -23,7 +23,7 @@ A key press or tap jumps to the finished results, but only from about 2 seconds 
 - **Rules:** nothing here decides anything. Final points and order come from `getRankedPlayers`, and the animation ends by setting exactly those values.
 - **Phones:** the finished panel needs room for a position, an icon, the longest name and three-digit points within 375px. The bonus figures are gone by then, so they can use the space the icons take later.
 - **Resizing:** if the window changes size part way through, the sequence carries on in the middle of the new size.
-- **Environment panel:** stays where it is. Its teleport button is already disabled.
+- **Environment panel:** stays where it is.
 
 ## How it works
 

@@ -15,7 +15,7 @@ export const uiSceneConfig = {
     /** @this {Phaser.Scene} */
     create() {
         // Let the game scene see the pointer even over a button. Otherwise dragging the map or an
-        // aim across the teleport button would freeze, and letting go there would be missed.
+        // aim across a button would freeze, and letting go there would be missed.
         // Clicks the UI has dealt with are stopped with input.stopPropagation() instead.
         this.input.setGlobalTopOnly(false);
 
