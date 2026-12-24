@@ -1,6 +1,6 @@
 # Bonus Items
 
-Status: stages 1 and 2 are built, with stage 2 ready to play-test and tune. Stage 3 is planned. See the [feature index](../Features.md).
+Status: stages 1 and 2 are built and live, with stage 2 being play-tested. Stage 3 is planned. See the [feature index](../Features.md).
 
 Crates hang from balloons in the sky. A shot that touches one on its way past wins what's inside, then carries on along the same path. This replaces two earlier ideas, landscape power-ups and special weapons, as a better weapon is just one kind of bonus.
 
@@ -119,7 +119,7 @@ Each kind has a weight, set in one table in `src/core/bonusItems.js` so it is ea
 |---|---|
 | Heavy shot, points | 4 |
 | Health, drain opponents, cluster shot (and free teleport in stage 3) | 2 |
-| Double points, teleport the leader | 1 |
+| Double points (replaced by two shots in stage 3), teleport the leader | 1 |
 
 How likely a game is to show at least one balloon of a kind depends mostly on its length, as only balloons that are won or lost get replaced. From simulated games of 4 CPU players with 3 balloons, so these are approximate:
 
@@ -162,6 +162,8 @@ How likely a game is to show at least one balloon of a kind depends mostly on it
 
 ### 4. Double points
 
+To be replaced by two shots in stage 3, and in the game until then.
+
 - The next shot that damages an opponent scores double, including any points for destroying them. Misses don't use it up.
 - It works with any kind of shot. The action panel shows "×2" while it is waiting.
 
@@ -183,12 +185,40 @@ How likely a game is to show at least one balloon of a kind depends mostly on it
 - **Moving an opponent of your choice:** replaced by teleport the leader, which needs no choosing and helps close up a game.
 - **Doubling the planning time:** planning ends when the human fires, and it does nothing for CPU players.
 
-## Stage 3: free teleport
+## Stage 3: more than one action in a round
 
-On its own because it is the largest: a round's action has to hold a move and a shot, and aiming has to work from a base the player hasn't moved to yet.
+Two bonuses that let a player do more in one round: two shots, then free teleport. Both need the same groundwork, so it comes first.
+
+### 1. A list of actions for each player
+
+- A round holds one locked-in action per player now (`lockedActions`), and locking it in ends their planning. It becomes a list, in the order the player chose them, and planning ends when they have no actions left.
+- Each shot keeps the place it was aimed from, so moving afterwards doesn't change it.
+- The order of play stays the same: every teleport first, then every shot in the order it was locked in.
+
+### 2. Two shots
+
+- **Replaces double points**, in one change. Two shots gives the player something to decide, where double points only waits for their next hit, and the payoff is easier to see. Swapping them also keeps the number of kinds down, so the others don't get rarer.
+- **Takes over the ×2 icon**, and the ×2 badge on the FIRE button, where it now means "fire twice". The message when won is "Two shots loaded".
+- Loads for the next round. The player aims and fires, then aims and fires again, and both shots play out in the replay.
+- **Both are planned without seeing where the first one lands**, unlike firing in two rounds. That makes it good for two different targets, for a target and a balloon, or for covering a doubtful aim with two attempts.
+- After the first shot, its aim stays on screen as a faint line and the aim carries over, so a small adjustment is quick. The button says which shot is next, such as "FIRE 1 OF 2", over two lines.
+- Each shot takes its own place in the firing order, so somebody else's shot can land between them.
+- If time runs out after the first shot, the second fires with the aim showing, as long as the player has changed it since. Otherwise only the first is fired.
+- **Use it or lose it:** firing the first shot uses up the bonus, so a second shot that isn't fired doesn't carry over to the next round.
+- **With other bonuses:** each shot uses the next special shot loaded, so a heavy and a cluster can both go in one round.
+- A round where the player doesn't fire at all, because they teleport or run out of time, keeps the two shots for a later round, as with other special shots.
+- CPU players can win it, but never use it.
+- **How often:** weight 1, taking double points' place. Two full shots can do twice the damage of one, more than a heavy shot's 1.5 times.
+- **Replay length:** each one adds a shot to the replay, so check that it doesn't drag.
+- It changes to a small star in the last round.
+
+### 3. Free teleport
 
 - The TELEPORT button says FREE TELEPORT, over two lines. Using it doesn't end the player's planning: they choose a new base, then aim and fire from there in the same round.
 - As with other teleports, the move happens before any shots. Consider if it's possible to allow "FIRE" and "TELEPORT" in either order within the planning time?
+  - It is, once each shot keeps the place it was aimed from. A player who fires and then teleports has moved by the time any shots land, and their own shot still leaves from the old base. The replay needs to make that clear, for example by showing a faint base where the shot launches.
 - If someone else takes the selected spot first, the landscape should be updated immediately and the player can choose another spot. This should only be an issue in future multiplayer online games since CPU players never teleport.
+  - **To decide then:** showing a spot as taken while others are still planning also tells them where to aim. It could be marked as taken only when somebody tries to choose it.
+- With two shots as well, the player can move and fire twice in one round.
 - CPU players can win it, but never use it.
 - It changes to a small star in the last round, like the other bonuses for a later round.

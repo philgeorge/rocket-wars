@@ -12,7 +12,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
-| [Bonus items, stage 3](features/BonusItems.md) | A free teleport: move, then still fire in the same round. |
+| [Bonus items, stage 3](features/BonusItems.md) | More than one action in a round: two shots, replacing double points, and a free teleport that still lets you fire. |
 | Sound effects | Optional launch and explosion sounds, with a mute button. |
 
 ## Future
