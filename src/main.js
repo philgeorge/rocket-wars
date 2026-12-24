@@ -2,9 +2,10 @@
 // Entry point for Rocket Wars game logic
 
 import { setupLandscape, updateLandscape } from './landscape.js';
-import { createEnvironmentPanel, createPlayerStatsPanel, createAimingInstructionsPanel, showAimingInstructionsIfNeeded, launchUiScene, uiSceneConfig } from './ui/index.js';
+import { createEnvironmentPanel, createPlayerStatsPanel, createAimingInstructionsPanel, showAimingInstructionsIfNeeded, createAimPanel, launchUiScene, uiSceneConfig } from './ui/index.js';
 import { createGameState } from './core/gameState.js';
-import { startRounds, updateRoundFlow, lockInHumanShot, enterTeleportMode, exitTeleportMode, isTeleportMode, toggleTeleportMode } from './roundFlow.js';
+import { updateAiming } from './aiming.js';
+import { startRounds, updateRoundFlow, fireAim, enterTeleportMode, exitTeleportMode, isTeleportMode, toggleTeleportMode } from './roundFlow.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { initializeGameSetup, showFormHideGame } from './gameSetup.js';
 import { setSky } from './sky.js';
@@ -158,17 +159,6 @@ function preload() {
 }
 
 /**
- * The human fired: lock in the shot for this round. It flies during the resolution.
- * @param {Scene} scene - The Phaser scene
- * @param {any} turret - The turret that fired
- * @param {{angle: number, power: number}} shootData - Angle (radians) and power
- */
-function shootFromTurret(scene, turret, shootData) {
-    trace(`🔒 ${turret.team} fired: locking in angle ${shootData.angle.toFixed(2)}, power ${shootData.power.toFixed(2)}`);
-    lockInHumanShot(scene, shootData);
-}
-
-/**
  * Create the game scene
  * @this {Scene}
  */
@@ -204,9 +194,7 @@ function create() {
     setupLandscape(this, WORLD_WIDTH, WORLD_HEIGHT);
 
     // Set up camera controls and input BEFORE player setup so scrolling works during setup
-    this.cameraControls = setupCameraAndInput(this, (turret, shootData) => {
-        shootFromTurret(this, turret, shootData);
-    });
+    this.cameraControls = setupCameraAndInput(this, () => fireAim(this));
 
     // Start base selection stage instead of immediately placing turrets
     info('🎮 Starting base selection stage...');
@@ -221,7 +209,6 @@ function create() {
 
         // Store turrets for access in input handlers
         this.turrets = turrets;
-        this.currentPlayerTurret = null;
 
         // Store player data on scene for game-wide access
         /** @type {any} */ (this).playerData = playerData;
@@ -250,6 +237,8 @@ function create() {
         const ui = this.ui;
         ui.environmentPanel = createEnvironmentPanel(ui, this.gameState, () => toggleTeleportMode(this));
         ui.playerStatsPanel = createPlayerStatsPanel(ui, this.gameState, playerData, ui.environmentPanel);
+
+        ui.aimPanel = createAimPanel(ui, () => fireAim(this));
 
         // Create aiming instructions panel (initially hidden)
         ui.aimingInstructionsPanel = createAimingInstructionsPanel(ui);
@@ -284,6 +273,9 @@ function update(time, delta) {
 
     // Lock in CPUs and start the resolution when planning is over
     updateRoundFlow(this);
+
+    // Show the aim while the human can move it
+    updateAiming(this);
 
     // Planning countdown
     if (this.ui?.environmentPanel && this.gameState) {

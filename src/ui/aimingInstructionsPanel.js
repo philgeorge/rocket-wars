@@ -24,7 +24,21 @@ export function createAimingInstructionsPanel(scene) {
             }
         },
         {
-            text: 'Click, drag, then release to fire.',
+            text: 'Drag your turret or line to aim,',
+            style: {
+                fontSize: '1rem',
+                color: '#cccccc'
+            }
+        },
+        {
+            text: 'then press FIRE.',
+            style: {
+                fontSize: '1rem',
+                color: '#cccccc'
+            }
+        },
+        {
+            text: 'Click turret to repeat last aim.',
             style: {
                 fontSize: '1rem',
                 color: '#cccccc'
@@ -48,6 +62,7 @@ export function createAimingInstructionsPanel(scene) {
         },
         {
             text: 'ESC to cancel aiming.',
+            touchText: '',
             style: {
                 fontSize: '1rem',
                 color: '#cccccc'

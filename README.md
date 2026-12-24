@@ -21,12 +21,12 @@ A browser-based artillery game where players fire rockets at each other's bases.
 ### Game Controls
 
 - **Desktop**: 
-  - Click turrets to aim
-  - Drag to move camera
+  - Drag your turret or its aiming line to aim, then press FIRE
+  - Drag anywhere else to move camera
   - Arrow keys or WASD for camera movement
 - **Mobile**: 
-  - Tap turrets to aim
-  - Single finger drag for camera
+  - Drag your turret or its aiming line to aim, then tap FIRE
+  - Single finger drag anywhere else for camera
   - Two-finger pan for camera movement
 
 ## Development

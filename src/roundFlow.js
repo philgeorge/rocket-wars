@@ -17,6 +17,7 @@ import { playResolution } from './resolutionPlayback.js';
 import { handleGameEnd } from './gameLifecycle.js';
 import { setGround } from './landscape.js';
 import { canHumanAct, humanTurret } from './humanPlayer.js';
+import { resetAim } from './aiming.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { BANNER_FADE_MS, showBanner } from './ui/banner.js';
 import { info, trace, warn } from './logger.js';
@@ -72,6 +73,7 @@ export function startRounds(scene) {
 function beginPlanning(scene) {
     const gameState = scene.gameState;
     scene.shownRound = null;
+    resetAim(scene);
     startRound(gameState, scene.time.now, Math.random, scene.terrain);
     info(`TLM ROUND_START r=${gameState.currentRound} wind=${gameState.wind.current} limit=${gameState.planningTimeLimit}s alive=${gameState.playersAlive.length}`);
     for (const [key, plan] of Object.entries(gameState.cpuPlans)) {
@@ -97,7 +99,12 @@ export function updateRoundFlow(scene) {
     if (lockedCpus.length > 0) updateGameUI(scene, gameState, { updateEnvironment: false, updateTeleport: false });
 
     const reason = shouldStartResolution(gameState, now);
-    if (reason) beginResolution(scene, reason);
+    if (!reason) return;
+    // Out of time: fire the human's aim if they set one, at the last possible moment
+    if (reason === 'timeout' && scene.aim.isSet && !gameState.teleportMode) {
+        fireAim(scene, gameState.planningStartTime + gameState.planningTimeLimit * 1000 - 1);
+    }
+    beginResolution(scene, reason);
 }
 
 /**
@@ -122,24 +129,21 @@ function logLockIn(scene, playerKey) {
 }
 
 /**
- * The human fired: lock in the shot. Nothing launches until the resolution.
+ * Fire the human's aim: lock in the shot. Nothing launches until the resolution.
  * @param {Scene} scene
- * @param {{angle: number, power: number}} shootData
- * @returns {boolean} True if the shot was locked in
+ * @param {number} [now] - Clock time to lock it in at
  */
-export function lockInHumanShot(scene, shootData) {
+export function fireAim(scene, now = scene.time.now) {
     const gameState = scene.gameState;
-    const key = humanPlayerKey(gameState);
-    if (!key || !lockInAction(gameState, key, { type: 'fire', angle: shootData.angle, power: shootData.power }, scene.time.now)) {
-        warn('🚫 Shot not locked in: the human cannot act now');
-        return false;
-    }
-    logLockIn(scene, key);
-    // Shown as a ghost line next time the human aims
     const turret = humanTurret(scene);
-    if (turret) turret.lastShot = { angle: shootData.angle, power: shootData.power };
+    if (!turret || gameState.teleportMode || !lockInAction(gameState, turret.team, { type: 'fire', ...turret.aim }, now)) {
+        warn('🚫 Shot not locked in: the human cannot act now');
+        return;
+    }
+    // Pressing the turret goes back to this
+    turret.lastShot = { ...turret.aim };
+    logLockIn(scene, turret.team);
     updateGameUI(scene, gameState);
-    return true;
 }
 
 /**
@@ -149,7 +153,7 @@ export function lockInHumanShot(scene, shootData) {
  */
 export function enterTeleportMode(scene) {
     const gameState = scene.gameState;
-    if (gameState.teleportMode || scene.currentPlayerTurret || !canHumanAct(scene)) {
+    if (gameState.teleportMode || !canHumanAct(scene)) {
         warn('🚫 Cannot enter teleport mode now');
         return false;
     }
@@ -224,20 +228,6 @@ function lockInHumanTeleport(scene, slot) {
 }
 
 /**
- * Stop whatever the human was doing when planning ends: aiming or choosing a teleport.
- * @param {Scene} scene
- */
-function stopHumanPlanning(scene) {
-    exitTeleportMode(scene);
-    const turret = scene.currentPlayerTurret;
-    if (turret) {
-        if (turret.isAiming) turret.stopAiming();
-        turret.hideTooltip?.();
-        scene.currentPlayerTurret = null;
-    }
-}
-
-/**
  * Planning is over: work out the round and play it back.
  * @param {Scene} scene
  * @param {'human_locked'|'timeout'} reason
@@ -247,7 +237,7 @@ function beginResolution(scene, reason) {
     const RESOLUTION_START_DELAY_MS = 600;
 
     const gameState = scene.gameState;
-    stopHumanPlanning(scene);
+    exitTeleportMode(scene);
     setSky(scene, 'playback');
     const resolveTime = planningSeconds(scene);
     const roundStart = gameState.planningStartTime;

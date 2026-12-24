@@ -93,37 +93,9 @@ declare global {
     barrel: Phaser.GameObjects.Graphics;
     team: string;
     
-    // Aiming state properties
-    isAiming: boolean;
-    aimingLine: Phaser.GameObjects.Graphics | null;
-    currentPower: number;
-    aimTooltip: (Phaser.GameObjects.Container & { text?: Phaser.GameObjects.Text }) | null;
-    tooltipTimer: Phaser.Time.TimerEvent | null;
-    // The last shot locked in (angle in radians), shown as a ghost line while aiming
-    lastShot: { angle: number; power: number } | null;
-    ghostLine: Phaser.GameObjects.Graphics | null;
-    // Added to the pointer while drag aiming, so the aim starts from the previous one
-    dragOffset: { x: number; y: number } | null;
-    
-    // Keyboard aiming state properties
-    isKeyboardAiming: boolean;
-    keyboardAngle: number;
-    keyboardPower: number;
-    keyHoldState?: {
-        leftHeld: boolean;
-        rightHeld: boolean;
-        upHeld: boolean;
-        downHeld: boolean;
-        leftHoldTime: number;
-        rightHoldTime: number;
-        upHoldTime: number;
-        downHoldTime: number;
-        lastUpdateTime: number;
-    };
-    
-    // Responsive aiming distances (calculated once when aiming starts)
-    minDistance: number;
-    maxDistance: number;
+    // Where the human is aiming, and their last shot (see src/aiming.js)
+    aim: import('./src/core/aim.js').Aim;
+    lastShot: import('./src/core/aim.js').Aim | null;
     
     // Player data properties (added when turret is placed on base)
     playerName?: string;
@@ -131,26 +103,22 @@ declare global {
     playerData?: any;
     
     // Custom methods
-    createOrUpdateTooltip(angle: number, power: number, mouseX: number, mouseY: number): void;
-    hideTooltip(delayMs?: number, fadeMs?: number): void;
-    lockTooltipPosition(): void;
     setGunAngle(angleInDegrees: number): number;
     getGunTipPosition(): { x: number; y: number };
-    startAiming(): void;
-    startKeyboardAiming(): void;
-    drawAimingLineAndTooltip(angle: number, power: number, isKeyboardMode?: boolean): void;
-    updateAim(worldX: number, worldY: number): void;
-    startDragAim(worldX: number, worldY: number): void;
-    drawGhostLine(): void;
-    aimLineEnds(angle: number, power: number): { tipX: number; tipY: number; endX: number; endY: number };
-    stopAiming(): { angle: number; power: number };
     updateHealthDisplay(healthPercent: number): void;
   }
   
+  interface AimPanel extends Phaser.GameObjects.Container {
+    updateDisplay: (aim: import('./src/core/aim.js').Aim) => void;
+    updateSize: (width: number, height: number) => void;
+    fireButton: any;
+  }
+
   // The scene the panels are drawn in
   interface UiScene extends Phaser.Scene {
     environmentPanel?: EnvironmentPanel;
     playerStatsPanel?: PlayerStatsPanel;
+    aimPanel?: AimPanel;
     aimingInstructionsPanel?: Phaser.GameObjects.Container;
   }
 
@@ -163,7 +131,7 @@ declare global {
 
     // Game objects and landscape
     turrets?: TurretContainer[];
-    currentPlayerTurret?: TurretContainer | null; // The turret being aimed
+    aim?: import('./src/aiming.js').AimState; // The human's aiming this round
     terrain?: import('./src/core/terrain.js').Terrain; // The ground as shown on screen
     landscapeGraphics?: Phaser.GameObjects.Graphics;
     groundMoves?: import('./src/landscape.js').GroundMove[]; // Ground still settling
@@ -190,9 +158,7 @@ declare global {
 
     // Camera and input
     cameraControls?: any;
-    onShoot?: (turret: TurretContainer, shootData: { angle: number; power: number }) => void;
-    startPlayerAiming?: (isKeyboardMode: boolean) => boolean;
-    stopAimingAndShoot?: (isKeyboardMode: boolean) => void;
+    keyHoldState?: Record<string, any>; // How long arrow keys have been held
   }
 }
 

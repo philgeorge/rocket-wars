@@ -16,12 +16,12 @@ import { info } from './logger.js';
 /**
  * Setup camera controls and input handling for the game scene
  * @param {Scene} scene - The Phaser scene
- * @param {Scene['onShoot']} onShoot - Callback function called when player shoots (receives turret and shoot data)
+ * @param {() => void} onFire - Fires the human's aim
  * @returns {CameraControls} Camera controls object
  */
-export function setupCameraAndInput(scene, onShoot) {
+export function setupCameraAndInput(scene, onFire) {
     // Setup input manager for mouse and keyboard
-    const inputManager = setupInputManager(scene, onShoot);
+    const inputManager = setupInputManager(scene, onFire);
     
     // Return camera controls object
     return {
@@ -45,7 +45,7 @@ export function setupCameraAndInput(scene, onShoot) {
                     newInputManager.disable();
                 },
                 enable: () => {
-                    return setupCameraAndInput(scene, onShoot);
+                    return setupCameraAndInput(scene, onFire);
                 }
             };
         }

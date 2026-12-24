@@ -3,9 +3,7 @@
 
 import { setupMouseInput } from './mouseInput.js';
 import { setupKeyboardInput } from './keyboardInput.js';
-import { canHumanAct, humanTurret } from '../humanPlayer.js';
-import { updateGameUI } from '../ui/updateUI.js';
-import { info, warn } from '../logger.js';
+import { info } from '../logger.js';
 
 /**
  * Input manager object
@@ -20,86 +18,13 @@ import { info, warn } from '../logger.js';
 /**
  * Setup centralized input management for the game scene
  * @param {Scene} scene - The Phaser scene
- * @param {Scene['onShoot']} onShoot - Callback function called when player shoots
+ * @param {() => void} onFire - Fires the human's aim
  * @returns {InputManager} Input manager
  */
-export function setupInputManager(scene, onShoot) {
-    // Store the onShoot callback on the scene for use in aiming
-    scene.onShoot = onShoot;
-    
-    // Helper function to start aiming for the current player
-    const startPlayerAiming = (isKeyboardMode = false) => {
-        if (!scene.gameState || !scene.turrets) {
-            warn('⚠️ Cannot start aiming - game state or turrets not available');
-            return false;
-        }
-        
-        // Block aiming if in teleport mode
-        if (scene.gameState.teleportMode) {
-            info('🚫 Cannot start aiming - player is in teleport mode');
-            return false;
-        }
-        
-        // Only while planning, and only once a round
-        if (!canHumanAct(scene)) {
-            info('🚫 Cannot start aiming - not planning, or already locked in');
-            return false;
-        }
-
-        const activeTurret = humanTurret(scene);
-        if (!activeTurret) {
-            warn('⚠️ Could not find the human player\'s turret');
-            return false;
-        }
-        const currentPlayerKey = activeTurret.team;
-        
-        // Start aiming
-        info(`${isKeyboardMode ? '⌨️' : '🖱️'} Starting ${isKeyboardMode ? 'keyboard' : 'mouse'} aiming for ${currentPlayerKey}`);
-        scene.currentPlayerTurret = activeTurret;
-        
-        if (isKeyboardMode) {
-            activeTurret.startKeyboardAiming();
-        } else {
-            // Clicking the turret switches from keyboard to mouse aiming
-            activeTurret.isKeyboardAiming = false;
-            activeTurret.startAiming();
-            // Stop momentum when starting to aim for precision
-            mouseInput.stopDragging();
-        }
-
-        // Update teleport UI state (centralized)
-        updateGameUI(scene, scene.gameState, { updateEnvironment: false, updatePlayers: false, updateTeleport: true });
-
-        return true;
-    };
-    
-    // Helper function to stop aiming and shoot
-    const stopAimingAndShoot = (isKeyboardMode = false) => {
-        if (!scene.currentPlayerTurret) {
-            return;
-        }
-        
-        info(`${isKeyboardMode ? '⌨️' : '🖱️'} Stopping ${isKeyboardMode ? 'keyboard' : 'mouse'} aiming and shooting`);
-        const shootData = scene.currentPlayerTurret.stopAiming();
-        
-        // Call the shoot callback
-        if (scene.onShoot) {
-            scene.onShoot(scene.currentPlayerTurret, shootData);
-        }
-
-        scene.currentPlayerTurret = null;
-
-        // Update teleport UI state (centralized)
-        updateGameUI(scene, scene.gameState, { updateEnvironment: false, updatePlayers: false, updateTeleport: true });
-    };
-    
-    // Store helper functions on the scene for use in input handlers
-    scene.startPlayerAiming = startPlayerAiming;
-    scene.stopAimingAndShoot = stopAimingAndShoot;
-    
+export function setupInputManager(scene, onFire) {
     // Setup mouse and keyboard input handlers
-    const mouseInput = setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot);
-    const keyboardInput = setupKeyboardInput(scene, mouseInput);
+    const mouseInput = setupMouseInput(scene);
+    const keyboardInput = setupKeyboardInput(scene, mouseInput, onFire);
     
     // Return input manager
     return {
@@ -123,7 +48,7 @@ export function setupInputManager(scene, onShoot) {
             info('✅ Re-enabling input manager');
             keyboardInput.enable();
             // Re-create keyboard controls after re-enabling
-            const newKeyboardInput = setupKeyboardInput(scene, mouseInput);
+            const newKeyboardInput = setupKeyboardInput(scene, mouseInput, onFire);
             return {
                 mouse: mouseInput,
                 keyboard: newKeyboardInput,
@@ -136,7 +61,7 @@ export function setupInputManager(scene, onShoot) {
                 },
                 enable: () => {
                     info('✅ Re-enabling input manager');
-                    return setupInputManager(scene, onShoot);
+                    return setupInputManager(scene, onFire);
                 }
             };
         }

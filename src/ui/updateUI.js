@@ -23,8 +23,8 @@ export function updateGameUI(scene, gameState, opts = {}) {
         playerStatsPanel?.updateDisplay?.(gameState, scene.shownHealth, scene.shownPoints);
     }
     if (updateTeleport) {
-        // Only while the human can still lock in an action, and isn't aiming
-        const enabled = !!scene.turrets && !scene.currentPlayerTurret && canHumanAct(scene);
+        // Only while the human can still lock in an action
+        const enabled = !!scene.turrets && canHumanAct(scene);
         environmentPanel?.updateTeleportButton?.(enabled, !!gameState.teleportMode);
     }
 }

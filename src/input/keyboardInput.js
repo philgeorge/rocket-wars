@@ -1,6 +1,7 @@
 // keyboardInput.js
 // Keyboard input handling for Rocket Wars
 
+import { cancelAim, isKeyboardAiming, nudgeAim, startKeyboardAim } from '../aiming.js';
 import { info, trace } from '../logger.js';
 import { getFrameScale } from '../frameTime.js';
 
@@ -21,9 +22,10 @@ import { getFrameScale } from '../frameTime.js';
  * Setup keyboard input handling for the game scene
  * @param {Scene} scene - The Phaser scene
  * @param {Object} cameraControls - Camera controls object for coordination
+ * @param {() => void} onFire - Fires the human's aim
  * @returns {KeyboardInputHandler} Keyboard input handler
  */
-export function setupKeyboardInput(scene, cameraControls) {
+export function setupKeyboardInput(scene, cameraControls, onFire) {
     // Create keyboard controls
     const cursors = scene.input.keyboard.createCursorKeys();
     const wasd = /** @type {{W: Phaser.Input.Keyboard.Key, A: Phaser.Input.Keyboard.Key, S: Phaser.Input.Keyboard.Key, D: Phaser.Input.Keyboard.Key}} */ (scene.input.keyboard.addKeys('W,S,A,D'));
@@ -81,13 +83,9 @@ export function setupKeyboardInput(scene, cameraControls) {
         if (enterKey && scene.input.keyboard.enabled && scene.gameState && scene.turrets) {
             // Check if Enter key was just pressed
             if (wasPressed('enter')) {
-                if (!scene.currentPlayerTurret) {
-                    // Start keyboard aiming using the helper function
-                    scene.startPlayerAiming?.(true);
-                } else {
-                    // Stop keyboard aiming and shoot using the helper function
-                    scene.stopAimingAndShoot?.(true);
-                }
+                // Fire an aim that has been set, by mouse or keyboard. Otherwise start setting one.
+                if (scene.aim?.isSet) onFire();
+                else startKeyboardAim(scene);
             }
         }
         
@@ -123,30 +121,23 @@ export function setupKeyboardInput(scene, cameraControls) {
                     info('🚫 ESC key pressed - canceling teleport mode');
                     scene.exitTeleportMode();
                     
-                } else if (scene.currentPlayerTurret) {
-                    // Cancel aiming if player is aiming
-                    info('🚫 ESC key pressed - canceling keyboard aiming');
-                    
-                    // Cancel aiming without shooting
-                    if (scene.currentPlayerTurret.isAiming) {
-                        scene.currentPlayerTurret.stopAiming(); // Just stop aiming, don't shoot
-                    }
-                    
-                    // Clear current player turret to return to camera scroll mode
-                    scene.currentPlayerTurret = null;
+                } else if (scene.aim?.isSet) {
+                    // The arrow keys go back to moving the camera, and running out of time won't fire
+                    info('🚫 ESC key pressed - canceling aiming');
+                    cancelAim(scene);
                 }
             }
         }
         
         // Handle arrow key controls for keyboard aiming
-        if (scene.currentPlayerTurret && scene.currentPlayerTurret.isKeyboardAiming && scene.input.keyboard.enabled) {
+        if (isKeyboardAiming(scene) && scene.input.keyboard.enabled) {
             handleKeyboardAiming(scene, cursors, wasd, pressCount);
         }
         
         // Handle keyboard camera movement (disabled while following projectile, when keyboard is disabled, or during keyboard aiming)
         if (scene.input.keyboard.enabled && 
             !cameraControls.isDragging() && !cameraControls.isPanning() && 
-            !scene.currentPlayerTurret && !cameraControls.followingProjectile) {
+            !isKeyboardAiming(scene) && !cameraControls.followingProjectile) {
             
             handleKeyboardCameraMovement(scene, cursors, wasd);
         }
@@ -198,11 +189,9 @@ export function setupKeyboardInput(scene, cameraControls) {
  * @param {(name: string) => number} pressCount - How many times a direction was pressed since the last frame
  */
 function handleKeyboardAiming(scene, cursors, wasd, pressCount) {
-    const turret = scene.currentPlayerTurret;
-    
     // Initialize key hold tracking if not exists
-    if (!turret.keyHoldState) {
-        turret.keyHoldState = {
+    if (!scene.keyHoldState) {
+        scene.keyHoldState = {
             leftHeld: false,
             rightHeld: false,
             upHeld: false,
@@ -216,8 +205,8 @@ function handleKeyboardAiming(scene, cursors, wasd, pressCount) {
     }
     
     const currentTime = scene.time.now;
-    const deltaTime = currentTime - turret.keyHoldState.lastUpdateTime;
-    turret.keyHoldState.lastUpdateTime = currentTime;
+    const deltaTime = currentTime - scene.keyHoldState.lastUpdateTime;
+    scene.keyHoldState.lastUpdateTime = currentTime;
     
     // Check key states and update hold times
     const leftPressed = cursors.left.isDown || (wasd && wasd.A.isDown);
@@ -226,10 +215,10 @@ function handleKeyboardAiming(scene, cursors, wasd, pressCount) {
     const downPressed = cursors.down.isDown || (wasd && wasd.S.isDown);
     
     // Update hold times
-    turret.keyHoldState.leftHoldTime = leftPressed ? turret.keyHoldState.leftHoldTime + deltaTime : 0;
-    turret.keyHoldState.rightHoldTime = rightPressed ? turret.keyHoldState.rightHoldTime + deltaTime : 0;
-    turret.keyHoldState.upHoldTime = upPressed ? turret.keyHoldState.upHoldTime + deltaTime : 0;
-    turret.keyHoldState.downHoldTime = downPressed ? turret.keyHoldState.downHoldTime + deltaTime : 0;
+    scene.keyHoldState.leftHoldTime = leftPressed ? scene.keyHoldState.leftHoldTime + deltaTime : 0;
+    scene.keyHoldState.rightHoldTime = rightPressed ? scene.keyHoldState.rightHoldTime + deltaTime : 0;
+    scene.keyHoldState.upHoldTime = upPressed ? scene.keyHoldState.upHoldTime + deltaTime : 0;
+    scene.keyHoldState.downHoldTime = downPressed ? scene.keyHoldState.downHoldTime + deltaTime : 0;
     
     // Determine if we should trigger an adjustment (either just pressed or held long enough)
     const holdThreshold = 500; // 500ms before faster adjustment kicks in
@@ -249,9 +238,6 @@ function handleKeyboardAiming(scene, cursors, wasd, pressCount) {
                 Math.floor((holdTime - deltaTime) / fastRepeatInterval));
     };
     
-    let angleChanged = false;
-    let powerChanged = false;
-    
     // Each tap since the last frame is one step; holding a key then repeats faster over time
     const stepsFor = (name, isDown, holdTime) => {
         const taps = pressCount(name);
@@ -259,46 +245,10 @@ function handleKeyboardAiming(scene, cursors, wasd, pressCount) {
         return isDown && shouldAdjustForKey(false, holdTime) ? 1 : 0;
     };
 
-    // Angle adjustment (Left/Right arrows or A/D keys)
-    const leftSteps = stepsFor('left', leftPressed, turret.keyHoldState.leftHoldTime);
-    if (leftSteps > 0) {
-        turret.keyboardAngle = Math.max(-180, turret.keyboardAngle - leftSteps); // Decrease angle (more left)
-        angleChanged = true;
-    }
-
-    const rightSteps = stepsFor('right', rightPressed, turret.keyHoldState.rightHoldTime);
-    if (rightSteps > 0) {
-        turret.keyboardAngle = Math.min(0, turret.keyboardAngle + rightSteps); // Increase angle (more right)
-        angleChanged = true;
-    }
-
-    // Power adjustment (Up/Down arrows or W/S keys), 1% per step
-    const upSteps = stepsFor('up', upPressed, turret.keyHoldState.upHoldTime);
-    if (upSteps > 0) {
-        turret.keyboardPower = Math.min(1.0, turret.keyboardPower + 0.01 * upSteps); // Increase power (max 100%)
-        powerChanged = true;
-    }
-
-    const downSteps = stepsFor('down', downPressed, turret.keyHoldState.downHoldTime);
-    if (downSteps > 0) {
-        turret.keyboardPower = Math.max(0.1, turret.keyboardPower - 0.01 * downSteps); // Decrease power (min 10%)
-        powerChanged = true;
-    }
-
-    // If angle or power changed, update the visual feedback
-    if (angleChanged || powerChanged) {
-        // Update the gun angle
-        turret.setGunAngle(turret.keyboardAngle);
-        
-        // Update current power for shooting
-        turret.currentPower = turret.keyboardPower;
-        
-        // Redraw aiming line and tooltip with new values
-        const angleInRadians = Phaser.Math.DegToRad(turret.keyboardAngle);
-        turret.drawAimingLineAndTooltip(angleInRadians, turret.keyboardPower, true);
-        
-        trace(`⌨️ Keyboard aiming updated - angle: ${turret.keyboardAngle}°, power: ${Math.round(turret.keyboardPower * 100)}%`);
-    }
+    // One degree or 1% of power per step
+    const degrees = stepsFor('right', rightPressed, scene.keyHoldState.rightHoldTime) - stepsFor('left', leftPressed, scene.keyHoldState.leftHoldTime);
+    const percent = stepsFor('up', upPressed, scene.keyHoldState.upHoldTime) - stepsFor('down', downPressed, scene.keyHoldState.downHoldTime);
+    if (degrees !== 0 || percent !== 0) nudgeAim(scene, degrees, percent / 100);
 }
 
 /**

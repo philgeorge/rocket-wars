@@ -27,6 +27,8 @@ They should be implemented one at a time.
 
 ## Keyboard control of shot aiming
 
+This is the original plan. Aiming has since been reworked: see [Aiming](Aiming.md).
+
 **Step 1: Add keyboard aiming state management** ✅
 - Add keyboard aiming state properties to turret objects: `isKeyboardAiming`, `keyboardAngle`, `keyboardPower`
 - Each turret stores its own keyboard aiming preferences throughout the game session

@@ -23,12 +23,12 @@ This feature requires integration with multiple existing systems and should be i
 ### Step 1: Add T key detection to keyboard input system ✅
 - Extend `keyboardInput.js` to detect "T" key press during active player turns
 - Add T key handling to the input manager's update loop
-- Prevent T key activation during aiming mode or when game is ended
+- Prevent T key activation when game is ended
 - Log T key presses for verification
 
 ### Step 2: Add teleport button to environment panel ✅
 - Create interactive "T" button in the top-left environment panel using `panelFactory.js`
-- Ensure button is only clickable during active player turns (not during aiming, projectile flight, or game end)
+- Ensure button is only clickable during active player turns (not during projectile flight or game end)
 - Button should trigger the same teleport initiation as the T key
 
 ### Step 3: Create turret teleport state management ✅

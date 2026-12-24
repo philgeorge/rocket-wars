@@ -1,8 +1,7 @@
 // mouseInput.js
 // Mouse and touch input handling for Rocket Wars
 
-import { humanPlayerKey } from '../core/players.js';
-import { info } from '../logger.js';
+import { endAimDrag, isDraggingAim, moveAimDrag, startAimDrag } from '../aiming.js';
 import { getFrameScale, scaleFactor } from '../frameTime.js';
 
 /**
@@ -13,17 +12,14 @@ import { getFrameScale, scaleFactor } from '../frameTime.js';
  * @property {Function} updateMomentum - Update momentum scrolling physics
  * @property {Function} stopDragging - Stop camera dragging
  * @property {Function} stopPanning - Stop camera panning
- * @property {Function} cancelAiming - Cancel aiming without shooting
  */
 
 /**
  * Setup mouse and touch input handling for the game scene
  * @param {Scene} scene - The Phaser scene
- * @param {Function} startPlayerAiming - Function to start player aiming
- * @param {Function} stopAimingAndShoot - Function to stop aiming and shoot
  * @returns {MouseInputHandler} Mouse input handler
  */
-export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
+export function setupMouseInput(scene) {
     // Camera drag controls
     let isDragging = false;
     let dragStartX, dragStartY;
@@ -85,48 +81,19 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
         momentumVelocityY = 0;
     };
     
-    // Function to cancel aiming without shooting (for interruptions)
-    const cancelAiming = () => {
-        if (scene.currentPlayerTurret && scene.currentPlayerTurret.isAiming) {
-            scene.currentPlayerTurret.stopAiming(); // Just stop aiming, don't shoot
-            scene.currentPlayerTurret = null;
-        }
-    };
-    
-    // True while aiming by dragging from the turret. During keyboard aiming the pointer should
-    // pan the camera as usual, and releasing it must not fire the keyboard-aimed shot.
-    const isMouseAiming = () => !!(scene.currentPlayerTurret && scene.currentPlayerTurret.isAiming && !scene.currentPlayerTurret.isKeyboardAiming);
-
     // Mouse/touch controls for camera panning and turret interaction
     scene.input.on('pointerdown', (pointer) => {
-        // Only handle turret interactions if turrets exist (after player setup)
-        /** @type {any} */
-        let clickedTurret = null;
-        if (scene.turrets) {
-            scene.turrets.forEach(turret => {
-                const distance = Phaser.Math.Distance.Between(pointer.worldX, pointer.worldY, turret.x, turret.y);
-                if (distance < 30) { // 30px radius
-                    clickedTurret = turret;
-                }
-            });
-        }
-        
-        if (clickedTurret) {
-            // Check if this turret belongs to the current active player
-            if (scene.gameState) {
-                // Only the human's own turret can be aimed
-                if (clickedTurret.team !== humanPlayerKey(scene.gameState)) {
-                    info(`🚫 Can't use ${clickedTurret.team} turret - it isn't yours`);
-                    return;
-                }
-            }
-            
-            // Use the helper function to start aiming
-            if (startPlayerAiming(false)) {
-                // The aim starts from the previous one and moves with the pointer from here
-                scene.currentPlayerTurret.startDragAim(pointer.worldX, pointer.worldY);
-                return; // Exit early if we successfully started aiming
-            }
+        // While aiming, other fingers do nothing. The same pointer pressing again means it was let
+        // go outside the window.
+        endAimDrag(scene, pointer);
+        if (isDraggingAim(scene)) return;
+
+        // The turret and its aiming line move the aim. Anywhere else moves the camera. A second
+        // finger always pans, so it can't pick up the aim by accident.
+        if (activePointers.size === 0 && startAimDrag(scene, pointer)) {
+            // Stop momentum when starting to aim for precision
+            momentumActive = false;
+            return;
         }
         
         // Skip camera controls if following projectile
@@ -137,10 +104,9 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
         // Track active pointers for multi-touch detection
         activePointers.add(pointer.id);
         
-        // If we have 2+ fingers, start panning instead of aiming/dragging
+        // If we have 2+ fingers, start panning instead of dragging
         if (activePointers.size >= 2) {
-            // Cancel any aiming or single-finger dragging
-            cancelAiming();
+            // Cancel any single-finger dragging
             stopDragging();
             
             // Start multi-touch panning
@@ -173,6 +139,11 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
     });
     
     scene.input.on('pointerup', (pointer) => {
+        if (isDraggingAim(scene)) {
+            endAimDrag(scene, pointer);
+            return;
+        }
+
         // Remove pointer from active set
         activePointers.delete(pointer.id);
         
@@ -181,22 +152,20 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
             stopPanning();
         }
         
-        // Only process shooting/dragging if we're not in multi-touch mode
+        // Only process dragging if we're not in multi-touch mode
         if (activePointers.size < 2) {
-            if (isMouseAiming()) {
-                stopAimingAndShoot(false); // Deliberate release = shoot (mouse mode)
-            }
             stopDragging();
         }
     });
     
     scene.input.on('pointermove', (pointer) => {
+        if (isDraggingAim(scene)) {
+            moveAimDrag(scene, pointer);
+            return;
+        }
+
         // Skip camera controls if following projectile
         if (scene.cameraControls && scene.cameraControls.followingProjectile) {
-            // Still allow aiming if player is actively aiming
-            if (isMouseAiming() && activePointers.size < 2) {
-                scene.currentPlayerTurret.updateAim(pointer.worldX, pointer.worldY);
-            }
             return;
         }
         
@@ -207,9 +176,6 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
             
             scene.cameras.main.scrollX = panCameraStartX - deltaX;
             scene.cameras.main.scrollY = panCameraStartY - deltaY;
-        } else if (isMouseAiming() && activePointers.size < 2) {
-            // Aiming mode (single touch only)
-            scene.currentPlayerTurret.updateAim(pointer.worldX, pointer.worldY);
         } else if (isDragging && !isPanning && activePointers.size < 2) {
             // Camera panning mode (single touch/mouse drag)
             const currentTime = Date.now();
@@ -285,22 +251,18 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
             const sensitivity = 2; // Adjust for desired pan speed
             scene.cameras.main.scrollX += event.deltaX * sensitivity;
             scene.cameras.main.scrollY += event.deltaY * sensitivity;
-            
-            // Cancel any active aiming when trackpad panning
-            if (scene.currentPlayerTurret && scene.currentPlayerTurret.isAiming) {
-                cancelAiming();
-            }
         }
     }, { passive: false });
     
     // Handle mouse leaving the game area or window losing focus
     // These events fire when mouse goes outside browser window
     scene.input.on('pointerupoutside', (pointer) => {
+        if (isDraggingAim(scene)) endAimDrag(scene, pointer);
+
         // Remove pointer from active set
         activePointers.delete(pointer.id);
         
         if (activePointers.size === 0) {
-            cancelAiming(); // Interrupted = cancel, don't shoot
             stopDragging();
             stopPanning(); // Also stop panning when leaving area
         }
@@ -308,7 +270,6 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
     
     // Handle window losing focus (Alt+Tab, etc.)
     const handleWindowBlur = () => {
-        cancelAiming(); // Interrupted = cancel, don't shoot
         stopDragging();
         stopPanning(); // Also stop panning on focus loss
         activePointers.clear(); // Clear all active pointers
@@ -318,9 +279,8 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
     scene.events.once('shutdown', () => window.removeEventListener('blur', handleWindowBlur));
     scene.events.once('destroy', () => window.removeEventListener('blur', handleWindowBlur));
     
-    // Handle mouse leaving the canvas entirely
+    // Handle mouse leaving the canvas entirely. An aim carries on if it comes back still pressed.
     scene.game.canvas.addEventListener('mouseleave', () => {
-        cancelAiming(); // Interrupted = cancel, don't shoot
         stopDragging();
         stopPanning(); // Also stop panning when leaving canvas
         activePointers.clear(); // Clear all active pointers
@@ -355,7 +315,6 @@ export function setupMouseInput(scene, startPlayerAiming, stopAimingAndShoot) {
         
         // Expose functions for external access
         stopDragging,
-        stopPanning,
-        cancelAiming
+        stopPanning
     };
 }

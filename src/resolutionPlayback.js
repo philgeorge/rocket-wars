@@ -146,10 +146,6 @@ export async function playResolution(scene, events) {
         scene.input.keyboard?.off('keydown', onSkip);
         scene.input.off('pointerdown', onSkip);
         hint.destroy();
-        // A skipped shot never reached the point where its aim tooltip fades
-        for (const turret of scene.turrets ?? []) {
-            if (turret.aimTooltip?.visible) turret.hideTooltip(0, 300);
-        }
         // Leave the human's shot on screen while they plan the next one. Without a new shot the
         // last one stays, unless their base has moved.
         const turret = turretOf(scene, humanKey);
@@ -318,11 +314,6 @@ async function playShots(playback, shots) {
         // A skip ends the flights straight away
         playback.waiting.add(finish);
     }));
-
-    for (const flight of flights) {
-        const turret = turretOf(scene, flight.shot.playerKey);
-        if (turret?.aimTooltip?.visible) turret.hideTooltip(500, 1500);
-    }
 }
 
 /**
