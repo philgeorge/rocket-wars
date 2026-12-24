@@ -10,6 +10,7 @@ import { STEP_SECONDS } from './core/trajectory.js';
 import { finishGroundMoves, moveGround, GROUND_MOVE_MS } from './landscape.js';
 import { createProjectile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
 import { popBalloon } from './balloons.js';
+import { chooseFollowed, planFlights, planMoments, replaySpeed } from './replayPlan.js';
 import { scaleLerp } from './frameTime.js';
 import { showBanner } from './ui/banner.js';
 import { updateGameUI } from './ui/updateUI.js';
@@ -21,8 +22,13 @@ import { info, trace } from './logger.js';
 /** Camera pan to a shooter before its shot. */
 const SHOOTER_PAN_MS = 500;
 
+/** How far the camera zooms out in the middle of a flight. */
+export const REPLAY_ZOOM = 0.6;
+
 /** How faded a destroyed turret is until the round ends. */
 const DESTROYED_ALPHA = 0.35;
+
+/** @typedef {import('./replayPlan.js').Flight} Flight */
 
 /**
  * State of one round's playback, shared by its steps so a skip can cut them all short.
@@ -206,43 +212,20 @@ function fade(playback, turret, alpha) {
 }
 
 /**
- * One shot in the playback.
- * @typedef {Object} ShotPlayback
- * @property {any} shot - The shot event
- * @property {any[]} effects - What follows from it, up to the next shot
- * @property {number} launchAt - Playback time it launches, in milliseconds
- * @property {number} duration - How long its flight plays, in milliseconds
- * @property {any} [projectile] - Drawn while in flight
- * @property {'waiting'|'flying'|'landed'} state
- * @property {number} [landedAt] - Playback time it landed
- */
-
-/**
- * Fly every shot along its recorded path. Launches overlap: each shot leaves when the one
- * before is part way through its flight. The camera follows the shot that lands next, zooms out
- * mid-flight and back in for the impact, and holds briefly on each impact so every hit is seen.
+ * Fly every shot along its recorded path, with launches overlapping. The camera zooms out mid-flight
+ * and back in for the impact, and the replay slows down for the notable moments. When shots launch,
+ * which one the camera follows and when to slow down are all decided in replayPlan.js.
  * @param {Playback} playback
  * @param {Array<{shot: any, effects: any[]}>} shots
  * @returns {Promise<void>}
  */
 async function playShots(playback, shots) {
-    /** Each shot launches when the one before is this far through its flight... */
-    const LAUNCH_OVERLAP = 0.5;
-    /** ...but never sooner than this after it. */
-    const MIN_LAUNCH_GAP_MS = 700;
-
     const scene = playback.scene;
     const camera = scene.cameras.main;
 
-    /** @type {ShotPlayback[]} */
-    const flights = [];
-    let launchAt = 0;
-    for (const { shot, effects } of shots) {
-        const duration = (shot.path.length - 1) * STEP_SECONDS * 1000;
-        launchAt = Math.max(launchAt, launchAfterBalloons(shot, flights));
-        flights.push({ shot, effects, launchAt, duration, state: 'waiting' });
-        launchAt += Math.max(MIN_LAUNCH_GAP_MS, duration * LAUNCH_OVERLAP);
-    }
+    const humanKey = humanPlayerKey(scene.gameState);
+    const flights = planFlights(shots, humanKey);
+    const moments = planMoments(flights, humanKey);
 
     // Start on the first shooter
     camera.pan(flights[0].shot.x, flights[0].shot.y, SHOOTER_PAN_MS, 'Power2');
@@ -251,8 +234,8 @@ async function playShots(playback, shots) {
 
     let clock = 0;
     let zoom = camera.zoom;
-    /** @type {{flight: ShotPlayback|null}} The shot the camera is following */
-    const followed = { flight: null };
+    /** @type {import('./replayPlan.js').Followed} */
+    let followed = { flight: null, moment: null };
     await /** @type {Promise<void>} */ (new Promise(resolve => {
         const finish = () => {
             scene.events.off('update', onUpdate);
@@ -278,12 +261,14 @@ async function playShots(playback, shots) {
         const onUpdate = (_time, delta) => {
             /** Camera zoom at launch and impact, and at the middle of a flight. */
             const ZOOM_NEAR = 1;
-            const ZOOM_FAR = 0.6;
+            const ZOOM_FAR = REPLAY_ZOOM;
+            /** While the shot on camera wins a balloon: any further out, high ones go behind the panels. */
+            const ZOOM_PICKUP = 1;
             /** Share of the remaining zoom and distance the camera covers per 60fps frame. */
             const ZOOM_LERP = 0.06;
             const CAMERA_LERP = 0.08;
 
-            clock += delta;
+            clock += delta * replaySpeed(followed.flight, clock);
             for (const flight of flights) {
                 if (flight.state === 'waiting' && clock >= flight.launchAt) {
                     aimBarrel(scene, flight.shot);
@@ -294,10 +279,12 @@ async function playShots(playback, shots) {
             }
 
             // The camera: what to look at, and how far out
-            const focus = cameraFocus(flights, clock, followed);
-            const targetZoom = focus.flight
-                ? ZOOM_NEAR - (ZOOM_NEAR - ZOOM_FAR) * Math.sin(Math.PI * flightProgress(focus.flight, clock))
-                : ZOOM_NEAR;
+            followed = chooseFollowed(flights, moments, clock, followed);
+            const focus = cameraFocus(flights, followed.flight);
+            const targetZoom = followed.moment ? ZOOM_PICKUP
+                : followed.flight?.state === 'flying'
+                    ? ZOOM_NEAR - (ZOOM_NEAR - ZOOM_FAR) * Math.sin(Math.PI * flightProgress(followed.flight, clock))
+                    : ZOOM_NEAR;
             zoom += (targetZoom - zoom) * scaleLerp(ZOOM_LERP);
             camera.setZoom(zoom);
             const centreX = camera.scrollX + camera.width / 2;
@@ -319,27 +306,6 @@ async function playShots(playback, shots) {
 }
 
 /**
- * The earliest a shot can launch so that it doesn't reach a balloon before the earlier shot that
- * wins it: by the time it gets there, the balloon should have gone.
- * @param {any} shot
- * @param {ShotPlayback[]} earlier - The shots before it
- * @returns {number} Playback time, in milliseconds
- */
-function launchAfterBalloons(shot, earlier) {
-    /** Time for the balloon to have gone, in milliseconds. */
-    const POP_MS = 150;
-
-    let launchAt = 0;
-    for (const { balloonId, step } of shot.missedBalloons) {
-        for (const flight of earlier) {
-            const win = flight.effects.find(event => event.type === 'bonus' && event.balloonId === balloonId);
-            if (win) launchAt = Math.max(launchAt, flight.launchAt + (win.step - step) * STEP_SECONDS * 1000 + POP_MS);
-        }
-    }
-    return launchAt;
-}
-
-/**
  * Point a shooter's gun the way its shot leaves.
  * @param {Scene} scene
  * @param {any} shot
@@ -351,7 +317,7 @@ function aimBarrel(scene, shot) {
 
 /**
  * How far through its flight a shot is, from 0 to 1.
- * @param {ShotPlayback} flight
+ * @param {Flight} flight
  * @param {number} clock
  * @returns {number}
  */
@@ -362,7 +328,7 @@ function flightProgress(flight, clock) {
 /**
  * Move a projectile along its recorded path, and land it at the end.
  * @param {Playback} playback
- * @param {ShotPlayback} flight
+ * @param {Flight} flight
  * @param {number} clock
  */
 function moveProjectile(playback, flight, clock) {
@@ -393,47 +359,32 @@ function moveProjectile(playback, flight, clock) {
 }
 
 /**
- * Where the camera should look: the shot it is following until that lands, then its impact for
- * a moment, then the flying shot that lands next, else the next shooter. Staying with one shot
- * until it lands keeps the camera from swinging about as other shots launch.
- * @param {ShotPlayback[]} flights
- * @param {number} clock
- * @param {{flight: ShotPlayback|null}} followed - Updated with the shot being followed
- * @returns {{x: number, y: number, flight: ShotPlayback|null}}
+ * Where the camera should look: the shot it is following, then its impact, else the next shooter.
+ * @param {Flight[]} flights
+ * @param {Flight|null} following
+ * @returns {{x: number, y: number}}
  */
-function cameraFocus(flights, clock, followed) {
+function cameraFocus(flights, following) {
     /** How far ahead of a fast projectile the camera looks, in pixels. */
     const CAMERA_LEAD = 100;
-    /** The camera stays on each impact this long before following the next shot. */
-    const IMPACT_HOLD_MS = 700;
 
-    const current = followed.flight;
-    if (current?.state === 'landed' && clock < (current.landedAt ?? 0) + IMPACT_HOLD_MS) {
-        return { x: current.shot.endX, y: current.shot.endY, flight: null };
-    }
-    if (current?.state !== 'flying') {
-        followed.flight = flights
-            .filter(f => f.state === 'flying')
-            .sort((a, b) => (a.launchAt + a.duration) - (b.launchAt + b.duration))[0] ?? null;
-    }
-
-    const flying = followed.flight;
-    if (flying?.projectile) {
-        const { x, y, flight } = flying.projectile;
+    if (following?.projectile) {
+        const { x, y, flight } = following.projectile;
         const speed = Math.hypot(flight.vx, flight.vy);
         const lead = speed > 0 ? Math.min(1, speed / 400) * CAMERA_LEAD / speed : 0;
-        return { x: x + flight.vx * lead, y: y + flight.vy * lead, flight: flying };
+        return { x: x + flight.vx * lead, y: y + flight.vy * lead };
     }
+    if (following) return { x: following.shot.endX, y: following.shot.endY };
 
     const nextUp = flights.find(f => f.state === 'waiting');
-    if (nextUp) return { x: nextUp.shot.x, y: nextUp.shot.y, flight: null };
+    if (nextUp) return { x: nextUp.shot.x, y: nextUp.shot.y };
     const last = flights.reduce((a, b) => ((b.landedAt ?? 0) > (a.landedAt ?? 0) ? b : a));
-    return { x: last.shot.endX, y: last.shot.endY, flight: null };
+    return { x: last.shot.endX, y: last.shot.endY };
 }
 
 /**
  * How long to stay on the last impact before the round ends.
- * @param {ShotPlayback[]} flights
+ * @param {Flight[]} flights
  * @returns {number}
  */
 function finalPause(flights) {
@@ -514,7 +465,8 @@ function showBonus({ scene, skipped }, event) {
     const message = event.wasted === 'destroyed' ? 'Too late'
         : event.wasted === 'full-health' ? 'Already at full health'
             : { health: `+${event.amount} health`, points: `+${event.amount} points`, drain: 'Drain opponents', heavy: 'Heavy shot loaded' }[event.kind];
-    floatText(scene, event, message, event.kind === 'drain' ? HARM : GOOD);
+    // Starting below the balloon, so that it doesn't rise behind the panels
+    floatText(scene, { x: event.x, y: event.y + 45 }, message, event.kind === 'drain' ? HARM : GOOD);
 }
 
 /**
@@ -596,7 +548,7 @@ function floatText(scene, { x, y }, message, color) {
         color,
         stroke: '#000000',
         strokeThickness: 4
-    }).setOrigin(0.5, 1).setDepth(1000);
+    }).setOrigin(0.5, 1).setDepth(1000).setScale(1 / scene.cameras.main.zoom); // The same size on screen however far out the camera is
     scene.tweens.add({
         targets: text,
         y: text.y - RISE,

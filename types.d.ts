@@ -125,7 +125,6 @@ declare global {
     environmentPanel?: EnvironmentPanel;
     playerStatsPanel?: PlayerStatsPanel;
     actionPanel?: ActionPanel;
-    aimingInstructionsPanel?: Phaser.GameObjects.Container;
   }
 
   // The game scene, with everything we add to it. Add new fields here.

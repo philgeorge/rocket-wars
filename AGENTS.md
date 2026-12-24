@@ -33,7 +33,7 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 
 ## Direction
 
-- Rounds are plan-then-resolve: everyone locks in an action at the same time, then the actions play out in order. The rules are in `src/core/rounds.js`; the scene side is `src/roundFlow.js` (planning) and `src/resolutionPlayback.js` (playback). See [docs/features/SinglePlayerVsCpu.md](docs/features/SinglePlayerVsCpu.md); its last step, play-testing and tuning, is still to do.
+- Rounds are plan-then-resolve: everyone locks in an action at the same time, then the actions play out in order. The rules are in `src/core/rounds.js`; the scene side is `src/roundFlow.js` (planning) and `src/resolutionPlayback.js` (playback, with its timing and camera choices in `src/replayPlan.js`, which has no Phaser so it can be tested). See [docs/features/SinglePlayerVsCpu.md](docs/features/SinglePlayerVsCpu.md); its last step, play-testing and tuning, is still to do.
 - The ground is one list of heights in `src/core/terrain.js`, used by collisions, craters, turrets and drawing alike (`src/landscape.js` draws it). Don't add smoothing or offsets when drawing, or what players see stops matching what shots hit. See [docs/features/SmoothLandscape.md](docs/features/SmoothLandscape.md).
 - Projectiles fly with `src/core/trajectory.js`, in fixed steps, so a shot lands in the same place at any frame rate and can be simulated in advance (CPU aiming, resolution playback, a future server). Arcade physics is only used for the world bounds. Don't move flight back into Phaser, and treat changes to the flight constants as gameplay changes.
 - Long term the game needs a server, so GitHub Pages hosting is temporary.

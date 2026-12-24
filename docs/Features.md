@@ -40,7 +40,8 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | [Base selection](features/BaseSelection.md) | Place your base almost anywhere on the landscape. |
 | [Player setup](features/PlayerSetup.md) | Enter your name and choose your base before the game starts. |
 | [Turret teleport](features/TurretTeleport.md) | Move your base to a new spot instead of firing. |
-| [Keyboard controls and instructions](features/Accessibility.md) | Choose a base, aim and fire with the keyboard, with on-screen help. |
+| [Keyboard controls and instructions](features/Accessibility.md) | Choose a base, aim and fire with the keyboard, with a Game Controls page to explain how. |
+| Opening sweep | Before round 1, the camera sweeps the landscape to show every base, with its player's name, and every balloon. |
 | Projectile flight | Rockets affected by gravity and wind, landing in the same place at any frame rate. |
 | Generated landscapes | Random flat stretches and mountains, with the world sized to how far a shot can reach. |
 | Damage and explosions | Direct hits and near misses do damage based on accuracy and speed, and turrets crack and lose chunks as it adds up. |

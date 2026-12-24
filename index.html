@@ -15,7 +15,7 @@
   <title>Rocket Wars</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='7' y='4' width='2' height='8' fill='%23cccccc'/%3E%3Cpath d='M8 2 L6 4 L10 4 Z' fill='%23ff4444'/%3E%3Crect x='6' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='9' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='7.5' y='6' width='1' height='1' fill='%2366ccff'/%3E%3Cpath d='M7.5 12 L8 14 L8.5 12 Z' fill='%23ff8800'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/style.css?v=20261224-1404">
+  <link rel="stylesheet" href="src/style.css?v=20261224-1703">
   <!-- Phaser.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js"></script>
   <style>
@@ -59,6 +59,7 @@
       </div>
       
       <div class="form-buttons">
+        <button type="button" id="game-controls-button" class="secondary-button">Game Controls</button>
         <button type="submit">Set Up Players</button>
       </div>
       
@@ -66,6 +67,41 @@
     </form>
   </div>
   
+  <!-- How to play - opened from the config form. Lines marked keyboard-only are hidden on touch devices -->
+  <div id="game-controls-container" style="display: none;">
+    <div id="game-controls">
+      <h1>Game Controls</h1>
+
+      <h2>Looking around</h2>
+      <ul>
+        <li>Drag the landscape to scroll.</li>
+        <li class="keyboard-only">Or use the ← → arrow keys, or A and D.</li>
+      </ul>
+
+      <h2>Aiming and firing</h2>
+      <ul>
+        <li>Drag your turret or its aiming line to set the angle and power.</li>
+        <li>Then press FIRE.</li>
+        <li><span class="mouse-word">Click</span> your turret to repeat your last aim.</li>
+        <li class="keyboard-only">Keyboard: Enter to start aiming, ↑ ↓ ← → to adjust, Enter to fire. Esc to scroll with the keys again.</li>
+      </ul>
+
+      <h2>Teleporting</h2>
+      <ul>
+        <li>Press TELEPORT to move to a new base instead of firing.<span class="keyboard-only"> The T key also works.</span></li>
+      </ul>
+
+      <h2>Bonuses</h2>
+      <ul>
+        <li>Shoot through balloons to win what they carry. Your shot carries on.</li>
+      </ul>
+
+      <div class="form-buttons">
+        <button type="button" id="back-from-controls-button" class="secondary-button">Back</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Player name entry form - shown after config form -->
   <div id="player-names-form-container" style="display: none;">
     <form id="player-names-form">
@@ -106,10 +142,10 @@
     "imports": {
       "./src/aiming.js": "./src/aiming.js?v=f509508c",
       "./src/balloons.js": "./src/balloons.js?v=fec47185",
-      "./src/baseSelection.js": "./src/baseSelection.js?v=542bf2c3",
+      "./src/baseSelection.js": "./src/baseSelection.js?v=dd8c1e74",
       "./src/bonusIcons.js": "./src/bonusIcons.js?v=e5529aa0",
       "./src/camera.js": "./src/camera.js?v=293577cf",
-      "./src/constants.js": "./src/constants.js?v=10a8a881",
+      "./src/constants.js": "./src/constants.js?v=eecb04dc",
       "./src/core/aim.js": "./src/core/aim.js?v=cafb6031",
       "./src/core/bonusItems.js": "./src/core/bonusItems.js?v=b5d2fc9e",
       "./src/core/cpu.js": "./src/core/cpu.js?v=4bcf89ac",
@@ -119,7 +155,7 @@
       "./src/core/landscape.js": "./src/core/landscape.js?v=b9188ee5",
       "./src/core/players.js": "./src/core/players.js?v=d2613ef3",
       "./src/core/random.js": "./src/core/random.js?v=edc00e77",
-      "./src/core/rounds.js": "./src/core/rounds.js?v=d2178151",
+      "./src/core/rounds.js": "./src/core/rounds.js?v=92cd88ef",
       "./src/core/scoring.js": "./src/core/scoring.js?v=09397caf",
       "./src/core/settings.js": "./src/core/settings.js?v=2fc5be5e",
       "./src/core/terrain.js": "./src/core/terrain.js?v=14d1c8e9",
@@ -128,8 +164,8 @@
       "./src/debugSettings.js": "./src/debugSettings.js?v=50820af6",
       "./src/deviceDetection.js": "./src/deviceDetection.js?v=b31c96a9",
       "./src/frameTime.js": "./src/frameTime.js?v=26b2ac06",
-      "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=00f25fd2",
-      "./src/gameSetup.js": "./src/gameSetup.js?v=77bbb2c7",
+      "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=bac5381a",
+      "./src/gameSetup.js": "./src/gameSetup.js?v=35f85093",
       "./src/humanPlayer.js": "./src/humanPlayer.js?v=8072d61f",
       "./src/input/inputManager.js": "./src/input/inputManager.js?v=a0253952",
       "./src/input/keyboardInput.js": "./src/input/keyboardInput.js?v=1717c4a5",
@@ -137,19 +173,20 @@
       "./src/landscape.js": "./src/landscape.js?v=905b9516",
       "./src/lastShotPath.js": "./src/lastShotPath.js?v=6138ed00",
       "./src/logger.js": "./src/logger.js?v=b47f65db",
+      "./src/openingSweep.js": "./src/openingSweep.js?v=6c65601f",
       "./src/projectile.js": "./src/projectile.js?v=f547fe92",
-      "./src/resolutionPlayback.js": "./src/resolutionPlayback.js?v=c5573317",
-      "./src/roundFlow.js": "./src/roundFlow.js?v=25cb42f6",
+      "./src/replayPlan.js": "./src/replayPlan.js?v=793e8909",
+      "./src/resolutionPlayback.js": "./src/resolutionPlayback.js?v=86c46724",
+      "./src/roundFlow.js": "./src/roundFlow.js?v=68129086",
       "./src/sky.js": "./src/sky.js?v=6110a8b8",
       "./src/storage.js": "./src/storage.js?v=ced33242",
       "./src/turret.js": "./src/turret.js?v=28aaefb8",
       "./src/ui/actionPanel.js": "./src/ui/actionPanel.js?v=97033b94",
-      "./src/ui/aimingInstructionsPanel.js": "./src/ui/aimingInstructionsPanel.js?v=e60ea1aa",
       "./src/ui/banner.js": "./src/ui/banner.js?v=3f798800",
-      "./src/ui/baseSelectionPanel.js": "./src/ui/baseSelectionPanel.js?v=c9a62385",
+      "./src/ui/baseSelectionPanel.js": "./src/ui/baseSelectionPanel.js?v=0f6b8691",
       "./src/ui/environmentPanel.js": "./src/ui/environmentPanel.js?v=6d0e83a4",
-      "./src/ui/index.js": "./src/ui/index.js?v=5eb86022",
-      "./src/ui/panelFactory.js": "./src/ui/panelFactory.js?v=45d8ea90",
+      "./src/ui/index.js": "./src/ui/index.js?v=2791efd7",
+      "./src/ui/panelFactory.js": "./src/ui/panelFactory.js?v=4cffba37",
       "./src/ui/playerStatsPanel.js": "./src/ui/playerStatsPanel.js?v=b1d6f80e",
       "./src/ui/resultsSequence.js": "./src/ui/resultsSequence.js?v=7932e6d1",
       "./src/ui/uiScene.js": "./src/ui/uiScene.js?v=99b7e42b",
@@ -157,6 +194,6 @@
     }
   }
   </script>
-  <script type="module" src="src/main.js?v=20261224-1404"></script>
+  <script type="module" src="src/main.js?v=20261224-1703"></script>
 </body>
 </html>

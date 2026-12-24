@@ -5,7 +5,8 @@
 // plays it back, and the next round starts. The rules are all in core/rounds.js.
 
 import {
-    endRound, lockInAction, lockInDueCpus, resolveRound, roundSummary, shouldStartResolution, startRound
+    endRound, lockInAction, lockInDueCpus, resolveRound, roundSummary, shouldStartResolution, startPlanningClock,
+    startRound
 } from './core/rounds.js';
 import { setSky } from './sky.js';
 import { getRankedPlayers, shouldGameEnd } from './core/gameState.js';
@@ -19,6 +20,7 @@ import { setGround } from './landscape.js';
 import { canHumanAct, humanTurret } from './humanPlayer.js';
 import { resetAim } from './aiming.js';
 import { updateBalloonSprites } from './balloons.js';
+import { playOpeningSweep } from './openingSweep.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { BANNER_FADE_MS, showBanner } from './ui/banner.js';
 import { info, trace, warn } from './logger.js';
@@ -55,16 +57,22 @@ function panCameraToTurret(scene, turret, durationMs = 1200) {
 }
 
 /**
- * Start the first round, once bases have been placed.
+ * Start the first round, once bases have been placed: work it out, so the balloons are up, then
+ * show the player round before the planning clock starts.
  * @param {Scene} scene
  */
-export function startRounds(scene) {
+export async function startRounds(scene) {
     const gameState = scene.gameState;
     for (const key of alivePlayerKeys(gameState)) {
         const slot = gameState[key].slot;
         if (slot !== null && slot !== undefined) placeTurret(gameState, key, scene.terrain, slot);
     }
-    beginPlanning(scene);
+    prepareRound(scene);
+    gameState.phase = null; // Nobody can act yet
+    updateGameUI(scene, gameState);
+    await playOpeningSweep(scene);
+    startPlanningClock(gameState, scene.time.now);
+    showPlanning(scene);
 }
 
 /**
@@ -72,6 +80,16 @@ export function startRounds(scene) {
  * @param {Scene} scene
  */
 function beginPlanning(scene) {
+    prepareRound(scene);
+    showPlanning(scene);
+    panCameraToTurret(scene, humanTurret(scene));
+}
+
+/**
+ * Work out a new round's wind, balloons and CPU plans, and move the balloons.
+ * @param {Scene} scene
+ */
+function prepareRound(scene) {
     const gameState = scene.gameState;
     scene.shownRound = null;
     resetAim(scene);
@@ -81,9 +99,15 @@ function beginPlanning(scene) {
     for (const [key, plan] of Object.entries(gameState.cpuPlans)) {
         trace(`🤖 ${nameOf(gameState, key)} plans to lock in at ${(plan.lockAt / 1000).toFixed(1)}s`);
     }
-    updateGameUI(scene, gameState);
+}
+
+/**
+ * Show that planning is under way.
+ * @param {Scene} scene
+ */
+function showPlanning(scene) {
+    updateGameUI(scene, scene.gameState);
     setSky(scene, 'planning');
-    panCameraToTurret(scene, humanTurret(scene));
 }
 
 /**

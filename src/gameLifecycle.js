@@ -3,7 +3,7 @@
 
 import { getRankedPlayers } from './core/gameState.js';
 import { info } from './logger.js';
-import { playResultsSequence, hideAimingInstructionsPanel } from './ui/index.js';
+import { playResultsSequence } from './ui/index.js';
 
 /**
  * Handle end of game: once the last round's summary has gone, show the results, then the winner
@@ -17,12 +17,7 @@ export function handleGameEnd(scene, reason, summaryMs) {
     // Set game ended flag for keyboard input handling
     scene.gameEnded = true;
     
-    // Hide aiming instructions panel if it's still visible
     const ui = scene.ui;
-    if (ui.aimingInstructionsPanel) {
-        hideAimingInstructionsPanel(ui.aimingInstructionsPanel);
-    }
-    
     const ranked = getRankedPlayers(scene.gameState, scene.playerData);
     const winner = ranked[0];
     ui.time.delayedCall(summaryMs, () => playResultsSequence(ui, scene.gameState, ranked, {

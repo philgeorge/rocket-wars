@@ -2,7 +2,7 @@
 // Entry point for Rocket Wars game logic
 
 import { setupLandscape, updateLandscape } from './landscape.js';
-import { createEnvironmentPanel, createPlayerStatsPanel, createAimingInstructionsPanel, showAimingInstructionsIfNeeded, createActionPanel, launchUiScene, uiSceneConfig } from './ui/index.js';
+import { createEnvironmentPanel, createPlayerStatsPanel, createActionPanel, launchUiScene, uiSceneConfig } from './ui/index.js';
 import { createGameState } from './core/gameState.js';
 import { updateAiming } from './aiming.js';
 import { startRounds, updateRoundFlow, fireAim, enterTeleportMode, exitTeleportMode, isTeleportMode, toggleTeleportMode } from './roundFlow.js';
@@ -240,17 +240,10 @@ function create() {
 
         ui.actionPanel = createActionPanel(ui, { onFire: () => fireAim(this), onTeleport: () => toggleTeleportMode(this) });
 
-        // Create aiming instructions panel (initially hidden)
-        ui.aimingInstructionsPanel = createAimingInstructionsPanel(ui, this.gameState.bonusItems > 0);
-
         // Initialize panel displays (single centralized call)
         updateGameUI(this, this.gameState);
 
-        // Planning starts once the aiming instructions (shown in a player's first game) are dismissed
-        const instructionsShown = showAimingInstructionsIfNeeded(ui, () => startRounds(this));
-        if (!instructionsShown) {
-            startRounds(this);
-        }
+        startRounds(this);
 
         info('🚀 Combat phase ready!');
     }).catch((err) => {

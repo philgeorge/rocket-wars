@@ -18,6 +18,8 @@ They should be implemented one at a time.
 
 ## Instructions for first aim and shot ✅
 
+This is the original plan. The instructions are now on a Game Controls page, opened from the first setup page.
+
 - Use a panel similar to the base selection panel, with a message:
   Aim by clicking or dragging,
   or by Enter and arrow keys.

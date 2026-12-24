@@ -1,0 +1,126 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { chooseFollowed, planFlights, planMoments, replaySpeed } from '../src/replayPlan.js';
+
+/** A shot flying right in a straight line: 1 step is 1/120 second. */
+function shot(playerKey, { from = 0, speed = 5, steps = 240, wins = [], missed = [], outcome = 'terrain', effects = [] } = {}) {
+    return {
+        shot: {
+            type: 'shot', playerKey, outcome, path: Array.from({ length: steps + 1 }, (_, i) => ({ x: from + i * speed, y: 300 })),
+            missedBalloons: missed.map(([balloonId, step]) => ({ balloonId, step }))
+        },
+        effects: [...wins.map(([balloonId, step]) => ({ type: 'bonus', balloonId, step })), ...effects]
+    };
+}
+const landing = flight => flight.launchAt + flight.duration;
+
+describe('planFlights', () => {
+    it('launches each shot half way through the one before, or 0.7 seconds after a short one', () => {
+        const flights = planFlights([shot('player2'), shot('player3', { steps: 60 }), shot('player4')], 'player1');
+        assert.deepEqual(flights.map(f => Math.round(f.launchAt)), [0, 1000, 1700]);
+    });
+
+    it('lands nothing else from 1.2 seconds before the human wins a balloon to 0.9 after', () => {
+        for (const order of [[0, 1, 2], [1, 0, 2], [2, 1, 0]]) {
+            for (const step of [30, 120, 230]) {
+                const shots = [shot('player1', { wins: [[1, step]] }), shot('player2', { steps: 150 }), shot('player3', { steps: 200 })];
+                const flights = planFlights(order.map(i => shots[i]), 'player1');
+                const [pickup] = flights.find(f => f.shot.playerKey === 'player1').pickups;
+                for (const other of flights.filter(f => f.shot.playerKey !== 'player1')) {
+                    const gap = landing(other) - pickup;
+                    assert.ok(gap <= -1899 || gap >= 899, `order ${order}, step ${step}: lands ${gap}ms from the pickup`);
+                }
+            }
+        }
+    });
+
+    it('leaves the timing alone for balloons other players win', () => {
+        const plain = planFlights([shot('player2'), shot('player3')], 'player1');
+        const winning = planFlights([shot('player2', { wins: [[1, 200]] }), shot('player3')], 'player1');
+        assert.deepEqual(winning.map(f => f.launchAt), plain.map(f => f.launchAt));
+    });
+
+    it('has a shot reach a balloon after the earlier shot that won it', () => {
+        const flights = planFlights([shot('player2', { wins: [[1, 230]] }), shot('player3', { missed: [[1, 10]] })], 'player1');
+        assert.ok(flights[1].launchAt + 10 / 120 * 1000 > flights[0].pickups[0]);
+    });
+});
+
+describe('planMoments', () => {
+    /** player2 flies on camera while player3 wins a balloon this far from it, long before anything lands. */
+    const other = (distance, extra = {}) => planFlights([
+        shot('player2', { steps: 480, speed: 0 }), shot('player3', { from: distance, speed: 0, steps: 600, wins: [[1, 120]], ...extra })
+    ], 'player1');
+
+    it("shows another player's pickup when it is near and nothing else is going on", () => {
+        const flights = other(400);
+        const moments = planMoments(flights, 'player1');
+        assert.equal(moments.length, 1);
+        assert.deepEqual([moments[0].flight, moments[0].isHumans], [flights[1], false]);
+    });
+
+    it('leaves it out when it is far away, or something lands around then', () => {
+        assert.equal(planMoments(other(1500), 'player1').length, 0);
+        assert.equal(planMoments(other(400, { wins: [[1, 230]] }), 'player1').length, 0);
+    });
+
+    it("always has the human's, wherever they are", () => {
+        const moments = planMoments(planFlights([shot('player2'), shot('player1', { from: 3000, wins: [[1, 100]] })], 'player1'), 'player1');
+        assert.deepEqual(moments.map(m => m.isHumans), [true]);
+    });
+});
+
+describe('chooseFollowed', () => {
+    /** Set each flight's state for a time, then ask who to follow. */
+    const at = (flights, moments, clock, followed) => {
+        for (const flight of flights) {
+            flight.state = clock < flight.launchAt ? 'waiting' : clock < landing(flight) ? 'flying' : 'landed';
+            if (flight.state === 'landed') flight.landedAt = landing(flight);
+        }
+        return chooseFollowed(flights, moments, clock, followed);
+    };
+    const nobody = { flight: null, moment: null };
+
+    it("leaves another shot for the human's pickup, then stays with the human's shot", () => {
+        const flights = planFlights([shot('player2', { steps: 900 }), shot('player1', { steps: 700, wins: [[1, 200]] })], 'player1');
+        const moments = planMoments(flights, 'player1');
+        const [pickup] = flights[1].pickups;
+        let followed = at(flights, moments, 100, nobody);
+        assert.equal(followed.flight, flights[0]);
+        followed = at(flights, moments, pickup, followed);
+        assert.equal(followed.flight, flights[1]);
+        followed = at(flights, moments, pickup + 1000, followed);
+        assert.equal(followed.flight, flights[1]);
+    });
+
+    it("goes back to the shot landing next after another player's pickup", () => {
+        const flights = planFlights([shot('player2', { steps: 480, speed: 0 }), shot('player3', { from: 300, speed: 0, steps: 600, wins: [[1, 120]] })], 'player1');
+        const moments = planMoments(flights, 'player1');
+        const [pickup] = flights[1].pickups;
+        const during = at(flights, moments, pickup, { flight: flights[0], moment: null });
+        assert.equal(during.flight, flights[1]);
+        assert.equal(at(flights, moments, pickup + 500, during).flight, flights[0]);
+    });
+
+    it('holds on an impact before moving on', () => {
+        const flights = planFlights([shot('player2'), shot('player3', { steps: 600 })], 'player1');
+        const followed = { flight: flights[0], moment: null };
+        assert.equal(at(flights, [], landing(flights[0]) + 600, followed).flight, flights[0]);
+        assert.equal(at(flights, [], landing(flights[0]) + 800, followed).flight, flights[1]);
+    });
+});
+
+describe('replaySpeed', () => {
+    it('slows down around a pickup, a direct hit and a knockout, but not an ordinary impact', () => {
+        const plan = options => planFlights([shot('player2', options)], 'player1')[0];
+        const winner = plan({ wins: [[1, 120]] });
+        assert.ok(replaySpeed(winner, winner.pickups[0]) < 0.5);
+        assert.equal(replaySpeed(winner, winner.pickups[0] - 600), 1);
+        assert.equal(replaySpeed(winner, landing(winner)), 1);
+        const hit = plan({ outcome: 'turret' });
+        assert.ok(replaySpeed(hit, landing(hit) - 50) < 0.5);
+        const knockout = plan({ effects: [{ type: 'eliminated' }] });
+        assert.ok(replaySpeed(knockout, landing(knockout) - 50) < 0.5);
+        assert.equal(replaySpeed(null, 100), 1);
+    });
+});

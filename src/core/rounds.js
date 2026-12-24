@@ -67,8 +67,7 @@ export function startRound(gameState, now, random = Math.random, terrain = undef
     // Before the wind changes, so they drift with the wind just played
     const lostBalloons = terrain ? updateBalloons(gameState, terrain, random) : [];
     updateWind(/** @type {any} */ (gameState), random);
-    gameState.phase = 'planning';
-    gameState.planningStartTime = now;
+    startPlanningClock(gameState, now);
     gameState.lockedActions = {};
     gameState.cpuPlans = {};
 
@@ -81,6 +80,16 @@ export function startRound(gameState, now, random = Math.random, terrain = undef
         };
     }
     return { lostBalloons };
+}
+
+/**
+ * Restart the planning clock, for a round whose planning is only shown to the player later.
+ * @param {Record<string, any>} gameState
+ * @param {number} now - Clock time in milliseconds
+ */
+export function startPlanningClock(gameState, now) {
+    gameState.phase = 'planning';
+    gameState.planningStartTime = now;
 }
 
 /**

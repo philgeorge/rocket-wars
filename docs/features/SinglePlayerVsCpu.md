@@ -78,7 +78,7 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 
 ## Base Placement
 - The human places their base first, as today.
-- Each CPU then places automatically: the camera pans to its spot and a panel says it is choosing, with a short pause so the player can see each base appear. A CPU prefers spots that are:
+- The CPUs then place automatically, all at once. The camera sweeps the landscape for 5 seconds, with names over the bases, before the planning clock starts (`src/openingSweep.js`). A CPU prefers spots that are:
   1. **Far from other bases**: it only considers spots at least 75% as far from the nearest base as the farthest free spot, so bases spread across the map.
   2. **Low and flat**: among those, it favours lower chunks whose neighbours are a similar height, as the design document suggests.
 - Pick randomly among the best few candidates rather than always the single best, so games vary.
@@ -113,7 +113,7 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 7. At the end, a summary of up to three lines: who destroyed whom, then the other hits, with the points earned, for example "Hal🤖 destroyed Ava🤖: +56 points" and "Pat hit Hal🤖 from distance: +18 points". Lines about the human are always kept. It shows for 1 second plus 1 second per line, then the next round's planning starts.
 
 Presentation:
-- The whole resolution is simulated up front when it starts, which is deterministic. Playback overlaps the shots: each launches when the one before is about halfway through its flight, and the camera follows one shot at a time, zooming out mid-flight and back in for the impact. The rules still resolve shots one at a time, so a later shot can occasionally be seen passing through terrain that an earlier one is about to remove.
+- The whole resolution is simulated up front when it starts, which is deterministic. Playback overlaps the shots: each launches when the one before is about halfway through its flight, and the camera follows one shot at a time, zooming out mid-flight and back in for the impact. It slows down for direct hits, knockouts and balloons won, and always shows the human winning a balloon (see [Bonus Items](BonusItems.md)). The rules still resolve shots one at a time, so a later shot can occasionally be seen passing through terrain that an earlier one is about to remove.
 - A tap or key press speeds up or skips the rest of the resolution. Online, this would be local only: it doesn't affect anyone else.
 - Aim to keep a resolution under about 10 seconds with four players, and not much longer with six.
 

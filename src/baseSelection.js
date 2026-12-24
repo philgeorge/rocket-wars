@@ -62,83 +62,43 @@ export function initializeBaseSelection(scene, gameConfig) {
  * @param {Function} resolve - Promise resolve function
  */
 function startBaseSelection(scene, players, resolve) {
-    /** How long each new base is shown before the next player chooses, or the game starts, in milliseconds. */
-    const BASE_PAUSE_MS = 700;
+    /** How long the human's new base is shown before the others appear, in milliseconds. */
+    const BASE_PAUSE_MS = 500;
 
     const terrain = scene.terrain;
-    let currentPlayerIndex = 0;
-    let availableSlots = listFreeSlots(terrain);
     const setupTurrets = [];
     
     const occupiedSlots = () => players.filter(p => p.slot !== null && p.slot !== undefined).map(p => p.slot);
 
-    function placeBase(player, slot, position) {
+    /**
+     * Put a player's base on a slot.
+     * @param {PlayerData} player
+     * @param {number} slot
+     */
+    function placeBase(player, slot) {
         info(`🎯 Player ${player.name} selected slot ${slot}`);
+        const position = turretPositionForSlot(terrain, slot);
         player.slot = slot;
         player.basePosition = position;
         // The preview already showed the turret at this height: now level the ground to meet it
         levelPad(terrain, slot);
-        drawLandscape(scene);
         const turret = createGunTurret(scene, position.x, position.y, player.team);
         player.turret = turret;
         setupTurrets.push(turret);
         trace(`🏭 Placed turret for ${player.name} at slot ${slot} (${position.x}, ${position.y})`);
-        availableSlots = listFreeSlots(terrain, occupiedSlots());
-
-        // Move to next player or complete setup
-        currentPlayerIndex++;
-        scene.time.delayedCall(BASE_PAUSE_MS, () => {
-            if (currentPlayerIndex < players.length) {
-                showBaseSelection(currentPlayerIndex);
-            } else {
-                completeSetup();
-            }
-        });
     }
 
-    /**
-     * A CPU chooses its base: pan the camera there, then place it.
-     * @param {PlayerData} player
-     */
-    function placeCpuBase(player) {
-        /** How long the camera takes to pan to a CPU's base, in milliseconds. */
-        const CPU_BASE_PAN_MS = 600;
-
-        const slot = chooseBaseSlot(terrain, occupiedSlots());
-        if (slot === -1) {
-            logError(`❌ No free slot for ${player.name}'s base`);
-            return;
+    /** The CPUs choose their bases, which all appear together. */
+    function placeCpuBases() {
+        for (const player of players.filter(({ kind }) => kind === 'cpu')) {
+            const slot = chooseBaseSlot(terrain, occupiedSlots());
+            if (slot === -1) logError(`❌ No free slot for ${player.name}'s base`);
+            else placeBase(player, slot);
         }
-        const position = turretPositionForSlot(terrain, slot);
-        const panel = createBaseSelectionPanel(scene.ui, player, true);
-        scene.cameras.main.pan(position.x, position.y, CPU_BASE_PAN_MS, 'Power2');
-        scene.time.delayedCall(CPU_BASE_PAN_MS, () => {
-            // The panel stays up while the new base is shown, and goes before what comes next
-            scene.time.delayedCall(BASE_PAUSE_MS, () => panel.destroy());
-            placeBase(player, slot, position);
-        });
+        drawLandscape(scene);
+        completeSetup();
     }
 
-    function showBaseSelection(playerIndex) {
-        const player = players[playerIndex];
-        
-        info(`🎯 Starting base selection for ${player.name} (${playerIndex + 1}/${players.length})`);
-
-        if (player.kind === 'cpu') {
-            placeCpuBase(player);
-            return;
-        }
-        
-        // Use the shared single-player base selection logic
-        startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, {
-            onBaseSelected: (slot, position) => placeBase(player, slot, position),
-            onCancelled: () => {
-                warn('🚫 Base selection cancelled - this should not happen in initial setup');
-                // In initial setup, cancellation shouldn't happen, but we could handle it
-            }
-        }, false);
-    }
-    
     function completeSetup() {
         info('🎯 Phaser-based base selection complete!', players);
         trace('🏭 Turrets created during base selection:', setupTurrets.length);
@@ -147,8 +107,16 @@ function startBaseSelection(scene, players, resolve) {
         resolve({ players: players, turrets: setupTurrets });
     }
     
-    // Start with first player
-    showBaseSelection(0);
+    // The human chooses first, with every slot still free
+    const human = players.find(({ kind }) => kind !== 'cpu');
+    startSinglePlayerSlotSelection(scene, human, terrain, listFreeSlots(terrain), {
+        onBaseSelected: slot => {
+            placeBase(human, slot);
+            drawLandscape(scene);
+            scene.time.delayedCall(BASE_PAUSE_MS, placeCpuBases);
+        },
+        onCancelled: () => warn('🚫 Base selection cancelled - this should not happen in initial setup')
+    }, false);
 }
 
 /**
@@ -163,7 +131,7 @@ function startBaseSelection(scene, players, resolve) {
 function startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, callbacks, isTeleportMode = false) {
     // Track the currently highlighted slot (by mouse/keyboard)
     let highlightedSlot = -1;
-    let currentPanel = createBaseSelectionPanel(scene.ui, player, false, isTeleportMode);
+    let currentPanel = createBaseSelectionPanel(scene.ui, player, isTeleportMode);
     let previewTurret = null;
     let isSelectionActive = true;
     const keyboardHandlers = [];

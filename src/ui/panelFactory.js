@@ -265,25 +265,15 @@ export function addPanelButton(scene, panel, { x, y, width, height, text, fontSi
  * Setup reusable input dismissal functionality for panels
  * @param {Phaser.Scene} scene - The UI scene
  * @param {Function} onDismiss - Callback function called when panel is dismissed
- * @param {Object} [options] - Configuration options
- * @param {boolean} [options.includeKeyboard=true] - Whether to listen for keyboard input
- * @param {boolean} [options.once=false] - Whether to use 'once' instead of 'on' for listeners
- * @param {number} [options.autoHideDelay=0] - Auto-hide delay in milliseconds (0 = no auto-hide)
  * @returns {Object} Object with cleanup and dismiss methods
  */
-export function setupPanelInputDismissal(scene, onDismiss, options = {}) {
-    const { includeKeyboard = true, once = false, autoHideDelay = 0 } = options;
+export function setupPanelInputDismissal(scene, onDismiss) {
     let dismissed = false;
-    let autoHideTimer = null;
     
     const handleInput = () => {
         if (!dismissed) {
             dismissed = true;
             cleanup();
-            if (autoHideTimer) {
-                autoHideTimer.remove();
-                autoHideTimer = null;
-            }
             onDismiss();
         }
     };
@@ -301,22 +291,12 @@ export function setupPanelInputDismissal(scene, onDismiss, options = {}) {
     
     const cleanup = () => {
         scene.input.off('pointerdown', handlePointer);
-        if (includeKeyboard && scene.input.keyboard) {
-            scene.input.keyboard.off('keydown', handleKey);
-        }
+        scene.input.keyboard?.off('keydown', handleKey);
     };
     
     // Set up event listeners
-    const method = once ? 'once' : 'on';
-    scene.input[method]('pointerdown', handlePointer);
-    if (includeKeyboard && scene.input.keyboard) {
-        scene.input.keyboard[method]('keydown', handleKey);
-    }
-    
-    // Set up auto-hide timer if specified
-    if (autoHideDelay > 0) {
-        autoHideTimer = scene.time.delayedCall(autoHideDelay, handleInput);
-    }
+    scene.input.on('pointerdown', handlePointer);
+    scene.input.keyboard?.on('keydown', handleKey);
     
     return { 
         cleanup, 
