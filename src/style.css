@@ -60,7 +60,9 @@ button:active {
   display: flex;
   justify-content: center;
   align-items: center;
+  box-sizing: border-box; /* Count the padding in the height, so the page only scrolls if it has to */
   min-height: 100vh;
+  min-height: 100dvh; /* Dynamic viewport height for modern browsers */
   padding: 20px;
 }
 
@@ -167,7 +169,9 @@ input, select {
   display: flex;
   justify-content: center;
   align-items: center;
+  box-sizing: border-box; /* Count the padding in the height, so the page only scrolls if it has to */
   min-height: 100vh;
+  min-height: 100dvh; /* Dynamic viewport height for modern browsers */
   padding: 20px;
 }
 
