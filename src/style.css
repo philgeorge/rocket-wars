@@ -240,6 +240,10 @@ input, select {
   margin-top: 0; /* Override default button margin */
 }
 
+#watch-last-game-button {
+  width: 100%;
+}
+
 /* Secondary button style */
 .secondary-button {
   background: #666 !important;

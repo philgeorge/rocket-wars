@@ -333,7 +333,9 @@ async function playShots(playback, shots) {
             }
 
             // The camera: what to look at, and how far out
+            const wasOn = followed.flight;
             followed = chooseFollowed(flights, moments, clock, followed);
+            if (followed.flight !== wasOn) logCamera(followed, clock);
             const focus = cameraFocus(flights, followed.flight);
             const targetZoom = followed.moment ? ZOOM_PICKUP
                 : followed.flight?.state === 'flying'
@@ -357,6 +359,17 @@ async function playShots(playback, shots) {
         // A skip ends the flights straight away
         playback.waiting.add(finish);
     }));
+}
+
+/**
+ * Log which shot the camera has moved to, and why, for telemetry.
+ * @param {import('./replayPlan.js').Followed} followed
+ * @param {number} clock
+ */
+function logCamera({ flight, moment }, clock) {
+    if (!flight) return;
+    const reason = moment ? 'moment' : 'next_to_land';
+    info(`TLM CAMERA t=${Math.round(clock)} player=${flight.shot.playerKey} lands=${Math.round(flight.launchAt + flight.duration)} reason=${reason}`);
 }
 
 /**

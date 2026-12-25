@@ -1,0 +1,161 @@
+// roundReplay.js
+// Watches the last game's rounds again, from test mode. Each is set up as it started, worked out again by
+// the same rules and shown by the same playback as in the game. Nothing here changes what is saved.
+
+import { hasSameOutcome, restoreRound } from './core/roundRecord.js';
+import { alivePlayerKeys, humanPlayerKey } from './core/players.js';
+import { copyTerrain } from './core/terrain.js';
+import { resolveRound } from './core/rounds.js';
+import { updateBalloonSprites } from './balloons.js';
+import { humanTurret } from './humanPlayer.js';
+import { setGround } from './landscape.js';
+import { clearLastShotPath } from './lastShotPath.js';
+import { info, warn } from './logger.js';
+import { playResolution } from './resolutionPlayback.js';
+import { roundAsText } from './roundHistory.js';
+import { markTeleport, showRoundSummary, showTotalsNow } from './roundFlow.js';
+import { setSky } from './sky.js';
+import { createGunTurret } from './turret.js';
+import { showBanner } from './ui/banner.js';
+import { createEnvironmentPanel, createPlayerStatsPanel, createReplayPanel } from './ui/index.js';
+import { updateGameUI } from './ui/updateUI.js';
+
+/** How long messages about the replay show. */
+const MESSAGE_MS = 1500;
+
+/** Time to see where everyone is, and for the balloons to rise into place, when a round plays straight away. */
+const LOOK_MS = 1700;
+
+/**
+ * Show the last game's rounds, starting by playing the latest. Changing round shows how it starts, and
+ * waits for the player to press REPLAY.
+ * @param {Scene} scene
+ * @param {import('./roundHistory.js').SavedGame} game
+ */
+export function startReplay(scene, game) {
+    const { ui } = scene;
+    let index = game.rounds.length - 1;
+    const { gameState } = restoreRound(game.rounds[index]);
+    const names = Object.keys(gameState.players).map(key => ({ name: gameState.players[key].name }));
+    ui.environmentPanel = createEnvironmentPanel(ui, gameState);
+    ui.playerStatsPanel = createPlayerStatsPanel(ui, gameState, names, ui.environmentPanel);
+    /** Whether the round on screen is still as it started. */
+    let isAtStart = false;
+    const show = (/** @type {number} */ next) => {
+        index = next;
+        setUpRound(scene, game.rounds[index]);
+        isAtStart = true;
+        ui.replayPanel.showPlace(index > 0, index < game.rounds.length - 1);
+    };
+    const play = async () => {
+        ui.replayPanel.setVisible(false);
+        if (!isAtStart) {
+            show(index);
+            await new Promise(resolve => scene.time.delayedCall(LOOK_MS, resolve));
+        }
+        isAtStart = false;
+        await playRound(scene, game.rounds[index]);
+        ui.replayPanel.setVisible(true);
+    };
+    ui.replayPanel = createReplayPanel(ui, {
+        onPrevious: () => show(index - 1),
+        onReplay: play,
+        onNext: () => show(index + 1),
+        onCopy: () => copyRound(scene, game, index),
+        // main.js tears down Phaser and shows the setup form
+        onExit: () => window.dispatchEvent(new window.CustomEvent('rocketwars:restart-to-setup'))
+    });
+    info(`📼 Replaying the last game: ${game.rounds.length} rounds, played on version ${game.version}`);
+    play();
+}
+
+/**
+ * Set a round up as it started, with the camera on the player's base.
+ * @param {Scene} scene
+ * @param {import('./roundHistory.js').SavedRound} saved
+ */
+function setUpRound(scene, saved) {
+    const { gameState, terrain } = restoreRound(saved);
+    clearLastRound(scene);
+    scene.gameState = /** @type {any} */ (gameState);
+    setGround(scene, terrain);
+    scene.turrets = alivePlayerKeys(gameState).map(key => {
+        const { x, y } = gameState[key].turret;
+        const turret = createGunTurret(scene, x, y, key);
+        turret.disableInteractive();
+        turret.updateHealthDisplay(gameState[key].health);
+        return turret;
+    });
+    updateBalloonSprites(scene, []);
+    // Mark the player's move, as it was when they chose it
+    const key = humanPlayerKey(gameState);
+    const move = key && gameState.lockedActions[key]?.find((/** @type {any} */ action) => action.type === 'teleport');
+    if (move) markTeleport(scene, move.slot, gameState[key].freeTeleports > 0);
+    const home = humanTurret(scene) ?? scene.turrets[0];
+    scene.cameras.main.setZoom(1).centerOn(home.x, home.y);
+    showTotalsNow(scene);
+    updateGameUI(scene, scene.gameState);
+}
+
+/**
+ * Play the round that has been set up.
+ * @param {Scene} scene
+ * @param {import('./roundHistory.js').SavedRound} saved
+ * @returns {Promise<void>} Resolves when it has finished or been skipped
+ */
+async function playRound(scene, saved) {
+    const { gameState } = scene;
+    const events = resolveRound(gameState, copyTerrain(scene.terrain));
+    updateGameUI(scene, gameState);
+    setSky(scene, 'playback');
+    if (!hasSameOutcome(saved, gameState)) {
+        warn('📼 This round came out differently from when it was played. The rules may have changed since.');
+        showBanner(scene.ui, 'This differs from the round as played', 'top', MESSAGE_MS);
+    }
+    await playResolution(scene, events);
+    gameState.phase = null;
+    setSky(scene, 'planning');
+    showRoundSummary(scene, events);
+}
+
+/**
+ * Remove what is left of the round shown before.
+ * @param {Scene} scene
+ */
+function clearLastRound(scene) {
+    for (const turret of scene.turrets ?? []) {
+        scene.tweens.killTweensOf(turret);
+        turret.destroy();
+    }
+    for (const balloon of scene.balloonSprites?.values() ?? []) {
+        scene.tweens.killTweensOf(balloon);
+        balloon.destroy();
+    }
+    scene.balloonSprites?.clear();
+    scene.teleportMarker?.destroy();
+    scene.teleportMarker = null;
+    scene.roundBanner?.destroy();
+    clearLastShotPath(scene);
+}
+
+/**
+ * Copy a round to the clipboard as text.
+ * @param {Scene} scene
+ * @param {import('./roundHistory.js').SavedGame} game
+ * @param {number} index
+ */
+function copyRound(scene, game, index) {
+    const round = game.rounds[index].start.state.currentRound;
+    // Browsers only allow this as a press ends, and phones don't count the start of one
+    window.addEventListener('pointerup', async () => {
+        let message = `Copied round ${round}`;
+        try {
+            await navigator.clipboard.writeText(roundAsText(game, index));
+        } catch (error) {
+            warn('Failed to copy the round:', error);
+            message = "Your browser didn't allow copying";
+        }
+        // Leaving the replay ends the scene before the browser answers
+        if (scene.ui.replayPanel?.active) showBanner(scene.ui, message, 'top', MESSAGE_MS);
+    }, { once: true });
+}

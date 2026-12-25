@@ -18,7 +18,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
-| Online multiplayer | Play against other people through a server that runs the same core rules. Test mode (`?test`) must not work in these games. |
+| Online multiplayer | Play against other people through a server that runs the same core rules. Test mode (`?test`) must not work in these games. `src/core/roundRecord.js` already splits a round into its start, which everyone can be sent, and each player's actions, which stay secret until it plays out. Browsers can differ in the last digits of their maths, so the server should decide the result. |
 | Personal bests | Save your best scores between games. |
 | Opponent ladder | A series of games against tougher and tougher CPU players. |
 | CPU personality | CPU players that teleport under fire, hold grudges and taunt in character. |
@@ -50,6 +50,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | Mobile support | Touch controls, compact panels and a camera that follows each shot. |
 | [Points scoring](features/Scoring.md) | Score for damage to others, more for long shots, plus bonuses for kills and for surviving. |
 | [Bonus items](features/BonusItems.md) | Balloons carrying crates drift across the sky. Fly a shot through one to win health, points, a heavy or cluster shot, two shots in one round, a free teleport that still lets you fire, health drained from opponents, or the leader teleported. |
+| Round recording | Every game saves its rounds, and test mode (`?test`) can replay them or copy one as text to investigate. |
 | Results table | Survivors first, then destroyed players, each ranked by points. |
 
 ## Discarded

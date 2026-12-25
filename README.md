@@ -81,6 +81,7 @@ The live site updates within a few minutes, once the "pages build and deployment
 These go on the end of the game's address, so they work on a phone too, and on the live version:
 
 - `?test`: test mode. While planning, a row of buttons gives you any bonus straight away, and pauses the planning clock.
+- `?test` also adds a **Watch Last Game** button to the setup page, once you have played a round. It replays any round of the latest game, even one played without `?test`, and **COPY** copies a round as text to investigate.
 - `?logLevel=info`: log more to the console (`error`, `warning`, `info` or `trace`). Use `?test&logLevel=info` for both.
 
 To leave one on in your own browser, set it in local storage instead, such as `localStorage.setItem('debug.logLevel', 'info')` or `localStorage.setItem('debug.test', 'true')`.

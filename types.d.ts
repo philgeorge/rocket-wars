@@ -131,12 +131,19 @@ declare global {
     updateSize: (width: number, height: number) => void;
   }
 
+  // Buttons for watching rounds again (see src/roundReplay.js)
+  interface ReplayPanel extends Phaser.GameObjects.Container {
+    showPlace: (hasPrevious: boolean, hasNext: boolean) => void;
+    updateSize: (width: number, height: number) => void;
+  }
+
   // The scene the panels are drawn in
   interface UiScene extends Phaser.Scene {
     environmentPanel?: EnvironmentPanel;
     playerStatsPanel?: PlayerStatsPanel;
     actionPanel?: ActionPanel;
     testPanel?: TestPanel;
+    replayPanel?: ReplayPanel;
   }
 
   // The game scene, with everything we add to it. Add new fields here.
@@ -162,6 +169,7 @@ declare global {
     shownHealth?: Record<string, number> | null;
     shownPoints?: Record<string, number> | null;
     shownRound?: number | null;
+    roundBanner?: Phaser.GameObjects.Container; // The latest round summary
 
     // The human's last shot, drawn as a dotted line
     lastShotPath?: Phaser.GameObjects.Graphics | null;

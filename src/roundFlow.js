@@ -5,9 +5,11 @@
 // plays it back, and the next round starts. The rules are all in core/rounds.js.
 
 import {
-    actionsLeft, endRound, finishPlanning, lockInAction, lockInDueCpus, resolveRound, roundSummary, shouldStartResolution, startPlanningClock,
+    actionsLeft, endRound, finishPlanning, lockInAction, lockInDueCpus, roundSummary, shouldStartResolution, startPlanningClock,
     startRound, teleportLeaders
 } from './core/rounds.js';
+import { resolveAndRecord } from './core/roundRecord.js';
+import { saveRound } from './roundHistory.js';
 import { setSky } from './sky.js';
 import { getRankedPlayers, shouldGameEnd } from './core/gameState.js';
 import { alivePlayerKeys, humanPlayerKey, isCpuPlayer, placeTurret } from './core/players.js';
@@ -249,15 +251,11 @@ export function isTeleportMode(scene) {
 }
 
 /**
- * Lock in a teleport to the chosen slot, and mark the destination. With a free teleport they move there
- * now, so they can aim from it, and the marker shows where they were.
+ * Lock in a teleport to the chosen slot, and mark it.
  * @param {Scene} scene
  * @param {number} slot
  */
 function lockInHumanTeleport(scene, slot) {
-    /** How faded the marker for where they will be, or were, is. */
-    const TELEPORT_MARKER_ALPHA = 0.35;
-
     const gameState = scene.gameState;
     gameState.teleportMode = false;
     const key = humanPlayerKey(gameState);
@@ -268,20 +266,47 @@ function lockInHumanTeleport(scene, slot) {
         return;
     }
     logLockIn(scene, key);
+    markTeleport(scene, slot, isFree);
+    if (isFree) {
+        // An aim from the old base shouldn't fire from the new one unless they adjust it
+        cancelAim(scene);
+        panCameraToTurret(scene, humanTurret(scene), 500);
+    }
+    updateGameUI(scene, gameState);
+}
+
+/**
+ * Mark where the human will teleport to. With a free teleport they move there now, so they can aim from
+ * it, and the marker shows where they were.
+ * @param {Scene} scene
+ * @param {number} slot
+ * @param {boolean} isFree
+ */
+export function markTeleport(scene, slot, isFree) {
+    /** How faded the marker for where they will be, or were, is. */
+    const TELEPORT_MARKER_ALPHA = 0.35;
+
     const turret = humanTurret(scene);
     const { x, y } = turretPositionForSlot(scene.terrain, slot);
     const marked = isFree ? { x: turret.x, y: turret.y } : { x, y };
-    scene.teleportMarker = createGunTurret(scene, marked.x, marked.y, key);
+    scene.teleportMarker = createGunTurret(scene, marked.x, marked.y, turret.team);
     scene.teleportMarker.setAlpha(TELEPORT_MARKER_ALPHA);
     scene.teleportMarker.disableInteractive();
     if (isFree) {
         scene.teleportMarker.barrel.rotation = turret.barrel.rotation;
         turret.setPosition(x, y);
-        // An aim from the old base shouldn't fire from the new one unless they adjust it
-        cancelAim(scene);
-        panCameraToTurret(scene, turret, 500);
     }
-    updateGameUI(scene, gameState);
+}
+
+/**
+ * Hold the health and points on screen as they are now: they then change as the playback reaches each hit.
+ * @param {Scene} scene
+ */
+export function showTotalsNow(scene) {
+    const gameState = scene.gameState;
+    const keys = alivePlayerKeys(gameState);
+    scene.shownHealth = Object.fromEntries(keys.map(key => [key, gameState[key].health]));
+    scene.shownPoints = Object.fromEntries(keys.map(key => [key, gameState[key].points]));
 }
 
 /**
@@ -299,14 +324,13 @@ function beginResolution(scene, reason) {
     const resolveTime = planningSeconds(scene);
     const roundStart = gameState.planningStartTime;
 
-    // Health and points as shown on screen: they change as the playback reaches each hit
-    scene.shownHealth = Object.fromEntries(alivePlayerKeys(gameState).map(key => [key, gameState[key].health]));
-    scene.shownPoints = Object.fromEntries(alivePlayerKeys(gameState).map(key => [key, gameState[key].points]));
+    showTotalsNow(scene);
 
     // Resolve on a copy of the terrain: the real one changes as the playback reaches each impact
     const plannedTerrain = copyTerrain(scene.terrain);
     const lockedBefore = new Set(Object.keys(gameState.lockedActions));
-    const events = resolveRound(gameState, plannedTerrain);
+    const { events, record } = resolveAndRecord(gameState, plannedTerrain);
+    saveRound(record, scene.scale);
     // CPUs still thinking were locked in by resolveRound, with their planned times
     for (const key of Object.keys(gameState.lockedActions)) {
         if (!lockedBefore.has(key)) logLockIn(scene, key);
@@ -348,6 +372,27 @@ function logImpacts(events) {
 }
 
 /**
+ * Say what happened in a round.
+ * @param {Scene} scene
+ * @param {import('./core/rounds.js').RoundEvent[]} events
+ * @returns {number} How long it shows for, in milliseconds
+ */
+export function showRoundSummary(scene, events) {
+    /** A base time plus some for each line. */
+    const SUMMARY_BASE_MS = 1000;
+    const SUMMARY_LINE_MS = 1000;
+
+    const gameState = scene.gameState;
+    const summary = roundSummary(events, key => nameOf(gameState, key), humanPlayerKey(gameState));
+    info(`📣 Round ${scene.shownRound ?? gameState.currentRound}: ${summary.join('. ')}`);
+    const summaryMs = SUMMARY_BASE_MS + SUMMARY_LINE_MS * summary.length;
+    // Where a line has to wrap, keep its ending ("from distance: +44 points") together
+    const lines = summary.map(line => line.replace(/(from distance: )?\S+ points?$/, ending => ending.replaceAll(' ', '\u00a0')));
+    scene.roundBanner = showBanner(scene.ui, lines.join('\n'), 'top', summaryMs);
+    return summaryMs;
+}
+
+/**
  * After the playback: make the terrain match the resolved round, remove destroyed players and
  * start the next round or end the game.
  * @param {Scene} scene
@@ -356,10 +401,6 @@ function logImpacts(events) {
  * @param {import('./core/rounds.js').RoundEvent[]} events - The round's timeline, for its summary
  */
 async function finishRound(scene, plannedTerrain, roundStart, events) {
-    /** How long the round summary shows: a base time plus some for each line. The next round's
-     * planning starts after it. */
-    const SUMMARY_BASE_MS = 1000;
-    const SUMMARY_LINE_MS = 1000;
     const HOME_PAN_MS = 700;
 
     const gameState = scene.gameState;
@@ -391,12 +432,8 @@ async function finishRound(scene, plannedTerrain, roundStart, events) {
     const teleports = isOver ? [] : teleportLeaders(gameState, nextTerrain);
     for (const { causedBy, playerKey, slot } of teleports) info(`TLM TELEPORT_LEADER player=${playerKey} slot=${slot} by=${causedBy}`);
 
-    const summary = roundSummary([...events, ...teleports], key => nameOf(gameState, key), humanPlayerKey(gameState));
-    info(`📣 Round ${round}: ${summary.join('. ')}`);
-    const summaryMs = SUMMARY_BASE_MS + SUMMARY_LINE_MS * summary.length;
-    // Where a line has to wrap, keep its ending ("from distance: +44 points") together
-    const lines = summary.map(line => line.replace(/(from distance: )?\S+ points?$/, ending => ending.replaceAll(' ', '\u00a0')));
-    showBanner(scene.ui, lines.join('\n'), 'top', summaryMs);
+    // The next round's planning starts after it
+    const summaryMs = showRoundSummary(scene, [...events, ...teleports]);
 
     if (isOver) {
         const human = humanPlayerKey(gameState);

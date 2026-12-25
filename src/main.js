@@ -7,6 +7,7 @@ import { createGameState } from './core/gameState.js';
 import { updateAiming } from './aiming.js';
 import { setUpTestMode, updateTestMode } from './testMode.js';
 import { startRounds, updateRoundFlow, pressFire, enterTeleportMode, exitTeleportMode, isTeleportMode, toggleTeleportMode } from './roundFlow.js';
+import { startReplay } from './roundReplay.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { initializeGameSetup, showFormHideGame } from './gameSetup.js';
 import { setSky } from './sky.js';
@@ -25,10 +26,7 @@ let gameInstance = null; // Track the Phaser.Game instance for teardown on resta
 
 // Initialize game setup and wait for form submission
 initializeGameSetup().then((config) => {
-    gameConfig = config;
-    WORLD_WIDTH = worldWidthFor(gameConfig.numPlayers, gameConfig.gravity);
-    info(`World width calculated: ${WORLD_WIDTH} pixels for ${gameConfig.numPlayers} players`);
-    info(`Gravity set to: ${gameConfig.gravity} (effective: ${gameConfig.gravity * 5} pixels/sec²)`);
+    useConfig(config);
     startGame();
 
     // After first start, enable event-driven restarts
@@ -54,14 +52,26 @@ initializeGameSetup().then((config) => {
         }
         const detail = /** @type {CustomEvent} */ (ev).detail || {};
         if (detail && typeof detail === 'object') {
-            gameConfig = detail;
-            WORLD_WIDTH = worldWidthFor(gameConfig.numPlayers, gameConfig.gravity);
-            info(`World width recalculated: ${WORLD_WIDTH} pixels for ${gameConfig.numPlayers} players`);
-            info(`Gravity set to: ${gameConfig.gravity} (effective: ${gameConfig.gravity * 5} pixels/sec²)`);
+            useConfig(detail);
             startGame();
         }
     });
 });
+
+/**
+ * Use a game's settings, or the last game's rounds to watch again, and work out how wide its world is.
+ * @param {any} config - From the setup form
+ */
+function useConfig(config) {
+    gameConfig = config;
+    if (config.replay) {
+        WORLD_WIDTH = config.replay.rounds[0].start.terrain.width;
+        return;
+    }
+    WORLD_WIDTH = worldWidthFor(config.numPlayers, config.gravity);
+    info(`World width calculated: ${WORLD_WIDTH} pixels for ${config.numPlayers} players`);
+    info(`Gravity set to: ${config.gravity} (effective: ${config.gravity * 5} pixels/sec²)`);
+}
 
 /**
  * The drawable area for the game: the game container's size inside its safe-area padding.
@@ -192,10 +202,16 @@ function create() {
     this.events.once('destroy', () => window.removeEventListener('resize', handleResize));
 
     // Set up world landscape (generation, drawing, and boundaries)
-    setupLandscape(this, WORLD_WIDTH, WORLD_HEIGHT);
+    const { replay } = gameConfig;
+    setupLandscape(this, WORLD_WIDTH, WORLD_HEIGHT, replay?.rounds[0].start.terrain);
 
     // Set up camera controls and input BEFORE player setup so scrolling works during setup
     this.cameraControls = setupCameraAndInput(this, () => pressFire(this));
+
+    if (replay) {
+        launchUiScene(this).then(() => startReplay(this, replay)).catch(err => error('❌ Replay failed:', err));
+        return;
+    }
 
     // Start base selection stage instead of immediately placing turrets
     info('🎮 Starting base selection stage...');

@@ -9,3 +9,4 @@ export { createBaseSelectionPanel, hideBaseSelectionPanel, showBaseSelectionPane
 export { launchUiScene, uiSceneConfig } from './uiScene.js';
 export { createActionPanel } from './actionPanel.js';
 export { createTestPanel } from './testPanel.js';
+export { createReplayPanel } from './replayPanel.js';

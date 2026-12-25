@@ -4,7 +4,7 @@
 // line, so what players see is what projectiles hit.
 
 import { generateLandscapePoints } from './core/landscape.js';
-import { createTerrain, slotAtX, turretPositionForSlot, SLOT_WIDTH } from './core/terrain.js';
+import { copyTerrain, createTerrain, slotAtX, turretPositionForSlot, SLOT_WIDTH } from './core/terrain.js';
 import { landscapeSectionCount } from './core/worldSize.js';
 import { info } from './logger.js';
 
@@ -20,16 +20,17 @@ export const GROUND_MOVE_MS = 500;
  */
 
 /**
- * Generate a landscape and draw it. Sets scene.terrain, the ground as shown on screen.
+ * Draw the landscape, generating one unless it is given. Sets scene.terrain, the ground as shown on screen.
  * @param {Scene} scene
  * @param {number} worldWidth
  * @param {number} worldHeight
+ * @param {import('./core/terrain.js').Terrain} [terrain] - Copied, not changed
  */
-export function setupLandscape(scene, worldWidth, worldHeight) {
+export function setupLandscape(scene, worldWidth, worldHeight, terrain = undefined) {
     const numPoints = Math.floor(worldWidth / SLOT_WIDTH);
     const numSections = landscapeSectionCount(worldWidth);
-    const points = generateLandscapePoints({ width: worldWidth, worldHeight, baseY: worldHeight - 100, numPoints, numSections });
-    scene.terrain = createTerrain(points, worldWidth, worldHeight);
+    scene.terrain = terrain ? copyTerrain(terrain) : createTerrain(
+        generateLandscapePoints({ width: worldWidth, worldHeight, baseY: worldHeight - 100, numPoints, numSections }), worldWidth, worldHeight);
     scene.landscapeGraphics = scene.add.graphics();
     /** @type {GroundMove[]} */
     scene.groundMoves = [];

@@ -26,6 +26,7 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 - Modules are cache-busted by the import map in `index.html`, so keep imports as plain relative paths (no `?v=` in import lines) and let `npm run update-version` maintain the map.
 - Base selection destroys its keyboard `Key` objects when it finishes, and Phaser shares those objects, so listen for presses with `scene.input.keyboard.on('keydown')` rather than `key.on('down')`.
 - `?test` on the address turns on test mode (`src/testMode.js`), which gives you any bonus and pauses the planning clock. Read new debug settings with `loadDebugSetting` in `src/debugSettings.js`, which takes them from the address or localStorage.
+- Every game saves its rounds in localStorage as `lastGame` (`src/roundHistory.js`). To investigate one the user has copied, use `restoreRound` in `src/core/roundRecord.js`, then `resolveRound`, which also works in Node. `hasSameOutcome` shows whether it still plays the same. With `logLevel=info`, `TLM CAMERA` lines show what the replay camera followed and why.
 
 ## Working agreements
 

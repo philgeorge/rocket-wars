@@ -2,6 +2,8 @@
 // Game startup and configuration form handling for Rocket Wars
 
 import { loadGameConfig, saveGameConfig } from './storage.js';
+import { loadDebugSetting } from './debugSettings.js';
+import { loadLastGame } from './roundHistory.js';
 import { isTouchDevice } from './deviceDetection.js';
 import { info, error } from './logger.js';
 import { GAME_VERSION } from './constants.js';
@@ -93,6 +95,11 @@ function initializeFormHandlers(onGameStart) {
     setupSliderListener(bonusItemsSlider, bonusItemsValue);
     
     setupGameControlsPage();
+    document.getElementById('watch-last-game-button')?.addEventListener('click', () => {
+        const replay = loadLastGame();
+        if (replay) launchGame({ replay }, onGameStart);
+    });
+    offerLastGame();
 
     // Handle form submission
     form.addEventListener('submit', (e) => {
@@ -183,6 +190,7 @@ export function showFormHideGame() {
     if (gameContainer) {
         gameContainer.style.display = 'none';
     }
+    offerLastGame();
 }
 
 /**
@@ -248,13 +256,29 @@ function showPlayerNamesForm(settings, onGameStart) {
         const gameConfig = buildGameConfig(finalSettings, Math.random, error);
         info('Game config with players:', gameConfig);
 
-        hideFormShowGame();
-
-        // Call the game start callback with the final configuration (initial load path)
-        onGameStart(gameConfig);
-        // Also dispatch an event so subsequent restarts can start the game again
-        try {
-            window.dispatchEvent(new window.CustomEvent('rocketwars:start-game', { detail: gameConfig }));
-        } catch {}
+        launchGame(gameConfig, onGameStart);
     };
+}
+
+/**
+ * Show the game and start it.
+ * @param {Object} config - The game's settings, or { replay } with the last game's rounds to watch
+ * @param {Function} onGameStart
+ */
+function launchGame(config, onGameStart) {
+    hideFormShowGame();
+    // The first time the page starts a game
+    onGameStart(config);
+    // Any later time
+    try {
+        window.dispatchEvent(new window.CustomEvent('rocketwars:start-game', { detail: config }));
+    } catch {}
+}
+
+/**
+ * In test mode, show the button to watch the last game's rounds, if there are any.
+ */
+function offerLastGame() {
+    const button = document.getElementById('watch-last-game-button');
+    if (button) button.hidden = loadDebugSetting('test', false) !== true || !loadLastGame();
 }
