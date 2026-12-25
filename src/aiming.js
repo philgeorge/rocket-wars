@@ -122,7 +122,7 @@ export function updateAiming(scene) {
     if (!scene.aim) return;
     const { line } = scene.aim;
     const turret = aimingTurret(scene);
-    const panel = scene.ui.actionPanel;
+    const { actionPanel: panel, aimReadout } = scene.ui;
     line.setVisible(!!turret);
     // While choosing where to teleport, the panel stays up to cancel it
     const canAct = canHumanAct(scene);
@@ -133,6 +133,7 @@ export function updateAiming(scene) {
         const left = actionsLeft(gameState, key);
         panel.showActions({ choosing: gameState.teleportMode, special: gameState[key].specialShots[left.shotNumber - 1] ?? null, left });
     }
+    aimReadout.setVisible(!!turret && isMovingAim(scene));
     if (!turret) {
         scene.aim.drag = null;
         scene.aim.drawn = '';
@@ -154,6 +155,7 @@ export function updateAiming(scene) {
     drawAim(line, turret, turret.aim, reach, 0.9);
     turret.setGunAngle(Phaser.Math.RadToDeg(angle));
     panel.updateDisplay(turret.aim);
+    aimReadout.updateDisplay(turret.aim);
 }
 
 /**
@@ -186,6 +188,15 @@ export function startAimDrag(scene, pointer) {
  */
 export function isDraggingAim(scene) {
     return !!scene.aim?.drag;
+}
+
+/**
+ * Whether the human has moved the aim in the drag in progress, rather than only pressing on it.
+ * @param {Scene} scene
+ * @returns {boolean}
+ */
+export function isMovingAim(scene) {
+    return !!scene.aim?.drag?.moved;
 }
 
 /**

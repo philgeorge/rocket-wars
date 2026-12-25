@@ -2,7 +2,7 @@
 // Entry point for Rocket Wars game logic
 
 import { setupLandscape, updateLandscape } from './landscape.js';
-import { createEnvironmentPanel, createPlayerStatsPanel, createActionPanel, launchUiScene, uiSceneConfig } from './ui/index.js';
+import { createEnvironmentPanel, createPlayerStatsPanel, createActionPanel, createAimReadout, launchUiScene, uiSceneConfig } from './ui/index.js';
 import { createGameState } from './core/gameState.js';
 import { updateAiming } from './aiming.js';
 import { setUpTestMode, updateTestMode } from './testMode.js';
@@ -256,6 +256,7 @@ function create() {
         ui.playerStatsPanel = createPlayerStatsPanel(ui, this.gameState, playerData, ui.environmentPanel);
 
         ui.actionPanel = createActionPanel(ui, { onFire: () => pressFire(this), onTeleport: () => toggleTeleportMode(this) });
+        ui.aimReadout = createAimReadout(ui);
         setUpTestMode(this);
 
         // Initialize panel displays (single centralized call)

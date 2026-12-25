@@ -125,6 +125,12 @@ declare global {
     updateSize: (width: number, height: number) => void;
   }
 
+  // The angle and power, in large numbers, while dragging the aim
+  interface AimReadout extends Phaser.GameObjects.Container {
+    updateDisplay: (aim: import('./src/core/aim.js').Aim) => void;
+    updateSize: (width: number, height: number) => void;
+  }
+
   // Buttons for test mode (see src/testMode.js)
   interface TestPanel extends Phaser.GameObjects.Container {
     showPaused: (isPaused: boolean) => void;
@@ -142,6 +148,7 @@ declare global {
     environmentPanel?: EnvironmentPanel;
     playerStatsPanel?: PlayerStatsPanel;
     actionPanel?: ActionPanel;
+    aimReadout?: AimReadout;
     testPanel?: TestPanel;
     replayPanel?: ReplayPanel;
   }

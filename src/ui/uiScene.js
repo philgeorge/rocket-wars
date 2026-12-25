@@ -45,6 +45,15 @@ export function launchUiScene(scene) {
 }
 
 /**
+ * How far down the screen the top panels reach, whichever is taller.
+ * @param {UiScene} ui - The UI scene
+ * @returns {number}
+ */
+export function topPanelsBottom(ui) {
+    return Math.max(...[ui.environmentPanel, ui.playerStatsPanel].map((/** @type {any} */ panel) => (panel ? panel.y + panel.panelHeight : 0)));
+}
+
+/**
  * Put a panel in its place now, and again whenever the window changes size.
  * @param {Phaser.Scene} ui - The UI scene
  * @param {Phaser.GameObjects.Container} panel

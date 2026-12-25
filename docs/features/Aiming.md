@@ -8,6 +8,7 @@ Players set an aim, adjust it as often as they like, then fire as a separate ste
 
 - The aiming line is there from the start of each round, where it was last left.
 - **Drag** from the turret or anywhere along the line to move the aim. The end of the line moves as far as the pointer does, so grabbing its tip makes it follow the pointer. Letting go leaves it in place, so running out of space only means dragging again.
+- **While dragging,** the angle and power show in large numbers near the top of the screen, as a hand on a touch screen can cover the panel at the bottom.
 - **Drag anywhere else** to look around the landscape between adjustments.
 - **Click or tap the turret** without dragging to go back to the last shot's aim.
 - **FIRE**, in the panel at the bottom, locks in the shot. The panel also shows the angle and power, and has a TELEPORT button for the other thing a player can do with their round. While choosing where to teleport, it offers CANCEL instead.
@@ -20,6 +21,7 @@ Players set an aim, adjust it as often as they like, then fire as a separate ste
 - `src/core/aim.js`: turning a dragged-to point into an angle and power, and back.
 - `src/aiming.js`: this round's aiming (`scene.aim`), dragging, and drawing the line. The aim itself is on the turret, so it carries over between rounds.
 - `src/ui/actionPanel.js`: the angle and power, and the FIRE, TELEPORT and CANCEL buttons.
+- `src/ui/aimReadout.js`: the large angle and power shown while dragging.
 - `fireAim` in `src/roundFlow.js`: locks in the shot.
 
 Drags are measured in screen pixels, so the camera moving doesn't change the aim. Only the finger that started a drag can move it.

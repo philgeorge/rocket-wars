@@ -5,7 +5,7 @@
 import { BALLOON_COLOUR, drawBonusIcon } from '../bonusIcons.js';
 import { BONUS_KINDS } from '../core/bonusItems.js';
 import { addPanelButton, createBasePanel } from './panelFactory.js';
-import { keepPlaced } from './uiScene.js';
+import { keepPlaced, topPanelsBottom } from './uiScene.js';
 
 const BONUS_COLORS = { fill: BALLOON_COLOUR, stroke: 0x777777, text: '#000000' };
 const BONUS_HOVER_COLORS = { fill: 0xffffff, stroke: 0xffffff, text: '#000000' };
@@ -66,9 +66,8 @@ export function createTestPanel(scene, { onBonus, onPause }) {
     panel.showPaused(false);
 
     keepPlaced(scene, panel, screenWidth => {
-        // Below whichever top panel reaches down further. Worked out here as they have just been placed too.
-        const bottoms = [scene.environmentPanel, scene.playerStatsPanel].map((/** @type {any} */ top) => (top ? top.y + top.panelHeight : 0));
-        panel.setPosition(Math.round((screenWidth - width) / 2), Math.max(...bottoms) + MARGIN);
+        // Worked out here, as the top panels have just been placed too
+        panel.setPosition(Math.round((screenWidth - width) / 2), topPanelsBottom(scene) + MARGIN);
     });
     panel.setVisible(false);
     return panel;

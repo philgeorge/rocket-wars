@@ -3,6 +3,7 @@
 // the human any bonus and pauses the planning clock. Opened by adding ?test to the address (see
 // debugSettings.js). It must not work in online games.
 
+import { isMovingAim } from './aiming.js';
 import { applyBonus } from './core/bonusItems.js';
 import { humanPlayerKey } from './core/players.js';
 import { loadDebugSetting } from './debugSettings.js';
@@ -44,7 +45,8 @@ export function updateTestMode(scene) {
         gameState.planningStartTime = Math.min(now, gameState.planningStartTime + now - testMode.lastTime);
     }
     testMode.lastTime = now;
-    scene.ui.testPanel.setVisible(canHumanAct(scene) && !gameState.teleportMode);
+    // The aim's numbers show in the same place
+    scene.ui.testPanel.setVisible(canHumanAct(scene) && !gameState.teleportMode && !isMovingAim(scene));
 }
 
 /**
