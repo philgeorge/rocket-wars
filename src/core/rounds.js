@@ -1,6 +1,6 @@
 // core/rounds.js
-// Plan-then-resolve rounds: everyone locks in one action (a shot or a teleport) during
-// planning, then the actions play out in order. resolveRound works out the whole round in
+// Plan-then-resolve rounds: everyone locks in an action (a shot or a teleport, or more with a bonus)
+// during planning, then the actions play out in order. resolveRound works out the whole round in
 // advance and returns a timeline of events for the scene to play back (or a server to send).
 // Plain JavaScript with no Phaser or browser dependencies. Times are clock milliseconds passed
 // in as `now`, so there are no timers here.
@@ -10,7 +10,7 @@ import { updateWind } from './gameState.js';
 import { finishFlight, flightConditions, launch } from './trajectory.js';
 import { digCrater, fallDamage, groundChange, groundYAt, isSlotFree, listFreeSlots, levelPad, turretPositionForSlot } from './terrain.js';
 import { isLongShot, KILL_POINTS, longShotMultiplier } from './scoring.js';
-import { applyBonus, balloonsTouched, DOUBLE_POINTS, HEAVY_STRENGTH, updateBalloons } from './bonusItems.js';
+import { applyBonus, balloonsTouched, HEAVY_STRENGTH, updateBalloons } from './bonusItems.js';
 import { CLUSTER_STRENGTH, simulateCluster } from './cluster.js';
 import { chooseCpuAction, plannedLockInTime } from './cpu.js';
 import { pickOne } from './random.js';
@@ -24,8 +24,15 @@ import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurr
 
 /**
  * A locked-in action. lockedAt is milliseconds after planning started: when the human locked
- * in, or a CPU's planned lock-in time (even if planning ended before then).
- * @typedef {PlannedAction & { lockedAt: number }} LockedAction
+ * in, or a CPU's planned lock-in time (even if planning ended before then). fromSlot: for the human's
+ * shots, the base it was aimed from, which they may have left by the time it flies.
+ * @typedef {PlannedAction & { lockedAt: number, fromSlot?: number }} LockedAction
+ */
+
+/**
+ * What a player can still do this round. shots: how many; shotNumber: which one is next, of
+ * shotCount; canTeleport and isTeleportFree: a free one leaves them their shots.
+ * @typedef {{ shots: number, shotNumber: number, shotCount: number, canTeleport: boolean, isTeleportFree: boolean }} ActionsLeft
  */
 
 /**
@@ -47,14 +54,14 @@ import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurr
  *   | { type: 'explosion', playerKey: string, kind: 'terrain'|'turret', x: number, y: number, radius: number }
  *   | { type: 'terrain' } & import('./terrain.js').GroundChange
  *   | { type: 'damage', playerKey: string, attackerKey: string|null, cause: 'direct'|'blast'|'fall', amount: number, health: number,
- *       points: number, multiplier: number, isDoubled: boolean }
+ *       points: number, multiplier: number }
  *   | { type: 'fall', playerKey: string, fromY: number, toY: number }
  *   | { type: 'eliminated', playerKey: string, killerKey: string|null, points: number }} RoundEvent
  *   points: what the attacker or killer scores for it; multiplier: the long shot multiplier in those points;
  *   step: index along the shot's path where it touched the balloon; missedBalloons: balloons it passed through that an
  *   earlier shot had already won; splitStep: 0, or for the extra missiles of a cluster shot, how many steps after launch
  *   its path starts, each following the main one's event and effects; causedBy: who won the bonus that teleported the
- *   leader, or null for a teleport the player chose; isDoubled: the first points a shot scores with double points
+ *   leader, or null for a teleport the player chose
  */
 
 /**
@@ -73,6 +80,7 @@ export function startRound(gameState, now, random = Math.random, terrain = undef
     updateWind(/** @type {any} */ (gameState), random);
     startPlanningClock(gameState, now);
     gameState.lockedActions = {};
+    gameState.finishedPlanning = [];
     gameState.cpuPlans = {};
 
     for (const key of alivePlayerKeys(gameState)) {
@@ -119,8 +127,80 @@ export function planningTimeRemaining(gameState, now) {
 }
 
 /**
- * Whether a player may lock in an action: planning is on, the player is alive and hasn't
- * locked in yet, and (when `now` is given) time hasn't run out.
+ * The bonuses that give a player more to do this round. CPU players can win them, but never use them.
+ * @param {Record<string, any>} gameState
+ * @param {string} playerKey
+ * @returns {{ hasTwoShots: boolean, hasFreeTeleport: boolean }}
+ */
+function extraActions(gameState, playerKey) {
+    const { twoShots, freeTeleports } = gameState[playerKey];
+    const canUse = !isCpuPlayer(gameState, playerKey);
+    return { hasTwoShots: canUse && twoShots > 0, hasFreeTeleport: canUse && freeTeleports > 0 };
+}
+
+/**
+ * What a player can still do this round, going by what they have locked in and the bonuses they hold:
+ * one shot or a teleport, two shots with that bonus, and with a free teleport, a move as well as
+ * their shots, in either order.
+ * @param {Record<string, any>} gameState
+ * @param {string} playerKey
+ * @returns {ActionsLeft}
+ */
+export function actionsLeft(gameState, playerKey) {
+    const { hasTwoShots, hasFreeTeleport } = extraActions(gameState, playerKey);
+    const locked = gameState.lockedActions?.[playerKey] ?? [];
+    const fired = locked.filter(({ type }) => type === 'fire').length;
+    const hasMoved = fired < locked.length;
+    const shotCount = hasTwoShots ? 2 : 1;
+    return {
+        // Never below 0, as the bonus has gone once the round is worked out
+        shots: hasMoved && !hasFreeTeleport ? 0 : Math.max(0, shotCount - fired),
+        shotNumber: fired + 1,
+        shotCount,
+        canTeleport: !hasMoved && (hasFreeTeleport || fired === 0),
+        isTeleportFree: hasFreeTeleport
+    };
+}
+
+/**
+ * The base slot a player will be in when the shots start: where they have chosen to teleport, or where they are.
+ * @param {Record<string, any>} gameState
+ * @param {string} playerKey
+ * @returns {number|undefined}
+ */
+function plannedSlot(gameState, playerKey) {
+    const move = gameState.lockedActions?.[playerKey]?.find(({ type }) => type === 'teleport');
+    return move?.slot ?? gameState[playerKey].turret?.slot;
+}
+
+/**
+ * Whether a player has finished planning: they have locked something in and have nothing left to do.
+ * @param {Record<string, any>} gameState
+ * @param {string} playerKey
+ * @returns {boolean}
+ */
+export function isLockedIn(gameState, playerKey) {
+    if (!gameState.lockedActions?.[playerKey]?.length) return false;
+    const { shots, canTeleport } = actionsLeft(gameState, playerKey);
+    return gameState.finishedPlanning.includes(playerKey) || (shots === 0 && !canTeleport);
+}
+
+/**
+ * Finish planning without using everything, such as keeping a free teleport for another round.
+ * @param {Record<string, any>} gameState
+ * @param {string} playerKey
+ * @param {number} now - Clock time in milliseconds
+ * @returns {boolean} False if they haven't locked anything in, or can't act
+ */
+export function finishPlanning(gameState, playerKey, now) {
+    if (!canPlayerAct(gameState, playerKey, now) || !gameState.lockedActions[playerKey]?.length) return false;
+    gameState.finishedPlanning.push(playerKey);
+    return true;
+}
+
+/**
+ * Whether a player may lock in an action: planning is on, the player is alive and has something
+ * left to do, and (when `now` is given) time hasn't run out.
  * @param {Record<string, any>} gameState
  * @param {string} playerKey
  * @param {number} [now]
@@ -130,7 +210,7 @@ export function canPlayerAct(gameState, playerKey, now = undefined) {
     if (gameState.phase !== 'planning') return false;
     if (!alivePlayerKeys(gameState).includes(playerKey)) return false;
     if (!(gameState[playerKey]?.health > 0)) return false;
-    if (gameState.lockedActions?.[playerKey]) return false;
+    if (isLockedIn(gameState, playerKey)) return false;
     if (now !== undefined && planningTimeRemaining(gameState, now) <= 0) return false;
     return true;
 }
@@ -141,11 +221,15 @@ export function canPlayerAct(gameState, playerKey, now = undefined) {
  * @param {string} playerKey
  * @param {PlannedAction} action
  * @param {number} now - Clock time in milliseconds
- * @returns {boolean} False if the player can't act (see canPlayerAct)
+ * @returns {boolean} False if the player can't act (see canPlayerAct), or can't do this
  */
 export function lockInAction(gameState, playerKey, action, now) {
     if (!canPlayerAct(gameState, playerKey, now)) return false;
-    gameState.lockedActions[playerKey] = { ...action, lockedAt: planningElapsed(gameState, now) };
+    const { shots, canTeleport } = actionsLeft(gameState, playerKey);
+    if (action.type === 'fire' ? shots === 0 : !canTeleport) return false;
+    const lockedAt = planningElapsed(gameState, now);
+    const locked = action.type === 'fire' ? { ...action, fromSlot: plannedSlot(gameState, playerKey), lockedAt } : { ...action, lockedAt };
+    (gameState.lockedActions[playerKey] ??= []).push(locked);
     return true;
 }
 
@@ -159,7 +243,7 @@ function lockInCpu(gameState, playerKey) {
     const plan = gameState.cpuPlans?.[playerKey];
     if (!plan || !plan.action || gameState.lockedActions[playerKey]) return false;
     if (!(gameState[playerKey]?.health > 0)) return false;
-    gameState.lockedActions[playerKey] = { ...plan.action, lockedAt: plan.lockAt };
+    gameState.lockedActions[playerKey] = [{ ...plan.action, lockedAt: plan.lockAt }];
     return true;
 }
 
@@ -177,7 +261,7 @@ export function lockInDueCpus(gameState, now) {
 }
 
 /**
- * Whether planning is over: the human has locked in, or time has run out.
+ * Whether planning is over: the human has nothing left to do, or time has run out.
  * @param {Record<string, any>} gameState
  * @param {number} now - Clock time in milliseconds
  * @returns {'human_locked'|'timeout'|null} Why planning is over, or null while it goes on
@@ -185,7 +269,7 @@ export function lockInDueCpus(gameState, now) {
 export function shouldStartResolution(gameState, now) {
     if (gameState.phase !== 'planning') return null;
     const human = humanPlayerKey(gameState);
-    if (human && gameState.lockedActions?.[human]) return 'human_locked';
+    if (human && isLockedIn(gameState, human)) return 'human_locked';
     if (planningTimeRemaining(gameState, now) <= 0) return 'timeout';
     return null;
 }
@@ -194,7 +278,7 @@ export function shouldStartResolution(gameState, now) {
  * Work out a whole round: CPUs still thinking lock in (keeping their planned times), then
  * every teleport happens, then every shot flies one at a time in lock-in order (ties in player
  * order), each against the terrain as earlier shots left it. Shots from players destroyed
- * earlier in the round still fire.
+ * earlier in the round still fire, and shots leave from the base they were aimed from.
  *
  * Players score points for damage to others, including from falls their shots cause (see
  * scoring.js).
@@ -214,27 +298,43 @@ export function resolveRound(gameState, terrain) {
     const events = [];
     const playerOrder = alivePlayerKeys(gameState);
     const actions = playerOrder
-        .filter(key => gameState.lockedActions?.[key])
-        .map(key => ({ key, action: /** @type {LockedAction} */ (gameState.lockedActions[key]) }))
+        .flatMap(key => (gameState.lockedActions?.[key] ?? []).map((/** @type {LockedAction} */ action) => ({ key, action })))
         .sort((a, b) => a.action.lockedAt - b.action.lockedAt || playerOrder.indexOf(a.key) - playerOrder.indexOf(b.key));
 
     const eliminated = new Set(playerOrder.filter(key => !(gameState[key].health > 0)));
     const balloonsAtStart = [...gameState.balloons];
 
+    // Two shots are used up by firing the first, even if the second never was
+    for (const key of new Set(actions.filter(({ action }) => action.type === 'fire').map(({ key }) => key))) {
+        if (extraActions(gameState, key).hasTwoShots) gameState[key].twoShots--;
+    }
+
     // Teleports first, so a teleport dodges shots aimed at the old position
+    /** @type {Record<string, number>} Where players expected to be, but couldn't go */
+    const blocked = {};
     for (const { key, action } of actions) {
         if (action.type !== 'teleport') continue;
         const turret = gameState[key].turret;
         const occupied = playerOrder.filter(other => other !== key && gameState[other].turret).map(other => gameState[other].turret.slot);
         if (!turret || !isSlotFree(terrain, action.slot, occupied)) {
             events.push({ type: 'teleport-blocked', playerKey: key, slot: action.slot });
+            blocked[key] = action.slot;
             continue;
         }
+        if (extraActions(gameState, key).hasFreeTeleport) gameState[key].freeTeleports--;
         events.push(teleport(gameState, terrain, key, action.slot, null));
     }
 
-    for (const { key, action } of actions) {
-        if (action.type === 'fire') resolveShot(gameState, terrain, { key, action, events, eliminated, balloonsAtStart });
+    // Special shots are handed out before any fly, so that a second shot can't use what the first wins
+    const shots = actions.flatMap(({ key, action }) => (action.type === 'fire'
+        ? [{ key, action, special: gameState[key].specialShots.shift() ?? null }] : []));
+    for (const { key, action, special } of shots) {
+        const { turret } = gameState[key];
+        if (!turret) continue;
+        const { fromSlot = turret.slot } = action;
+        const hasLeft = fromSlot !== turret.slot && fromSlot !== blocked[key];
+        const shooter = hasLeft ? { ...turretPositionForSlot(terrain, fromSlot), slot: fromSlot } : turret;
+        resolveShot(gameState, terrain, { key, action, shooter, special, events, eliminated, balloonsAtStart });
     }
 
     return events;
@@ -245,27 +345,12 @@ export function resolveRound(gameState, terrain) {
  * missiles, each with its own shot event followed by its effects.
  * @param {Record<string, any>} gameState
  * @param {import('./terrain.js').Terrain} terrain
- * @param {{ key: string, action: Extract<LockedAction, {type: 'fire'}>, events: RoundEvent[], eliminated: Set<string>,
- *   balloonsAtStart: import('./bonusItems.js').Balloon[] }} round - eliminated: players destroyed so far, added to here
+ * @param {{ key: string, action: Extract<LockedAction, {type: 'fire'}>, shooter: import('./players.js').TurretState,
+ *   special: import('./bonusItems.js').SpecialShot|null, events: RoundEvent[], eliminated: Set<string>,
+ *   balloonsAtStart: import('./bonusItems.js').Balloon[] }} round - shooter: where it is fired from;
+ *   eliminated: players destroyed so far, added to here
  */
-function resolveShot(gameState, terrain, { key, action, events, eliminated, balloonsAtStart }) {
-    const player = gameState[key];
-    const shooter = player.turret;
-    if (!shooter) return;
-
-    // Used up before this shot wins anything, so it can't use what it wins itself
-    const special = player.specialShots.shift() ?? null;
-    const isDouble = player.doublePoints > 0;
-    let hasScored = false;
-    /** Score points for this shot, doubled if it should be. @param {number} points */
-    const score = points => {
-        const isDoubled = isDouble && !hasScored && points > 0;
-        if (points > 0) hasScored = true;
-        const scored = isDouble ? points * DOUBLE_POINTS : points;
-        player.points += scored;
-        return { points: scored, isDoubled };
-    };
-
+function resolveShot(gameState, terrain, { key, action, shooter, special, events, eliminated, balloonsAtStart }) {
     const conditions = flightConditions(gameState.gravity, gameState.wind.current);
     const start = gunTipPosition(shooter, action.angle);
     const launched = { ...start, angle: action.angle, power: action.power };
@@ -316,14 +401,13 @@ function resolveShot(gameState, terrain, { key, action, events, eliminated, ball
         landed.push(missile);
         if (outcome.type === 'terrain' || outcome.type === 'turret') {
             resolveImpact(gameState, terrain, {
-                key, slot: shooter.slot, outcome, strength, score, events: missile.events, eliminated
+                key, slot: shooter.slot, outcome, strength, events: missile.events, eliminated
             });
             for (const other of flying) {
                 if (other.refly) Object.assign(other, other.refly(roundWorld(gameState, terrain).world));
             }
         }
     }
-    if (isDouble && hasScored) player.doublePoints--;
     // The main missile first, whichever landed first
     for (const missile of missiles) events.push(...missile.events);
 }
@@ -334,10 +418,10 @@ function resolveShot(gameState, terrain, { key, action, events, eliminated, ball
  * @param {Record<string, any>} gameState
  * @param {import('./terrain.js').Terrain} terrain
  * @param {{ key: string, slot: number, outcome: import('./trajectory.js').FlightOutcome, strength: number,
- *   score: (points: number) => {points: number, isDoubled: boolean}, events: RoundEvent[], eliminated: Set<string> }} impact -
+ *   events: RoundEvent[], eliminated: Set<string> }} impact -
  *   key and slot: the shooter, and the base they fired from
  */
-function resolveImpact(gameState, terrain, { key, slot, outcome, strength, score, events, eliminated }) {
+function resolveImpact(gameState, terrain, { key, slot, outcome, strength, events, eliminated }) {
     const kind = /** @type {'terrain'|'turret'} */ (outcome.type);
     const { turrets, keyOfTurret } = roundWorld(gameState, terrain);
     const radius = explosionRadius(kind, velocityFactor(outcome.speed), strength);
@@ -353,8 +437,9 @@ function resolveImpact(gameState, terrain, { key, slot, outcome, strength, score
         applyDamage(gameState, victimKey, cause === 'fall' ? amount : Math.round(amount * strength), key);
         const done = before - victim.health;
         const multiplier = longShotMultiplier(Math.abs(victim.turret.slot - slot));
-        const { points, isDoubled } = score(victimKey === key ? 0 : Math.round(done * multiplier));
-        events.push({ type: 'damage', playerKey: victimKey, attackerKey: key, cause, amount: done, health: victim.health, points, multiplier, isDoubled });
+        const points = victimKey === key ? 0 : Math.round(done * multiplier);
+        gameState[key].points += points;
+        events.push({ type: 'damage', playerKey: victimKey, attackerKey: key, cause, amount: done, health: victim.health, points, multiplier });
         if (victim.health <= 0) fatalBy[victimKey] = victimKey === key ? null : key;
     };
 
@@ -390,7 +475,8 @@ function resolveImpact(gameState, terrain, { key, slot, outcome, strength, score
         if (eliminated.has(victimKey) || gameState[victimKey].health > 0) continue;
         eliminated.add(victimKey);
         const killerKey = fatalBy[victimKey] ?? null;
-        const { points } = score(killerKey ? KILL_POINTS : 0);
+        const points = killerKey ? KILL_POINTS : 0;
+        gameState[key].points += points;
         events.push({ type: 'eliminated', playerKey: victimKey, killerKey, points });
     }
 }
@@ -456,6 +542,7 @@ export function endRound(gameState) {
         gameState[key].slot = null;
     }
     gameState.lockedActions = {};
+    gameState.finishedPlanning = [];
     gameState.cpuPlans = {};
     gameState.phase = null;
     gameState.planningStartTime = null;
@@ -476,7 +563,8 @@ function bonusText({ kind, amount }) {
         case 'drain': return `drained opponents: −${amount} health`;
         case 'heavy': return 'won a heavy shot';
         case 'cluster': return 'won a cluster shot';
-        case 'doublePoints': return 'won double points';
+        case 'twoShots': return 'won two shots';
+        case 'freeTeleport': return 'won a free teleport';
         case 'teleportLeader': return 'won teleport the leader';
     }
 }

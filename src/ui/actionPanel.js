@@ -1,6 +1,7 @@
 // actionPanel.js
 // What the player can do while planning, at the bottom of the screen: teleport, or fire the aim it
-// shows. While they choose where to teleport to, it offers to cancel instead.
+// shows. While they choose where to teleport to, it offers to cancel instead, and once they have
+// fired with a free teleport still to use, to finish without it.
 
 import { addPanelButton, createBasePanel } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
@@ -16,7 +17,7 @@ const QUIET_HOVER_COLORS = { fill: 0x555555, stroke: 0xaaaaaa, text: '#ffffff' }
  * Create the action panel, hidden until the player can act.
  * @param {Phaser.Scene} scene - The UI scene
  * @param {{ onFire: () => void, onTeleport: () => void }} callbacks - Called when a button is
- *   pressed. onTeleport is for both TELEPORT and CANCEL.
+ *   pressed. onFire is for both FIRE and DONE, and onTeleport for both TELEPORT and CANCEL.
  * @returns {ActionPanel}
  */
 export function createActionPanel(scene, { onFire, onTeleport }) {
@@ -51,31 +52,42 @@ export function createActionPanel(scene, { onFire, onTeleport }) {
 
     const buttonSize = { y: PADDING, width: BUTTON_WIDTH, height: BUTTON_HEIGHT };
     const quiet = { ...buttonSize, x: PADDING, fontSize: 14, colors: QUIET_COLORS, hoverColors: QUIET_HOVER_COLORS, onClick: onTeleport };
-    const teleportButton = addPanelButton(scene, panel, { ...quiet, text: 'TELEPORT' });
-    const cancelButton = addPanelButton(scene, panel, { ...quiet, text: 'CANCEL' });
-    const fire = { ...buttonSize, x: fireX, fontSize: 22, text: 'FIRE', colors: FIRE_COLORS, hoverColors: FIRE_HOVER_COLORS, onClick: onFire };
-    const fireButton = addPanelButton(scene, panel, fire);
-    // Named after the special shot it will fire, when one is loaded
-    const specialButtons = {
-        heavy: addPanelButton(scene, panel, { ...fire, text: 'HEAVY' }),
-        cluster: addPanelButton(scene, panel, { ...fire, text: 'CLUSTER', fontSize: 17 })
-    };
-    const doubleBadge = scene.add.container(fireX + BUTTON_WIDTH - 2, PADDING - 4, [
+    const teleportButton = addPanelButton(scene, panel, { ...quiet, text: '' });
+    const fireButton = addPanelButton(scene, panel, {
+        ...buttonSize, x: fireX, fontSize: 22, text: '', colors: FIRE_COLORS, hoverColors: FIRE_HOVER_COLORS, onClick: onFire
+    });
+    const doneButton = addPanelButton(scene, panel, { ...quiet, x: fireX, fontSize: 18, text: 'DONE', onClick: onFire });
+    // Two shots to fire
+    const twoShotsBadge = scene.add.container(fireX + BUTTON_WIDTH - 2, PADDING - 4, [
         scene.add.circle(0, 0, 14, 0xf4ead2).setStrokeStyle(2, 0x23803a),
         scene.add.text(0, 0, '×2', { fontSize: '15px', color: '#23803a', fontStyle: 'bold' }).setOrigin(0.5)
     ]);
-    panel.add(doubleBadge);
-    const choosingText = scene.add.text((middle + width) / 2, height / 2, 'Choose a new base', { fontSize: '1rem', color: '#ffffff' }).setOrigin(0.5);
-    panel.add(choosingText);
+    panel.add(twoShotsBadge);
+    /** Instead of the aim, when there is nothing to aim. */
+    const message = scene.add.text(0, height / 2, '', { fontSize: '1rem', color: '#ffffff' }).setOrigin(0.5);
+    panel.add(message);
 
-    panel.showActions = ({ choosing, special, doublePoints }) => {
-        for (const part of [cancelButton, choosingText]) part.setVisible(choosing);
-        fireButton.setVisible(!choosing && !special);
-        for (const [kind, button] of Object.entries(specialButtons)) button.setVisible(!choosing && kind === special);
-        doubleBadge.setVisible(!choosing && doublePoints);
-        for (const part of [teleportButton, angleText.title, angleText.value, powerText.title, powerText.value]) part.setVisible(!choosing);
+    panel.showActions = ({ choosing, special, left }) => {
+        const { shots, shotNumber, shotCount, canTeleport, isTeleportFree } = left;
+        if (choosing) teleportButton.setLabel('CANCEL', 14);
+        else if (isTeleportFree) teleportButton.setLabel('FREE\nTELEPORT', 14);
+        else teleportButton.setLabel('TELEPORT', 14);
+        // Faded while they can't, as after the first of two shots
+        teleportButton.setAlpha(choosing || canTeleport ? 1 : 0.35);
+
+        const canAim = !choosing && shots > 0;
+        // Named after the special shot it will fire, when one is loaded
+        const name = special ? special.toUpperCase() : 'FIRE';
+        if (shotCount > 1) fireButton.setLabel(`${name}\n${shotNumber} OF ${shotCount}`, 16);
+        else fireButton.setLabel(name, name.length > 5 ? 17 : 22);
+        fireButton.setVisible(canAim);
+        twoShotsBadge.setVisible(canAim && shotCount > 1 && shotNumber === 1);
+        doneButton.setVisible(!choosing && !canAim);
+
+        message.setVisible(!canAim).setText(choosing ? 'Choose a new base' : 'Shot fired');
+        message.x = choosing ? (middle + width) / 2 : (middle + fireX) / 2;
+        for (const part of [angleText.title, angleText.value, powerText.title, powerText.value]) part.setVisible(canAim);
     };
-    panel.showActions({ choosing: false, special: null, doublePoints: false });
 
     panel.updateDisplay = ({ angle, power }) => {
         angleText.value.setText(`${elevationDegrees(angle)}°`);

@@ -1,7 +1,7 @@
 // humanPlayer.js
 // The human player in the scene: their turret, and whether they can act right now.
 
-import { canPlayerAct } from './core/rounds.js';
+import { actionsLeft, canPlayerAct } from './core/rounds.js';
 import { humanPlayerKey } from './core/players.js';
 
 /**
@@ -25,4 +25,14 @@ export function canHumanAct(scene) {
     if (!gameState || scene.gameEnded) return false;
     const key = humanPlayerKey(gameState);
     return !!key && canPlayerAct(gameState, key, scene.time.now);
+}
+
+/**
+ * Whether the human has fired everything and could still use a free teleport, so all else they can do is finish.
+ * @param {Scene} scene
+ * @returns {boolean}
+ */
+export function canOnlyFinish(scene) {
+    const gameState = scene.gameState;
+    return canHumanAct(scene) && !gameState.teleportMode && actionsLeft(gameState, humanPlayerKey(gameState)).shots === 0;
 }

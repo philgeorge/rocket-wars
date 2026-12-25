@@ -88,7 +88,7 @@ export const warn = (...a) => log(LOG_LEVEL_WARNING, ...a);
 export const error = (...a) => log(LOG_LEVEL_ERROR, ...a);
 
 // Initialize log level synchronously via debugSettings.
-// If nothing stored, fall back to 'warning'. Users can override via localStorage.setItem('debug.logLevel', 'trace') etc.
+// If nothing stored, fall back to 'warning'. Override it with ?logLevel=trace in the address, or in localStorage (see debugSettings.js).
 const __rawLogLevel = loadDebugSetting('logLevel', 'warning');
 const __levelMapping = {
     error: LOG_LEVEL_ERROR,

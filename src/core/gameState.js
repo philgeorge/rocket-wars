@@ -61,7 +61,8 @@ export function createGameState(config = {}, random = Math.random) {
         phase: null, // 'planning' | 'resolving' | null between rounds
         planningStartTime: null, // Clock time when planning started, in milliseconds
         planningTimeLimit: config.planningTime ?? 30, // Seconds
-        lockedActions: {}, // Player key to locked-in action, cleared each round
+        lockedActions: {}, // Player key to a list of locked-in actions, cleared each round
+        finishedPlanning: [], // Players who finished planning without using everything they could
         cpuPlans: {}, // CPU key to { lockAt, action } for this round
         players: {}, // Player key to { kind: 'human'|'cpu', name, level? }
         difficulty: config.difficulty ?? 3,
@@ -76,7 +77,7 @@ export function createGameState(config = {}, random = Math.random) {
     };
 
     for (let i = 1; i <= numPlayers; i++) {
-        gameState[`player${i}`] = { health: 100, points: 0, kills: 0, deaths: 0, specialShots: [], doublePoints: 0, turret: null };
+        gameState[`player${i}`] = { health: 100, points: 0, kills: 0, deaths: 0, specialShots: [], twoShots: 0, freeTeleports: 0, turret: null };
         const player = config.players?.[i - 1];
         if (player) gameState.players[`player${i}`] = { ...player };
     }

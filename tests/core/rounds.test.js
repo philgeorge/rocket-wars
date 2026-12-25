@@ -26,7 +26,7 @@ function startPlainRound(gameState, seed = 1) {
 describe('startRound', () => {
     it('starts planning, clears last round\'s actions and plans each CPU\'s lock-in time', () => {
         const { gameState, terrain } = makeGame({ levels: [1, 5] });
-        gameState.lockedActions = { player1: { type: 'teleport', slot: 3, lockedAt: 0 } };
+        gameState.lockedActions = { player1: [{ type: 'teleport', slot: 3, lockedAt: 0 }] };
         startRound(gameState, T0, createSeededRandom(2), terrain);
         assert.equal(gameState.phase, 'planning');
         assert.equal(gameState.planningStartTime, T0);
@@ -67,9 +67,9 @@ describe('planning', () => {
         startPlainRound(gameState);
         assert.equal(canPlayerAct(gameState, 'player1', T0 + 1000), true);
         assert.equal(lockInAction(gameState, 'player1', { type: 'fire', angle: -1, power: 0.5 }, T0 + 4200), true);
-        assert.deepEqual(gameState.lockedActions.player1, { type: 'fire', angle: -1, power: 0.5, lockedAt: 4200 });
+        assert.deepEqual(gameState.lockedActions.player1, [{ type: 'fire', angle: -1, power: 0.5, fromSlot: 10, lockedAt: 4200 }]);
         assert.equal(lockInAction(gameState, 'player1', { type: 'teleport', slot: 5 }, T0 + 5000), false, 'only one action');
-        assert.equal(gameState.lockedActions.player1.type, 'fire');
+        assert.equal(gameState.lockedActions.player1.length, 1);
     });
     it('refuses destroyed players and late lock-ins', () => {
         const { gameState } = makeGame();
@@ -85,7 +85,7 @@ describe('planning', () => {
         const firstAt = gameState.cpuPlans[first].lockAt;
         assert.deepEqual(lockInDueCpus(gameState, T0 + firstAt - 1), []);
         assert.deepEqual(lockInDueCpus(gameState, T0 + firstAt + 1), [first]);
-        assert.equal(gameState.lockedActions[first].lockedAt, firstAt);
+        assert.equal(gameState.lockedActions[first][0].lockedAt, firstAt);
         assert.equal(gameState.lockedActions[second], undefined);
         assert.deepEqual(lockInDueCpus(gameState, T0 + firstAt + 2), [], 'not locked in twice');
     });
@@ -109,14 +109,14 @@ describe('resolveRound', () => {
         lockInAction(gameState, 'player1', { type: 'fire', angle: -Math.PI / 4, power: 0.3 }, T0 + 10000);
         const events = resolveRound(gameState, terrain);
         assert.equal(gameState.phase, 'resolving');
-        assert.equal(gameState.lockedActions.player2.lockedAt, 18000);
+        assert.equal(gameState.lockedActions.player2[0].lockedAt, 18000);
         assert.deepEqual(events.filter(e => e.type === 'shot').map(e => e.playerKey), ['player3', 'player1', 'player2']);
     });
     it('breaks lock-in ties in player order', () => {
         const { gameState, terrain } = makeGame();
         startPlainRound(gameState);
         for (const key of ['player3', 'player2', 'player1']) {
-            gameState.lockedActions[key] = { type: 'fire', angle: -Math.PI / 2, power: 0.2, lockedAt: 5000 };
+            gameState.lockedActions[key] = [{ type: 'fire', angle: -Math.PI / 2, power: 0.2, lockedAt: 5000 }];
         }
         const events = resolveRound(gameState, terrain);
         assert.deepEqual(events.filter(e => e.type === 'shot').map(e => e.playerKey), ['player1', 'player2', 'player3']);
@@ -125,7 +125,7 @@ describe('resolveRound', () => {
         const { gameState, terrain } = makeGame();
         startPlainRound(gameState);
         const shot = shotAt(gameState, terrain, 'player2', 'player1');
-        gameState.lockedActions.player2 = { ...shot, lockedAt: 1000 };
+        gameState.lockedActions.player2 = [{ ...shot, lockedAt: 1000 }];
         const events = resolveRound(gameState, terrain);
         const flight = events.find(e => e.type === 'shot');
         const tip = gunTipPosition(gameState.player2.turret, shot.angle);
@@ -144,7 +144,7 @@ describe('resolveRound', () => {
         gameState.player1.turret = { ...target, x: target.x + distance, y: target.y + 21 };
         const shot = shotAt(gameState, terrain, 'player2', 'player1');
         gameState.player1.turret = target;
-        gameState.lockedActions.player2 = { ...shot, lockedAt: 1000 };
+        gameState.lockedActions.player2 = [{ ...shot, lockedAt: 1000 }];
         return resolveRound(gameState, terrain);
     }
     it('drops a turret when a near miss digs into its pad, which stays level', () => {
@@ -182,7 +182,7 @@ describe('resolveRound', () => {
         const { gameState, terrain } = makeGame();
         startPlainRound(gameState);
         const fromY = gameState.player1.turret.y;
-        gameState.lockedActions.player2 = { ...shotAt(gameState, terrain, 'player2', 'player1'), lockedAt: 1000 };
+        gameState.lockedActions.player2 = [{ ...shotAt(gameState, terrain, 'player2', 'player1'), lockedAt: 1000 }];
         const events = resolveRound(gameState, terrain);
         assert.equal(events.find(e => e.type === 'shot').outcome, 'turret');
         const drop = gameState.player1.turret.y - fromY;
@@ -194,8 +194,8 @@ describe('resolveRound', () => {
     it('teleports first, so a teleport dodges a shot aimed at the old position', () => {
         const { gameState, terrain } = makeGame();
         startPlainRound(gameState);
-        gameState.lockedActions.player2 = { ...shotAt(gameState, terrain, 'player2', 'player1'), lockedAt: 1000 };
-        gameState.lockedActions.player1 = { type: 'teleport', slot: 30, lockedAt: 9000 };
+        gameState.lockedActions.player2 = [{ ...shotAt(gameState, terrain, 'player2', 'player1'), lockedAt: 1000 }];
+        gameState.lockedActions.player1 = [{ type: 'teleport', slot: 30, lockedAt: 9000 }];
         const events = resolveRound(gameState, terrain);
         assert.equal(events[0].type, 'teleport');
         assert.equal(gameState.player1.turret.slot, 30);
@@ -205,7 +205,7 @@ describe('resolveRound', () => {
         const { gameState, terrain } = makeGame();
         for (let i = 150; i <= 155; i++) terrain.heights[i] = 700 - (i - 150) * 10;
         startPlainRound(gameState);
-        gameState.lockedActions.player1 = { type: 'teleport', slot: 30, lockedAt: 1000 };
+        gameState.lockedActions.player1 = [{ type: 'teleport', slot: 30, lockedAt: 1000 }];
         const [event] = resolveRound(gameState, terrain);
         assert.deepEqual(event.ground, { first: 150, drops: [-25, -15, -5, 5, 15, 25] });
         assert.equal(gameState.player1.turret.y, 675 - 21);
@@ -214,7 +214,7 @@ describe('resolveRound', () => {
         for (const slot of [49, 50, 51]) {
             const { gameState, terrain } = makeGame();
             startPlainRound(gameState);
-            gameState.lockedActions.player1 = { type: 'teleport', slot, lockedAt: 1000 };
+            gameState.lockedActions.player1 = [{ type: 'teleport', slot, lockedAt: 1000 }];
             const events = resolveRound(gameState, terrain);
             assert.deepEqual(events, [{ type: 'teleport-blocked', playerKey: 'player1', slot }]);
             assert.equal(gameState.player1.turret.slot, 10);
@@ -224,8 +224,8 @@ describe('resolveRound', () => {
         const { gameState, terrain } = makeGame();
         startPlainRound(gameState);
         gameState.player1.health = 5;
-        gameState.lockedActions.player2 = { ...shotAt(gameState, terrain, 'player2', 'player1'), lockedAt: 1000 };
-        gameState.lockedActions.player1 = { ...shotAt(gameState, terrain, 'player1', 'player2'), lockedAt: 2000 };
+        gameState.lockedActions.player2 = [{ ...shotAt(gameState, terrain, 'player2', 'player1'), lockedAt: 1000 }];
+        gameState.lockedActions.player1 = [{ ...shotAt(gameState, terrain, 'player1', 'player2'), lockedAt: 2000 }];
         const events = resolveRound(gameState, terrain);
         const eliminated = events.findIndex(e => e.type === 'eliminated');
         assert.deepEqual(events[eliminated], { type: 'eliminated', playerKey: 'player1', killerKey: 'player2', points: 25 });
@@ -240,7 +240,7 @@ describe('resolveRound', () => {
         for (const [target, multiplier] of /** @type {const} */ ([['player1', 1.4], ['player3', 1]])) {
             const { gameState, terrain } = makeGame({ slots: [10, 50, 65] });
             startPlainRound(gameState);
-            gameState.lockedActions.player2 = { ...shotAt(gameState, terrain, 'player2', target), lockedAt: 1000 };
+            gameState.lockedActions.player2 = [{ ...shotAt(gameState, terrain, 'player2', target), lockedAt: 1000 }];
             gameState[target].health = 20;
             const events = resolveRound(gameState, terrain);
             const [hit] = events.filter(e => e.type === 'damage');
@@ -253,7 +253,7 @@ describe('resolveRound', () => {
         const { gameState, terrain } = makeGame();
         startPlainRound(gameState);
         gameState.player1.health = 1;
-        gameState.lockedActions.player1 = { type: 'fire', angle: -Math.PI / 2, power: 0.2, lockedAt: 1000 };
+        gameState.lockedActions.player1 = [{ type: 'fire', angle: -Math.PI / 2, power: 0.2, lockedAt: 1000 }];
         const events = resolveRound(gameState, terrain);
         assert.ok(events.some(e => e.type === 'damage' && e.playerKey === 'player1' && e.points === 0));
         assert.deepEqual(events.at(-1), { type: 'eliminated', playerKey: 'player1', killerKey: null, points: 0 });

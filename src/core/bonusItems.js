@@ -16,7 +16,7 @@ export const BALLOON_MIN_Y = 160;
 /**
  * What a crate can hold. smallPoints is what one holds, or gives, instead of something that would be
  * no use.
- * @typedef {'heavy'|'points'|'health'|'drain'|'cluster'|'doublePoints'|'teleportLeader'|'smallPoints'} BonusKind
+ * @typedef {'heavy'|'points'|'health'|'drain'|'cluster'|'freeTeleport'|'twoShots'|'teleportLeader'|'smallPoints'} BonusKind
  */
 
 /**
@@ -34,13 +34,14 @@ export const BONUS_WEIGHTS = {
     health: 2,
     drain: 2,
     cluster: 2,
-    doublePoints: 1,
+    freeTeleport: 2,
+    twoShots: 1,
     teleportLeader: 1
 };
 export const BONUS_KINDS = /** @type {BonusKind[]} */ (Object.keys(BONUS_WEIGHTS));
 
 /** Kinds that do nothing until a later shot or round, so are no use in the last round. @type {BonusKind[]} */
-const NEXT_ROUND_KINDS = ['heavy', 'cluster', 'doublePoints', 'teleportLeader'];
+const NEXT_ROUND_KINDS = ['heavy', 'cluster', 'freeTeleport', 'twoShots', 'teleportLeader'];
 
 /** Health repaired, points scored, and health taken from each opponent. */
 export const BONUS_HEALTH = 25;
@@ -50,9 +51,6 @@ export const DRAIN_DAMAGE = 10;
 
 /** How much more a heavy shot does than a normal one: damage, explosion and crater. */
 export const HEAVY_STRENGTH = 1.5;
-
-/** What double points multiplies a shot's points by. */
-export const DOUBLE_POINTS = 2;
 
 /**
  * @typedef {{ id: number, kind: BonusKind, x: number, y: number }} Balloon
@@ -211,8 +209,8 @@ export function applyBonus(gameState, playerKey, kind) {
         player.specialShots.push(kind);
         return { kind, amount: 1, drained: [] };
     }
-    if (kind === 'doublePoints') {
-        player.doublePoints++;
+    if (kind === 'twoShots' || kind === 'freeTeleport') {
+        player[kind === 'twoShots' ? 'twoShots' : 'freeTeleports']++;
         return { kind, amount: 1, drained: [] };
     }
     if (player.health >= 100) return applyBonus(gameState, playerKey, 'smallPoints');

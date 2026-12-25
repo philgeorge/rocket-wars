@@ -2,6 +2,7 @@
 // Keyboard input handling for Rocket Wars
 
 import { arrowKeysAim, cancelAim, nudgeAim, startKeyboardAim } from '../aiming.js';
+import { canOnlyFinish } from '../humanPlayer.js';
 import { info, trace } from '../logger.js';
 import { getFrameScale } from '../frameTime.js';
 
@@ -22,7 +23,7 @@ import { getFrameScale } from '../frameTime.js';
  * Setup keyboard input handling for the game scene
  * @param {Scene} scene - The Phaser scene
  * @param {Object} cameraControls - Camera controls object for coordination
- * @param {() => void} onFire - Fires the human's aim
+ * @param {() => void} onFire - Fires the human's aim, or finishes their planning
  * @returns {KeyboardInputHandler} Keyboard input handler
  */
 export function setupKeyboardInput(scene, cameraControls, onFire) {
@@ -63,6 +64,8 @@ export function setupKeyboardInput(scene, cameraControls, onFire) {
         // Held keys repeat keydown: the hold-to-repeat logic in handleKeyboardAiming covers those
         if (event.repeat) return;
         const name = pressNames[event.keyCode];
+        // Choosing a teleport destination has its own Enter, which shouldn't then aim or fire as well
+        if (name === 'enter' && scene.gameState?.teleportMode) return;
         if (name && scene.gameState?.phase === 'planning' && scene.turrets) {
             pressed.set(name, (pressed.get(name) || 0) + 1);
         }
@@ -84,7 +87,7 @@ export function setupKeyboardInput(scene, cameraControls, onFire) {
             // Check if Enter key was just pressed
             if (wasPressed('enter')) {
                 // Fire an aim that has been set, by mouse or keyboard. Otherwise start setting one.
-                if (scene.aim?.isSet) onFire();
+                if (scene.aim?.isSet || canOnlyFinish(scene)) onFire();
                 else startKeyboardAim(scene);
             }
         }

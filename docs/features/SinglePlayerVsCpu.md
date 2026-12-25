@@ -86,7 +86,7 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 ## Planning Phase
 - Starts with the new wind shown and the camera centred on the human's turret. The human can then scroll freely.
 - The human aims with mouse, touch or keyboard (see [Aiming](Aiming.md)). If time runs out, an aim they have set is fired. **Firing locks in the shot**: the angle and power are recorded, but nothing launches yet. Choosing a teleport destination locks in a teleport instead.
-- Each player gets **one** action per round. Once locked in, it can't be changed.
+- Each player gets **one** action per round, or more with a [bonus](BonusItems.md). Once locked in, it can't be changed.
 - Each CPU gets a **planned lock-in time** when the round starts: a random point in a window of the planning time that depends on its level, so stronger CPUs are quicker to decide. With a 30 second limit:
 
   | Level | Locks in at | With 30 seconds |

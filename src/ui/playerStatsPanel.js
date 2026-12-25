@@ -1,6 +1,7 @@
 // playerStatsPanel.js
 // Player statistics panel: one row per player with their name on a health bar, and their points
 
+import { isLockedIn } from '../core/rounds.js';
 import { createBasePanel, positionPanel } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
 import { getTeamColorHex } from '../constants.js';
@@ -103,7 +104,7 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null, envi
             if (!player) return;
             const health = shownHealth?.[element.playerKey] ?? player.health;
             self.drawHealthBar(element, health);
-            const locked = !!gameState.lockedActions?.[element.playerKey];
+            const locked = isLockedIn(gameState, element.playerKey);
             element.points.setText(String(shownPoints?.[element.playerKey] ?? player.points));
             element.points.setColor(health <= 0 ? COLOR_IDLE : locked ? COLOR_LOCKED_IN : gameState.phase === 'planning' ? COLOR_PLANNING : COLOR_IDLE);
             // Destroyed players are dimmed

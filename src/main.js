@@ -5,7 +5,8 @@ import { setupLandscape, updateLandscape } from './landscape.js';
 import { createEnvironmentPanel, createPlayerStatsPanel, createActionPanel, launchUiScene, uiSceneConfig } from './ui/index.js';
 import { createGameState } from './core/gameState.js';
 import { updateAiming } from './aiming.js';
-import { startRounds, updateRoundFlow, fireAim, enterTeleportMode, exitTeleportMode, isTeleportMode, toggleTeleportMode } from './roundFlow.js';
+import { setUpTestMode, updateTestMode } from './testMode.js';
+import { startRounds, updateRoundFlow, pressFire, enterTeleportMode, exitTeleportMode, isTeleportMode, toggleTeleportMode } from './roundFlow.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { initializeGameSetup, showFormHideGame } from './gameSetup.js';
 import { setSky } from './sky.js';
@@ -194,7 +195,7 @@ function create() {
     setupLandscape(this, WORLD_WIDTH, WORLD_HEIGHT);
 
     // Set up camera controls and input BEFORE player setup so scrolling works during setup
-    this.cameraControls = setupCameraAndInput(this, () => fireAim(this));
+    this.cameraControls = setupCameraAndInput(this, () => pressFire(this));
 
     // Start base selection stage instead of immediately placing turrets
     info('🎮 Starting base selection stage...');
@@ -238,7 +239,8 @@ function create() {
         ui.environmentPanel = createEnvironmentPanel(ui, this.gameState);
         ui.playerStatsPanel = createPlayerStatsPanel(ui, this.gameState, playerData, ui.environmentPanel);
 
-        ui.actionPanel = createActionPanel(ui, { onFire: () => fireAim(this), onTeleport: () => toggleTeleportMode(this) });
+        ui.actionPanel = createActionPanel(ui, { onFire: () => pressFire(this), onTeleport: () => toggleTeleportMode(this) });
+        setUpTestMode(this);
 
         // Initialize panel displays (single centralized call)
         updateGameUI(this, this.gameState);
@@ -263,6 +265,8 @@ function update(time, delta) {
 
     // Sink ground that explosions have dug away
     updateLandscape(this);
+
+    updateTestMode(this);
 
     // Lock in CPUs and start the resolution when planning is over
     updateRoundFlow(this);

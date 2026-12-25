@@ -6,6 +6,7 @@
 // decides anything: the outcome is already known.
 
 import { isLongShot } from './core/scoring.js';
+import { SLOT_WIDTH } from './core/terrain.js';
 import { STEP_SECONDS } from './core/trajectory.js';
 import { finishGroundMoves, moveGround, GROUND_MOVE_MS } from './landscape.js';
 import { createProjectile, drawMissile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
@@ -15,8 +16,8 @@ import { scaleLerp } from './frameTime.js';
 import { showBanner } from './ui/banner.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { isTouchDevice } from './deviceDetection.js';
-import { humanPlayerKey } from './core/players.js';
-import { clearLastShotPath, clearLastShotPathIfMoved, showLastShotPath } from './lastShotPath.js';
+import { GUN_BARREL_LENGTH, humanPlayerKey } from './core/players.js';
+import { clearLastShotPath, clearLastShotPathIfMoved, showLastShotPaths } from './lastShotPath.js';
 import { info, trace } from './logger.js';
 
 /** Camera pan to a shooter before its shot. */
@@ -142,13 +143,15 @@ export async function playResolution(scene, events) {
         }
     }
 
-    // The human's shot this round replaces their last one, which goes while it flies
+    // The human's shots this round replace their last, which go while they fly
     const humanKey = humanPlayerKey(scene.gameState);
-    const humanShot = shots.find(({ shot }) => shot.playerKey === humanKey); // The main missile, for a cluster shot
-    if (humanShot) clearLastShotPath(scene);
+    // The main missile, for a cluster shot
+    const humanShots = shots.map(({ shot }) => shot).filter(shot => shot.playerKey === humanKey && !shot.splitStep);
+    if (humanShots.length > 0) clearLastShotPath(scene);
+    const isLeavingMarker = humanShots.some(shot => isFiredFrom(scene.teleportMarker, shot));
 
     try {
-        for (const event of teleports) await playTeleport(playback, event);
+        for (const event of teleports) await playTeleport(playback, event, isLeavingMarker);
         if (shots.length > 0 && !scene.gameEnded) await playShots(playback, shots);
     } finally {
         scene.cameras.main.setZoom(1);
@@ -156,10 +159,11 @@ export async function playResolution(scene, events) {
         scene.input.keyboard?.off('keydown', onSkip);
         scene.input.off('pointerdown', onSkip);
         hint.destroy();
-        // Leave the human's shot on screen while they plan the next one. Without a new shot the
-        // last one stays, unless their base has moved.
+        // Leave the human's shots on screen while they plan the next one, if they were from the base
+        // they have now. Without a new shot the last ones stay, unless their base has moved.
         const turret = turretOf(scene, humanKey);
-        if (humanShot && turret) showLastShotPath(scene, humanShot.shot, turret);
+        const fromHere = humanShots.filter(shot => isFiredFrom(turret, shot));
+        if (fromHere.length > 0) showLastShotPaths(scene, fromHere, turret);
         else clearLastShotPathIfMoved(scene, turret);
     }
 }
@@ -188,19 +192,38 @@ export async function playLeaderTeleports(scene, teleports) {
 }
 
 /**
- * A teleport: the turret fades out and reappears at its new base.
+ * Whether a shot leaves from a turret, or the marker for one, going by where the end of its gun would be.
+ * @param {any} turret
+ * @param {any} shot
+ * @returns {boolean}
+ */
+function isFiredFrom(turret, shot) {
+    return !!turret && Math.abs(shot.x - Math.cos(shot.angle) * GUN_BARREL_LENGTH - turret.x) < SLOT_WIDTH / 2;
+}
+
+/**
+ * A teleport: the turret fades out and reappears at its new base. A free one was shown as the player
+ * chose it, so there is nothing more to see.
  * @param {Playback} playback
  * @param {any} event
+ * @param {boolean} [keepMarker=false] - The marker shows the old base, which a shot is still to leave from
  */
-async function playTeleport(playback, event) {
+async function playTeleport(playback, event, keepMarker = false) {
     const scene = playback.scene;
-    if (event.playerKey === scene.teleportMarker?.team) {
+    if (event.playerKey === scene.teleportMarker?.team && !keepMarker) {
         scene.teleportMarker.destroy();
         scene.teleportMarker = null;
     }
     const turret = turretOf(scene, event.playerKey);
+    if (turret?.x === event.toX) {
+        if (event.ground) moveGround(scene, event.ground);
+        return;
+    }
     if (!turret || event.type === 'teleport-blocked') {
         trace(`🚫 ${event.playerKey}'s teleport to slot ${event.slot} was blocked`);
+        // A free one had already been shown
+        const { x, y } = scene.gameState[event.playerKey].turret;
+        turret?.setPosition(x, y);
         return;
     }
     if (!playback.skipped) {
@@ -298,6 +321,7 @@ async function playShots(playback, shots) {
             for (const flight of flights) {
                 if (flight.state === 'waiting' && clock >= flight.launchAt) {
                     aimBarrel(scene, flight.shot);
+                    fadeMarkerAfterLast(scene, flights.filter(other => other !== flight && other.state === 'waiting'));
                     const { x, y, angle, power, playerKey, special } = flight.shot;
                     const isSplitting = flight !== flight.pieces[0];
                     flight.projectile = createProjectile(scene, x, y, angle, power, playerKey, isSplitting ? null : special);
@@ -336,13 +360,31 @@ async function playShots(playback, shots) {
 }
 
 /**
- * Point a shooter's gun the way its shot leaves.
+ * Point a shooter's gun the way its shot leaves. If they have moved since firing, that is the gun on
+ * the marker for their old base.
  * @param {Scene} scene
  * @param {any} shot
  */
 function aimBarrel(scene, shot) {
-    const turret = turretOf(scene, shot.playerKey);
+    const { teleportMarker } = scene;
+    const turret = [turretOf(scene, shot.playerKey), teleportMarker?.team === shot.playerKey ? teleportMarker : null]
+        .find(gun => isFiredFrom(gun, shot));
     if (turret) turret.barrel.rotation = shot.angle;
+}
+
+/**
+ * Fade out the marker for the human's old base, once no more shots will leave from it.
+ * @param {Scene} scene
+ * @param {Flight[]} waiting - Still to launch
+ */
+function fadeMarkerAfterLast(scene, waiting) {
+    /** Long enough to see the shot leave it. */
+    const FADE_MS = 1200;
+
+    const { teleportMarker } = scene;
+    if (!teleportMarker || waiting.some(({ shot }) => shot.playerKey === teleportMarker.team && !shot.splitStep && isFiredFrom(teleportMarker, shot))) return;
+    scene.teleportMarker = null;
+    scene.tweens.add({ targets: teleportMarker, alpha: 0, duration: FADE_MS, onComplete: () => teleportMarker.destroy() });
 }
 
 /**
@@ -452,7 +494,6 @@ function playEffects(playback, effects) {
                     if (playback.skipped) return;
                     showDamageNumber(scene, event.playerKey, event.amount);
                     if (event.cause !== 'fall' && event.points > 0) showLongShot(scene, event.playerKey, event.multiplier);
-                    if (event.isDoubled) floatTextOver(scene, event.playerKey, 'Double points ×2', '#ffd700', 80);
                 });
                 break;
             }
@@ -480,9 +521,6 @@ function playEffects(playback, effects) {
  * @param {any} event
  */
 function showBonus({ scene, skipped }, event) {
-    /** For something good for the winner. Harm to others is in HARM. */
-    const GOOD = '#5fe08a';
-
     popBalloon(scene, event.balloonId, !skipped);
     if (event.kind === 'points' || event.kind === 'smallPoints') showPoints(scene, event.playerKey, event.amount);
     if (event.kind === 'health') changeHealth(scene, event.playerKey, event.amount);
@@ -490,16 +528,27 @@ function showBonus({ scene, skipped }, event) {
         changeHealth(scene, playerKey, -amount);
         if (!skipped) showDamageNumber(scene, playerKey, amount);
     }
-    if (skipped) return;
+    // Starting below the balloon, so that it doesn't rise behind the panels
+    if (!skipped) showBonusMessage(scene, event, { x: event.x, y: event.y + 45 });
+}
+
+/**
+ * Say what a bonus did, in text that floats up.
+ * @param {Scene} scene
+ * @param {import('./core/bonusItems.js').BonusResult} event
+ * @param {{x: number, y: number}} from
+ */
+export function showBonusMessage(scene, event, from) {
+    /** For something good for the winner. Harm to others is in HARM. */
+    const GOOD = '#5fe08a';
 
     const points = `+${event.amount} points`;
     const message = event.wasted ? 'Too late'
         : {
             health: `+${event.amount} health`, points, smallPoints: points, drain: 'Drain opponents', teleportLeader: 'Teleport the leader',
-            heavy: 'Heavy shot loaded', cluster: 'Cluster shot loaded', doublePoints: 'Double points loaded'
+            heavy: 'Heavy shot loaded', cluster: 'Cluster shot loaded', twoShots: 'Two shots loaded', freeTeleport: 'Free teleport loaded'
         }[event.kind];
-    // Starting below the balloon, so that it doesn't rise behind the panels
-    floatText(scene, { x: event.x, y: event.y + 45 }, message, ['drain', 'teleportLeader'].includes(event.kind) ? HARM : GOOD);
+    floatText(scene, from, message, ['drain', 'teleportLeader'].includes(event.kind) ? HARM : GOOD);
 }
 
 /**

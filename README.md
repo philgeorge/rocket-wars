@@ -8,7 +8,7 @@ A browser-based artillery game where players fire rockets at each other's bases.
 - **Plan-then-resolve rounds**: everyone locks in a shot or teleport at the same time, then the round plays out
 - **Physics-based projectiles**: Realistic trajectory with wind effects
 - **Dynamic landscape**: Destructible terrain
-- **Bonus items**: Fly a shot through a drifting balloon to win health, points, a heavy or cluster shot, double points, a drain on every opponent or a teleport for the leader
+- **Bonus items**: Fly a shot through a drifting balloon to win health, points, a heavy or cluster shot, two shots in one round, a free teleport, a drain on every opponent or a teleport for the leader
 - **Mobile-friendly**: Touch controls and responsive camera
 - **Camera following**: Automatic projectile tracking for better gameplay on small screens
 
@@ -75,6 +75,15 @@ It also stamps `GAME_VERSION` in `src/constants.js`. `npm run check` fails if a 
    ```
 
 The live site updates within a few minutes, once the "pages build and deployment" run on GitHub has finished.
+
+### Testing and debugging in the browser
+
+These go on the end of the game's address, so they work on a phone too, and on the live version:
+
+- `?test`: test mode. While planning, a row of buttons gives you any bonus straight away, and pauses the planning clock.
+- `?logLevel=info`: log more to the console (`error`, `warning`, `info` or `trace`). Use `?test&logLevel=info` for both.
+
+To leave one on in your own browser, set it in local storage instead, such as `localStorage.setItem('debug.logLevel', 'info')` or `localStorage.setItem('debug.test', 'true')`.
 
 ### Technical Notes
 

@@ -1,33 +1,44 @@
 // lastShotPath.js
-// The human's last shot, left on screen as a dotted line in their colour while they plan the
+// The human's last shot (or two), left on screen as a dotted line in their colour while they plan the
 // next one, so they can see where it went whatever the camera showed during the playback. It
 // stays through rounds they don't fire in, until their base moves (a teleport or a fall).
 
 import { getTeamColorHex } from './constants.js';
 
 /**
- * Draw a shot's path as a dotted line, replacing any shown before.
+ * Draw the paths of shots as dotted lines, replacing any shown before.
  * @param {Scene} scene
- * @param {{playerKey: string, path: Array<{x: number, y: number}>}} shot
+ * @param {Array<{playerKey: string, path: Array<{x: number, y: number}>}>} shots - All by one player
  * @param {{x: number, y: number}} turret - The shooter's turret, to tell later if it has moved
  */
-export function showLastShotPath(scene, shot, turret) {
-    /** Distance between dots along the path, in pixels. */
-    const DOT_SPACING = 10;
-    /** Dot radius, in pixels. */
-    const DOT_RADIUS = 1.5;
+export function showLastShotPaths(scene, shots, turret) {
     /** How faded the dots are. */
     const DOT_ALPHA = 0.6;
 
     clearLastShotPath(scene);
     const graphics = scene.add.graphics();
-    graphics.fillStyle(getTeamColorHex(shot.playerKey), DOT_ALPHA);
+    graphics.fillStyle(getTeamColorHex(shots[0].playerKey), DOT_ALPHA);
+    for (const { path } of shots) drawDots(graphics, path);
+    scene.lastShotPath = graphics;
+    scene.lastShotFrom = { x: turret.x, y: turret.y };
+}
+
+/**
+ * Draw a dotted line along a path.
+ * @param {Phaser.GameObjects.Graphics} graphics
+ * @param {Array<{x: number, y: number}>} path
+ */
+function drawDots(graphics, path) {
+    /** Distance between dots along the path, in pixels. */
+    const DOT_SPACING = 10;
+    /** Dot radius, in pixels. */
+    const DOT_RADIUS = 1.5;
 
     // A dot every DOT_SPACING pixels along the path, however far apart its points are
     let untilNextDot = 0;
-    for (let i = 1; i < shot.path.length; i++) {
-        const from = shot.path[i - 1];
-        const to = shot.path[i];
+    for (let i = 1; i < path.length; i++) {
+        const from = path[i - 1];
+        const to = path[i];
         const length = Math.hypot(to.x - from.x, to.y - from.y);
         let along = untilNextDot;
         while (along <= length) {
@@ -37,8 +48,6 @@ export function showLastShotPath(scene, shot, turret) {
         }
         untilNextDot = along - length;
     }
-    scene.lastShotPath = graphics;
-    scene.lastShotFrom = { x: turret.x, y: turret.y };
 }
 
 /**

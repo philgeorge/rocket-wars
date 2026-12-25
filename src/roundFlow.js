@@ -5,7 +5,7 @@
 // plays it back, and the next round starts. The rules are all in core/rounds.js.
 
 import {
-    endRound, lockInAction, lockInDueCpus, resolveRound, roundSummary, shouldStartResolution, startPlanningClock,
+    actionsLeft, endRound, finishPlanning, lockInAction, lockInDueCpus, resolveRound, roundSummary, shouldStartResolution, startPlanningClock,
     startRound, teleportLeaders
 } from './core/rounds.js';
 import { setSky } from './sky.js';
@@ -17,8 +17,8 @@ import { initializeTeleportBaseSelection } from './baseSelection.js';
 import { playLeaderTeleports, playResolution } from './resolutionPlayback.js';
 import { handleGameEnd } from './gameLifecycle.js';
 import { setGround } from './landscape.js';
-import { canHumanAct, humanTurret } from './humanPlayer.js';
-import { resetAim } from './aiming.js';
+import { canHumanAct, canOnlyFinish, humanTurret } from './humanPlayer.js';
+import { cancelAim, resetAim } from './aiming.js';
 import { updateBalloonSprites } from './balloons.js';
 import { playOpeningSweep } from './openingSweep.js';
 import { updateGameUI } from './ui/updateUI.js';
@@ -140,7 +140,7 @@ export function updateRoundFlow(scene) {
  */
 function logLockIn(scene, playerKey) {
     const gameState = scene.gameState;
-    const action = gameState.lockedActions[playerKey];
+    const action = gameState.lockedActions[playerKey].at(-1);
     const t = (action.lockedAt / 1000).toFixed(2);
     if (action.type === 'teleport') {
         info(`TLM LOCK player=${playerKey} type=teleport t=${t} slot=${action.slot}`);
@@ -155,11 +155,30 @@ function logLockIn(scene, playerKey) {
 }
 
 /**
+ * The fire or done button was pressed, or its key: fire the aim, or finish without using a free teleport.
+ * @param {Scene} scene
+ */
+export function pressFire(scene) {
+    /** A second press this soon is a double click or tap, not meant for the next shot. */
+    const DOUBLE_PRESS_MS = 400;
+
+    const gameState = scene.gameState;
+    const key = humanPlayerKey(gameState);
+    if (scene.aim && scene.time.now - scene.aim.firedAt < DOUBLE_PRESS_MS) return;
+    if (!canOnlyFinish(scene)) {
+        fireAim(scene);
+    } else if (finishPlanning(gameState, key, scene.time.now)) {
+        info(`TLM DONE player=${key} t=${planningSeconds(scene)}`);
+        updateGameUI(scene, gameState);
+    }
+}
+
+/**
  * Fire the human's aim: lock in the shot. Nothing launches until the resolution.
  * @param {Scene} scene
  * @param {number} [now] - Clock time to lock it in at
  */
-export function fireAim(scene, now = scene.time.now) {
+function fireAim(scene, now = scene.time.now) {
     const gameState = scene.gameState;
     const turret = humanTurret(scene);
     if (!turret || gameState.teleportMode || !lockInAction(gameState, turret.team, { type: 'fire', ...turret.aim }, now)) {
@@ -168,6 +187,9 @@ export function fireAim(scene, now = scene.time.now) {
     }
     // Pressing the turret goes back to this
     turret.lastShot = { ...turret.aim };
+    // With another shot to fire, running out of time only fires it if they aim again
+    cancelAim(scene);
+    scene.aim.firedAt = scene.time.now;
     logLockIn(scene, turret.team);
     updateGameUI(scene, gameState);
 }
@@ -179,7 +201,7 @@ export function fireAim(scene, now = scene.time.now) {
  */
 export function enterTeleportMode(scene) {
     const gameState = scene.gameState;
-    if (gameState.teleportMode || !canHumanAct(scene)) {
+    if (gameState.teleportMode || !canHumanAct(scene) || !actionsLeft(gameState, humanPlayerKey(gameState)).canTeleport) {
         warn('🚫 Cannot enter teleport mode now');
         return false;
     }
@@ -227,27 +249,38 @@ export function isTeleportMode(scene) {
 }
 
 /**
- * Lock in a teleport to the chosen slot, and mark the destination.
+ * Lock in a teleport to the chosen slot, and mark the destination. With a free teleport they move there
+ * now, so they can aim from it, and the marker shows where they were.
  * @param {Scene} scene
  * @param {number} slot
  */
 function lockInHumanTeleport(scene, slot) {
-    /** How faded the marker for a locked-in teleport destination is. */
+    /** How faded the marker for where they will be, or were, is. */
     const TELEPORT_MARKER_ALPHA = 0.35;
 
     const gameState = scene.gameState;
     gameState.teleportMode = false;
     const key = humanPlayerKey(gameState);
+    const isFree = !!key && actionsLeft(gameState, key).isTeleportFree;
     if (!key || !lockInAction(gameState, key, { type: 'teleport', slot }, scene.time.now)) {
         warn('🚫 Teleport not locked in: the human cannot act now');
         updateGameUI(scene, gameState);
         return;
     }
     logLockIn(scene, key);
+    const turret = humanTurret(scene);
     const { x, y } = turretPositionForSlot(scene.terrain, slot);
-    scene.teleportMarker = createGunTurret(scene, x, y, key);
+    const marked = isFree ? { x: turret.x, y: turret.y } : { x, y };
+    scene.teleportMarker = createGunTurret(scene, marked.x, marked.y, key);
     scene.teleportMarker.setAlpha(TELEPORT_MARKER_ALPHA);
     scene.teleportMarker.disableInteractive();
+    if (isFree) {
+        scene.teleportMarker.barrel.rotation = turret.barrel.rotation;
+        turret.setPosition(x, y);
+        // An aim from the old base shouldn't fire from the new one unless they adjust it
+        cancelAim(scene);
+        panCameraToTurret(scene, turret, 500);
+    }
     updateGameUI(scene, gameState);
 }
 
@@ -280,8 +313,9 @@ function beginResolution(scene, reason) {
     }
 
     const order = Object.entries(gameState.lockedActions)
-        .sort(([, a], [, b]) => a.lockedAt - b.lockedAt)
-        .map(([key]) => key);
+        .flatMap(([key, actions]) => actions.map(({ lockedAt }) => ({ key, lockedAt })))
+        .sort((a, b) => a.lockedAt - b.lockedAt)
+        .map(({ key }) => key);
     info(`TLM RESOLVE r=${gameState.currentRound} reason=${reason} t=${resolveTime} order=${order.join(',')}`);
     logImpacts(events);
 

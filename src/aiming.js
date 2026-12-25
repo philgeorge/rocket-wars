@@ -4,8 +4,10 @@
 // roundFlow.js). The aim carries over from round to round on the turret.
 
 import { aimToPoint, clampAim, DEFAULT_AIM, distanceToLine, pointToAim } from './core/aim.js';
-import { canHumanAct, humanTurret } from './humanPlayer.js';
 import { humanPlayerKey } from './core/players.js';
+import { actionsLeft } from './core/rounds.js';
+import { turretPositionForSlot } from './core/terrain.js';
+import { canHumanAct, humanTurret } from './humanPlayer.js';
 import { info } from './logger.js';
 
 /** Length of the gun barrel, where the aiming line starts, in pixels. */
@@ -24,6 +26,7 @@ const DRAG_THRESHOLD = 4;
  * @typedef {Object} AimState
  * @property {boolean} isSet - The human has aimed this round, with any input. The arrow keys then adjust
  *   the aim (rather than moving the camera), and Enter fires it, as does running out of time.
+ * @property {number} firedAt - Clock time of the last shot, to tell a double press
  * @property {AimDrag|null} drag - The drag in progress
  * @property {Phaser.GameObjects.Graphics} line
  * @property {string} drawn - What is drawn now, to redraw only on changes
@@ -44,7 +47,7 @@ const DRAG_THRESHOLD = 4;
  * @param {Scene} scene
  */
 export function resetAim(scene) {
-    scene.aim ??= { isSet: false, drag: null, line: scene.add.graphics(), drawn: '' };
+    scene.aim ??= { isSet: false, firedAt: -Infinity, drag: null, line: scene.add.graphics(), drawn: '' };
     Object.assign(scene.aim, { isSet: false, drag: null });
 }
 
@@ -54,7 +57,35 @@ export function resetAim(scene) {
  * @returns {TurretContainer|null}
  */
 function aimingTurret(scene) {
-    return scene.aim && canHumanAct(scene) && !scene.gameState.teleportMode ? humanTurret(scene) : null;
+    if (!scene.aim || !canHumanAct(scene) || scene.gameState.teleportMode) return null;
+    const turret = humanTurret(scene);
+    return turret && actionsLeft(scene.gameState, turret.team).shots > 0 ? turret : null;
+}
+
+/**
+ * The colour of an aiming line: yellow for low power through to red for high.
+ * @param {number} power
+ * @returns {number}
+ */
+function powerColour(power) {
+    const { ValueToColor, Interpolate, GetColor } = Phaser.Display.Color;
+    const { r, g, b } = Interpolate.ColorWithColor(ValueToColor(0xffff00), ValueToColor(0xff4444), 100, Math.floor(power * 100));
+    return GetColor(r, g, b);
+}
+
+/**
+ * Draw an aiming line.
+ * @param {Phaser.GameObjects.Graphics} line
+ * @param {{x: number, y: number}} from - The turret's centre
+ * @param {import('./core/aim.js').Aim} aim
+ * @param {import('./core/aim.js').AimReach} reach
+ * @param {number} alpha
+ */
+function drawAim(line, { x, y }, aim, reach, alpha) {
+    const pivotY = y - PIVOT_HEIGHT;
+    const end = aimToPoint(aim, reach);
+    line.lineStyle(3, powerColour(aim.power), alpha);
+    line.lineBetween(x + Math.cos(aim.angle) * BARREL_LENGTH, pivotY + Math.sin(aim.angle) * BARREL_LENGTH, x + end.x, pivotY + end.y);
 }
 
 /**
@@ -97,8 +128,10 @@ export function updateAiming(scene) {
     const canAct = canHumanAct(scene);
     panel.setVisible(canAct);
     if (canAct) {
-        const { specialShots, doublePoints } = scene.gameState[humanPlayerKey(scene.gameState)];
-        panel.showActions({ choosing: scene.gameState.teleportMode, special: specialShots[0] ?? null, doublePoints: doublePoints > 0 });
+        const { gameState } = scene;
+        const key = humanPlayerKey(gameState);
+        const left = actionsLeft(gameState, key);
+        panel.showActions({ choosing: gameState.teleportMode, special: gameState[key].specialShots[left.shotNumber - 1] ?? null, left });
     }
     if (!turret) {
         scene.aim.drag = null;
@@ -106,20 +139,19 @@ export function updateAiming(scene) {
         return;
     }
 
+    /** How faded the line of a shot already fired this round is. */
+    const FIRED_ALPHA = 0.35;
+
     const { angle, power } = turret.aim;
     const reach = aimReach(scene);
-    const drawn = [angle, power, turret.x, turret.y, reach.min, reach.max].join();
+    const fired = (scene.gameState.lockedActions[turret.team] ?? []).flatMap(action => (action.type === 'fire' ? [action] : []));
+    const drawn = [angle, power, turret.x, turret.y, reach.min, reach.max, fired.length].join();
     if (drawn === scene.aim.drawn) return;
     scene.aim.drawn = drawn;
 
-    // Yellow for low power through to red for high
-    const { ValueToColor, Interpolate, GetColor } = Phaser.Display.Color;
-    const { r, g, b } = Interpolate.ColorWithColor(ValueToColor(0xffff00), ValueToColor(0xff4444), 100, Math.floor(power * 100));
-    const pivotY = turret.y - PIVOT_HEIGHT;
-    const end = aimToPoint(turret.aim, reach);
     line.clear();
-    line.lineStyle(3, GetColor(r, g, b), 0.9);
-    line.lineBetween(turret.x + Math.cos(angle) * BARREL_LENGTH, pivotY + Math.sin(angle) * BARREL_LENGTH, turret.x + end.x, pivotY + end.y);
+    for (const shot of fired) drawAim(line, turretPositionForSlot(scene.terrain, shot.fromSlot), shot, reach, FIRED_ALPHA);
+    drawAim(line, turret, turret.aim, reach, 0.9);
     turret.setGunAngle(Phaser.Math.RadToDeg(angle));
     panel.updateDisplay(turret.aim);
 }

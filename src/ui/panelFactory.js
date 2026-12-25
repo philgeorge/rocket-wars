@@ -215,6 +215,11 @@ export function positionPanel(panel, position, viewportWidth, viewportHeight, pa
  */
 
 /**
+ * A button, and a way to change its label. The label can have more than one line.
+ * @typedef {Phaser.GameObjects.Container & { setLabel: (text: string, fontSize: number) => void }} PanelButton
+ */
+
+/**
  * Add a button to a panel.
  * @param {Phaser.Scene} scene - The UI scene
  * @param {Phaser.GameObjects.Container} panel - The panel to add the button to
@@ -228,11 +233,11 @@ export function positionPanel(panel, position, viewportWidth, viewportHeight, pa
  * @param {ButtonColors} config.colors
  * @param {ButtonColors} config.hoverColors
  * @param {() => void} config.onClick
- * @returns {Phaser.GameObjects.Container} The button, to show or hide
+ * @returns {PanelButton} The button, to show, hide or relabel
  */
 export function addPanelButton(scene, panel, { x, y, width, height, text, fontSize, colors, hoverColors, onClick }) {
     const background = scene.add.graphics();
-    const label = scene.add.text(width / 2, height / 2, text, { fontSize: `${fontSize}px`, fontStyle: 'bold' }).setOrigin(0.5);
+    const label = scene.add.text(width / 2, height / 2, text, { fontSize: `${fontSize}px`, fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
     // An invisible zone makes the whole button reliably clickable
     const zone = scene.add.zone(width / 2, height / 2, width, height).setInteractive();
 
@@ -256,7 +261,10 @@ export function addPanelButton(scene, panel, { x, y, width, height, text, fontSi
         onClick();
     });
 
-    const button = scene.add.container(x, y, [background, label, zone]);
+    const button = /** @type {PanelButton} */ (scene.add.container(x, y, [background, label, zone]));
+    button.setLabel = (newText, newSize) => {
+        if (label.text !== newText) label.setFontSize(newSize).setText(newText);
+    };
     panel.add(button);
     return button;
 }

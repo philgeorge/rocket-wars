@@ -8,3 +8,4 @@ export { playResultsSequence } from './resultsSequence.js';
 export { createBaseSelectionPanel, hideBaseSelectionPanel, showBaseSelectionPanel } from './baseSelectionPanel.js';
 export { launchUiScene, uiSceneConfig } from './uiScene.js';
 export { createActionPanel } from './actionPanel.js';
+export { createTestPanel } from './testPanel.js';

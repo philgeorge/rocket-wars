@@ -12,14 +12,13 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
-| [Bonus items, stage 3](features/BonusItems.md) | More than one action in a round: two shots, replacing double points, and a free teleport that still lets you fire. |
 | Sound effects | Optional launch and explosion sounds, with a mute button. |
 
 ## Future
 
 | Feature | Description |
 |---------|-------------|
-| Online multiplayer | Play against other people through a server that runs the same core rules. |
+| Online multiplayer | Play against other people through a server that runs the same core rules. Test mode (`?test`) must not work in these games. |
 | Personal bests | Save your best scores between games. |
 | Opponent ladder | A series of games against tougher and tougher CPU players. |
 | CPU personality | CPU players that teleport under fire, hold grudges and taunt in character. |
@@ -50,7 +49,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | [Separate UI scene](features/UiScene.md) | The panels are drawn in their own Phaser scene, so camera effects don't affect them. |
 | Mobile support | Touch controls, compact panels and a camera that follows each shot. |
 | [Points scoring](features/Scoring.md) | Score for damage to others, more for long shots, plus bonuses for kills and for surviving. |
-| [Bonus items](features/BonusItems.md) | Balloons carrying crates drift across the sky. Fly a shot through one to win health, points, a heavy or cluster shot, double points, health drained from opponents, or the leader teleported. |
+| [Bonus items](features/BonusItems.md) | Balloons carrying crates drift across the sky. Fly a shot through one to win health, points, a heavy or cluster shot, two shots in one round, a free teleport that still lets you fire, health drained from opponents, or the leader teleported. |
 | Results table | Survivors first, then destroyed players, each ranked by points. |
 
 ## Discarded

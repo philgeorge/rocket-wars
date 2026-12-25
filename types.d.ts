@@ -19,7 +19,8 @@ declare global {
     kills: number; // Number of kills
     deaths: number; // Number of deaths
     specialShots: import('./src/core/bonusItems.js').SpecialShot[]; // Loaded, one used per shot fired, in this order
-    doublePoints: number; // How many more shots that hit an opponent score double
+    twoShots: number; // How many rounds they can fire twice in
+    freeTeleports: number; // How many teleports they have that leave them their shot
     slot?: number | null; // Base slot (null if eliminated or not placed)
     turret: import('./src/core/players.js').TurretState | null; // Null if eliminated or not placed
   }
@@ -39,7 +40,8 @@ declare global {
     phase: 'planning' | 'resolving' | null;
     planningStartTime: number | null;
     planningTimeLimit: number; // Seconds
-    lockedActions: Record<string, import('./src/core/rounds.js').LockedAction>;
+    lockedActions: Record<string, import('./src/core/rounds.js').LockedAction[]>;
+    finishedPlanning: string[]; // Players who finished planning without using everything they could
     cpuPlans: Record<string, import('./src/core/rounds.js').CpuPlan>;
 
     // Who is playing, and how CPU players think (see src/core/cpu.js)
@@ -117,9 +119,15 @@ declare global {
   
   interface ActionPanel extends Phaser.GameObjects.Container {
     // choosing: picking where to teleport, so it offers to cancel; special: the next shot, if it
-    // isn't a normal one; doublePoints: the next hit scores double
-    showActions: (state: { choosing: boolean; special: import('./src/core/bonusItems.js').SpecialShot | null; doublePoints: boolean }) => void;
+    // isn't a normal one; left: what they can still do this round
+    showActions: (state: { choosing: boolean; special: import('./src/core/bonusItems.js').SpecialShot | null; left: import('./src/core/rounds.js').ActionsLeft }) => void;
     updateDisplay: (aim: import('./src/core/aim.js').Aim) => void;
+    updateSize: (width: number, height: number) => void;
+  }
+
+  // Buttons for test mode (see src/testMode.js)
+  interface TestPanel extends Phaser.GameObjects.Container {
+    showPaused: (isPaused: boolean) => void;
     updateSize: (width: number, height: number) => void;
   }
 
@@ -128,6 +136,7 @@ declare global {
     environmentPanel?: EnvironmentPanel;
     playerStatsPanel?: PlayerStatsPanel;
     actionPanel?: ActionPanel;
+    testPanel?: TestPanel;
   }
 
   // The game scene, with everything we add to it. Add new fields here.
@@ -164,6 +173,9 @@ declare global {
     enterTeleportMode?: () => boolean;
     exitTeleportMode?: () => boolean;
     isTeleportMode?: () => boolean;
+
+    // Test mode, if it is on (see src/testMode.js)
+    testMode?: { isPaused: boolean; lastTime: number };
 
     // Camera and input
     cameraControls?: any;
