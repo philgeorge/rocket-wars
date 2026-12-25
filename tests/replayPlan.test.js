@@ -46,6 +46,42 @@ describe('planFlights', () => {
     });
 });
 
+describe("the human's scoring hits", () => {
+    const HIT = { effects: [{ type: 'damage', points: 30 }] };
+
+    it('land with nothing else from 1.5 seconds before to 0.7 after, whatever the order', () => {
+        for (const order of [[0, 1, 2], [1, 0, 2], [2, 1, 0]]) {
+            const shots = [shot('player1', HIT), shot('player2', { steps: 150 }), shot('player3', { steps: 200 })];
+            const flights = planFlights(order.map(i => shots[i]), 'player1');
+            const mine = landing(flights.find(f => f.shot.playerKey === 'player1'));
+            for (const other of flights.filter(f => f.shot.playerKey !== 'player1')) {
+                const gap = landing(other) - mine;
+                assert.ok(gap <= -1499 || gap >= 699, `order ${order}: lands ${gap}ms from the hit`);
+            }
+        }
+    });
+
+    it('are both shown when two shots score', () => {
+        const flights = planFlights([shot('player1', HIT), shot('player1', HIT)], 'player1');
+        assert.ok(landing(flights[1]) - landing(flights[0]) >= 1499);
+        assert.deepEqual(planMoments(flights, 'player1').map(m => m.flight), flights);
+    });
+
+    it('take the camera from a shot that lands later', () => {
+        const flights = planFlights([shot('player2', { steps: 900 }), shot('player1', HIT)], 'player1');
+        for (const flight of flights) flight.state = 'flying';
+        const followed = { flight: flights[0], moment: null };
+        assert.equal(chooseFollowed(flights, planMoments(flights, 'player1'), landing(flights[1]) - 100, followed).flight, flights[1]);
+    });
+
+    it("leave the timing alone for other players' hits, and for a miss", () => {
+        const plain = planFlights([shot('player2'), shot('player1')], 'player1');
+        const hit = planFlights([shot('player2', HIT), shot('player1')], 'player1');
+        assert.deepEqual(hit.map(f => f.launchAt), plain.map(f => f.launchAt));
+        assert.deepEqual(planMoments(hit, 'player1'), []);
+    });
+});
+
 describe('planMoments', () => {
     /** player2 flies on camera while player3 wins a balloon this far from it, long before anything lands. */
     const other = (distance, extra = {}) => planFlights([

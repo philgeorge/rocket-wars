@@ -311,7 +311,7 @@ async function playShots(playback, shots) {
             /** Camera zoom at launch and impact, and at the middle of a flight. */
             const ZOOM_NEAR = 1;
             const ZOOM_FAR = REPLAY_ZOOM;
-            /** While the shot on camera wins a balloon: any further out, high ones go behind the panels. */
+            /** While the shot on camera wins a balloon or the human scores: any further out, high ones go behind the panels. */
             const ZOOM_PICKUP = 1;
             /** Share of the remaining zoom and distance the camera covers per 60fps frame. */
             const ZOOM_LERP = 0.06;

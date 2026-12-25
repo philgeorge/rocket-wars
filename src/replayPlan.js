@@ -10,6 +10,9 @@ import { STEP_SECONDS } from './core/trajectory.js';
 const PICKUP_LEAD_MS = 1200;
 const PICKUP_TAIL_MS = 900;
 
+/** The camera moves to a hit the human scores from this long before it lands: time to get there from anywhere. */
+const HIT_LEAD_MS = 800;
+
 /** The camera stays on each impact this long before following the next shot. */
 export const IMPACT_HOLD_MS = 700;
 
@@ -28,12 +31,34 @@ export const IMPACT_HOLD_MS = 700;
  */
 
 /**
- * A time when the camera should be on a particular shot, as it wins a balloon.
+ * A time when the camera should be on a particular shot, as it wins a balloon or scores a hit.
  * @typedef {{ flight: Flight, from: number, to: number, isHumans: boolean }} Moment
  */
 
 /** @param {Flight} flight */
 const landsAt = flight => flight.launchAt + flight.duration;
+
+/**
+ * What a missile scores for hits, for whoever fired it.
+ * @param {Flight} flight
+ * @returns {number}
+ */
+const pointsOf = ({ effects }) => effects
+    .reduce((sum, event) => sum + (event.type === 'damage' || event.type === 'eliminated' ? event.points ?? 0 : 0), 0);
+
+/**
+ * The times the camera has to be on one of the human's shots: as it wins each balloon, and as it lands
+ * if it scores. For a cluster shot, that is the missile that scores most, as they land close together.
+ * @param {Flight} flight
+ * @param {number[]} pickups - When it wins each balloon, on the replay's clock
+ * @returns {Array<{from: number, to: number}>}
+ */
+function mustShow(flight, pickups) {
+    const times = pickups.map(at => ({ from: at - PICKUP_LEAD_MS, to: at + PICKUP_TAIL_MS }));
+    const best = flight.pieces.reduce((a, b) => (pointsOf(b) > pointsOf(a) ? b : a));
+    if (flight === best && pointsOf(flight) > 0) times.push({ from: landsAt(flight) - HIT_LEAD_MS, to: landsAt(flight) + IMPACT_HOLD_MS });
+    return times;
+}
 
 /**
  * Where a shot is at a time.
@@ -48,7 +73,7 @@ function positionAt({ shot, launchAt }, clock) {
 
 /**
  * Work out when each shot launches. They overlap, to keep the replay moving, except that nothing
- * else lands around the time the human wins a balloon, so the camera is free to show it.
+ * else lands around the time the human wins a balloon or scores a hit, so the camera is free to show it.
  * @param {Array<{shot: any, effects: any[]}>} shots - In the order they were worked out
  * @param {string|null} humanKey
  * @returns {Flight[]}
@@ -114,8 +139,8 @@ function launchAfterBalloons(shot, earlier) {
 }
 
 /**
- * How much later a shot has to launch so that it doesn't land while the human wins a balloon, or
- * win the human one while something else lands.
+ * How much later a shot has to launch so that it doesn't land while the camera has to be on one of the
+ * human's shots, or need the camera itself while something else lands.
  * @param {Flight} flight - The next shot, with its pickups still measured from its launch
  * @param {Flight[]} earlier
  * @param {string|null} humanKey
@@ -125,15 +150,14 @@ function clashDelay(flight, earlier, humanKey) {
     let delay = 0;
     for (const other of earlier) {
         if (other.shot.playerKey === humanKey) {
-            for (const pickup of other.pickups) {
-                const clear = pickup + PICKUP_TAIL_MS;
-                if (landsAt(flight) > pickup - PICKUP_LEAD_MS && landsAt(flight) < clear) delay = Math.max(delay, clear - landsAt(flight));
+            for (const { from, to } of mustShow(other, other.pickups)) {
+                if (landsAt(flight) > from - IMPACT_HOLD_MS && landsAt(flight) < to) delay = Math.max(delay, to - landsAt(flight));
             }
         }
         if (flight.shot.playerKey === humanKey) {
-            for (const pickup of flight.pickups.map(time => time + flight.launchAt)) {
+            for (const { from, to } of mustShow(flight, flight.pickups.map(time => time + flight.launchAt))) {
                 const clear = landsAt(other) + IMPACT_HOLD_MS;
-                if (clear > pickup - PICKUP_LEAD_MS && landsAt(other) < pickup + PICKUP_TAIL_MS) delay = Math.max(delay, clear - (pickup - PICKUP_LEAD_MS));
+                if (clear > from && landsAt(other) < to) delay = Math.max(delay, clear - from);
             }
         }
     }
@@ -142,8 +166,8 @@ function clashDelay(flight, earlier, humanKey) {
 }
 
 /**
- * When the camera should be on a shot winning a balloon. The human's always count. Others only do
- * when nothing else is happening, and the camera is near enough to look and get back in time.
+ * When the camera should be on a shot winning a balloon, or on a hit the human scores. The human's
+ * always count. Other players' balloons only do when nothing else is happening, and the camera is near enough to look and get back in time.
  * @param {Flight[]} flights
  * @param {string|null} humanKey
  * @returns {Moment[]}
@@ -158,9 +182,7 @@ export function planMoments(flights, humanKey) {
     /** @type {Moment[]} */
     const moments = [];
     for (const flight of flights.filter(({ shot }) => shot.playerKey === humanKey)) {
-        for (const pickup of flight.pickups) {
-            moments.push({ flight, from: pickup - PICKUP_LEAD_MS, to: pickup + PICKUP_TAIL_MS, isHumans: true });
-        }
+        for (const { from, to } of mustShow(flight, flight.pickups)) moments.push({ flight, from, to, isHumans: true });
     }
     for (const flight of flights.filter(({ shot }) => shot.playerKey !== humanKey)) {
         for (const pickup of flight.pickups) {
@@ -193,7 +215,7 @@ function soonestToLand(flights) {
  */
 
 /**
- * Choose which shot the camera follows: the human winning a balloon first, then the shot it is
+ * Choose which shot the camera follows: the human winning a balloon or scoring a hit first, then the shot it is
  * already on until that lands and its impact has been seen, then the one that lands next. Staying
  * with one shot until it lands keeps the camera from swinging about as others launch.
  * @param {Flight[]} flights
