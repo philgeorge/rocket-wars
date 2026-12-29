@@ -15,7 +15,7 @@ Somewhere for players to find out what the aim of the game is, how to score, wha
 
 - A **How to Play** button on the first setup page opens them.
 - There is one panel with three tabs across the top: **The Game**, **Bonuses** and **Controls**. It starts on The Game.
-- Any tab can be opened at any time, and **Back** always returns to the setup page. The tabs stay in view when a page is long enough to scroll.
+- Any tab can be opened at any time, and **Back** always returns to the setup page. The tabs and Back stay in view when a page is long enough to scroll.
 - Tapping or clicking a tab changes page. With a keyboard, Tab and Enter work as on any button, the left and right arrows change tab, and Esc goes back.
 
 ### Why tabs rather than a series of pages
