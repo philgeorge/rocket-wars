@@ -10,6 +10,7 @@ import { loadDebugSetting } from './debugSettings.js';
 import { canHumanAct } from './humanPlayer.js';
 import { info } from './logger.js';
 import { showBonusMessage } from './resolutionPlayback.js';
+import { playSound } from './sound.js';
 import { createTestPanel } from './ui/index.js';
 import { updateGameUI } from './ui/updateUI.js';
 
@@ -64,4 +65,6 @@ function giveBonus(scene, kind) {
     updateGameUI(scene, gameState);
     const { centerX: x, centerY: y } = scene.cameras.main.worldView;
     showBonusMessage(scene, result, { x, y });
+    // Usually played as the balloon pops
+    if (result.drained.length > 0) playSound('drain');
 }

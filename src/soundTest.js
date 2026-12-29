@@ -26,7 +26,7 @@ const IN_USE = {
     'Clock running low': playClock,
     'Adding points': () => {
         const POINTS = 24;
-        for (let i = 1; i <= POINTS; i++) playSound('count', { delay: i * 0.1, pitch: 2 ** (i / POINTS) });
+        for (let i = 1; i <= POINTS; i++) playSound('count', { delay: i * 0.1, pitch: 2 ** (i / POINTS - 1) });
     }
 };
 

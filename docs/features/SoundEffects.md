@@ -17,6 +17,7 @@ Short, optional sounds for the main moments of a round. Every sound is made in c
 |---|---|
 | Shot locked in | **Armed:** three quick rising notes, up an octave, as the player presses FIRE. Not when time runs out, as that has the ting |
 | Teleport locked in | **Teleport armed:** the same without the middle note, as the player chooses where to go. A free teleport happens straight away, so it uses Shimmer instead |
+| Base placed at the start | The same as Teleport armed for the player's own base, then once more quietly as the CPU players' all appear |
 | Launch | **Whoosh:** a deep rush of air that swells quickly, then trails off |
 | Missile about to land | **Whistle:** falls from high to low, following the missile's height, and fades in slowly over the last 2 seconds. If the missile is still climbing when it hits, it rises instead |
 | Ground explosion | **Rumble:** longer when the missile lands faster |
@@ -26,7 +27,7 @@ Short, optional sounds for the main moments of a round. Every sound is made in c
 | Teleport | **Shimmer:** quick, light notes as the base appears in its new place |
 | Clock running low | **Soft tick**, speeding up over the last 12 seconds, then a **ting** if time runs out |
 | Results: health added | **Blips:** a soft one for each point of the biggest bonus, rising an octave as they go |
-| Results: order changes | **Brrrr:** a low, gentle flutter, if anybody changes places |
+| Results: order changes | **Brrrr:** a low, gentle flutter, if anybody changes places. It has a soft higher note in it too, as phones can hardly play the low one |
 | Winner | **Gentle:** four soft rising notes as the trophy appears, whoever wins |
 
 Armed, Power down, the ting and Gentle share the same soft tone.
@@ -57,7 +58,7 @@ The ticks are a little quieter than the other sounds. They stop as soon as the p
 ## Turning it on and off
 
 - **Setup page:** a **Sound: Off** or **Sound: On** button under the sliders. Turning it on plays a sample of just over 2 seconds: a normal shot landing on a base, with the whoosh, whistle and deep crack but without the quiet middle of the flight. It lets players check their volume. Turning sound off or leaving the page stops it.
-- **During a game, or watching the last one:** a small speaker button under the round and wind panel. Pressing it doesn't skip the replay. It is `src/ui/soundButton.js`.
+- **During a game, or watching the last one:** a small speaker button under the round and wind panel, which appears with it once the opening look around has finished. Pressing it doesn't skip the replay. It is `src/ui/soundButton.js`.
 - The choice is saved with the other settings, and either button changes it.
 - There is no keyboard shortcut, as any key skips the replay.
 - The Controls page of How to Play has one line about the speaker button.
@@ -69,7 +70,7 @@ The ticks are a little quieter than the other sounds. They stop as soon as the p
 - **Cluster shots:** one whoosh at launch, the crackle as it splits, one whistle for the whole cluster, as three nearly the same would clash, and an explosion for each piece. Any that land together are played very slightly apart, so three are heard.
 - **Base destroyed:** the notes start half a second after the explosion, as the base fades and any fall ends.
 - **Skipping:** whatever is playing stops, and nothing that was skipped is heard.
-- **Watch Last Game:** the same sounds, as it uses the same playback.
+- **Watch Last Game:** the same sounds, as it uses the same playback and results.
 
 The blips and the brrrr in the results are quieter than the sounds in a round. If the results are skipped, only the winner's notes play, as the finished results appear.
 

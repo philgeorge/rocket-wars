@@ -63,7 +63,8 @@ function resultIcon(ranked, index) {
  * @param {UiScene} ui
  * @param {GameState} gameState
  * @param {ReturnType<typeof import('../core/gameState.js').getRankedPlayers>} ranked - Final order and points
- * @param {{ onSound: (name: 'count'|'shuffle'|'winner', options?: { pitch: number }) => void, onFinished: () => void, onRestart: () => void }} callbacks
+ * @param {{ onSound: (name: 'count'|'shuffle'|'winner', options?: { pitch: number }) => void, onFinished: () => void, onRestart?: () => void }} callbacks -
+ *   Without onRestart, the results stay up
  */
 export function playResultsSequence(ui, gameState, ranked, { onSound, onFinished, onRestart }) {
     const panel = ui.playerStatsPanel;
@@ -76,7 +77,7 @@ export function playResultsSequence(ui, gameState, ranked, { onSound, onFinished
     const captions = [
         { text: 'Adding points for\nremaining health...', start: STEPS.bonus.start, end: STEPS.reorder.start - 300 },
         { text: 'Ordering...', start: STEPS.reorder.start - 300, end: STEPS.restart.start },
-        { text: isTouchDevice() ? 'Tap to restart' : 'Click or press\nany key to restart', start: STEPS.restart.start, end: Infinity }
+        { text: !onRestart ? '' : isTouchDevice() ? 'Tap to restart' : 'Click or press\nany key to restart', start: STEPS.restart.start, end: Infinity }
     ];
     const caption = ui.add.text(0, 0, '', { fontSize: '0.8rem', color: '#aaaaaa', fontStyle: 'italic', align: 'center' }).setOrigin(0.5);
     panel.add([title, caption]);
@@ -160,7 +161,7 @@ export function playResultsSequence(ui, gameState, ranked, { onSound, onFinished
         const blips = Math.max(FEWEST_BLIPS, biggest);
         const blipsBy = (/** @type {number} */ time) =>
             Math.round(blips * Easing.Sine.InOut(Clamp((time - STEPS.count.start) / STEPS.count.duration, 0, 1)));
-        if (biggest > 0 && blipsBy(now) > blipsBy(before)) onSound('count', { pitch: 2 ** (blipsBy(now) / blips) });
+        if (biggest > 0 && blipsBy(now) > blipsBy(before)) onSound('count', { pitch: 2 ** (blipsBy(now) / blips - 1) });
 
         const isTimeFor = (/** @type {number} */ at) => before < at && now >= at;
         if (isTimeFor(SHUFFLE_AT) && rows.some(({ startPlace, place }) => startPlace !== place)) onSound('shuffle');
@@ -180,6 +181,7 @@ export function playResultsSequence(ui, gameState, ranked, { onSound, onFinished
         draw(SEQUENCE_MS);
         info('🏆 Results shown');
         onFinished();
+        if (!onRestart) return;
         ui.time.delayedCall(RESTART_GUARD_MS, () => setupPanelInputDismissal(ui, () => {
             panel.setVisible(false);
             onRestart();

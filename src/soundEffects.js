@@ -171,15 +171,18 @@ export const SOUND_EFFECTS = {
     /** Ting. @param {Playing} to */
     timeUp: to => tone(to, { ...GENTLE, from: 1047, time: 0.9 }),
 
-    /** Blip, as each point is added in the results. @param {Playing} to */
-    count: to => tone(to, { type: 'sine', from: 440, time: 0.06, vol: 0.14 }),
+    /** Blip, as each point is added in the results. This is the last one: they start an octave lower. @param {Playing} to */
+    count: to => tone(to, { type: 'sine', from: 880, time: 0.06, vol: 0.17 }),
     /** Brrrr, as the players change places in the results: a low note that flutters. @param {Playing} to */
     shuffle: to => {
         const FLUTTERS = 18;
         for (let i = 0; i < FLUTTERS; i++) {
             // Swelling, then dying away
-            const vol = 0.3 * Math.sin(Math.PI * (i + 1) / (FLUTTERS + 1));
-            tone(to, { type: 'triangle', from: 147, time: 0.055, vol, delay: i * 0.045 });
+            const vol = 0.36 * Math.sin(Math.PI * (i + 1) / (FLUTTERS + 1));
+            const flutter = { time: 0.055, delay: i * 0.045 };
+            tone(to, { ...flutter, type: 'triangle', from: 147, vol });
+            // Phones can hardly play a note that low, so they need a higher one to hear it by
+            tone(to, { ...flutter, type: 'sine', from: 588, vol: vol * 0.3 });
         }
     },
 

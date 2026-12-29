@@ -8,6 +8,7 @@ import { info, trace, error as logError } from './logger.js';
 import { listFreeSlots, slotAtX, basePositionForSlot } from './core/terrain.js';
 import { chooseBaseSlot } from './core/cpu.js';
 import { drawLandscape } from './landscape.js';
+import { playSound } from './sound.js';
 
 /**
  * The slots that living players' bases are in.
@@ -28,6 +29,8 @@ function occupiedSlots(gameState, exceptKey = null) {
 export async function initializeBaseSelection(scene) {
     /** How long the human's new base is shown before the others appear, in milliseconds. */
     const BASE_PAUSE_MS = 500;
+    /** How loud the others appearing is, next to the human's: a little under half as loud to the ear. */
+    const OTHERS_VOLUME = 0.3;
 
     const { gameState, terrain } = scene;
     /** @type {BaseSprite[]} */
@@ -47,6 +50,7 @@ export async function initializeBaseSelection(scene) {
         startSinglePlayerSlotSelection(scene, human, listFreeSlots(terrain), { onBaseSelected: resolve });
     });
     addBase(human, chosen);
+    playSound('teleportArmed');
     drawLandscape(scene);
     await new Promise(resolve => scene.time.delayedCall(BASE_PAUSE_MS, resolve));
 
@@ -55,6 +59,7 @@ export async function initializeBaseSelection(scene) {
         if (slot === -1) logError(`❌ No free slot for ${key}'s base`);
         else addBase(key, slot);
     }
+    playSound('teleportArmed', { volume: OTHERS_VOLUME });
     drawLandscape(scene);
     return bases;
 }

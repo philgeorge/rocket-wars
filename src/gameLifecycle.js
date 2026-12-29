@@ -20,20 +20,31 @@ export function handleGameEnd(scene, reason, summaryMs) {
     scene.gameEnded = true;
     stopAskingFirst();
     
-    const ui = scene.ui;
-    const ranked = getRankedPlayers(scene.gameState, scene.playerData);
-    const winner = ranked[0];
-    ui.time.delayedCall(summaryMs, () => playResultsSequence(ui, scene.gameState, ranked, {
-        onSound: playSound,
-        onFinished: () => {
-            const winnerBase = scene.bases.find(base => base.team === `player${winner.number}`);
-            if (winnerBase) scene.cameras.main.pan(winnerBase.x, winnerBase.y - 100, 2000, 'Power2');
-        },
+    scene.ui.time.delayedCall(summaryMs, () => showResults(scene, {
         onRestart: () => {
             info('🔄 Restarting to setup...');
             closePage();
         }
     }));
-    
+}
+
+/**
+ * Show the results, then move the camera to the winner.
+ * @param {Scene} scene
+ * @param {{ onFinished?: () => void, onRestart?: () => void }} callbacks - onFinished: they have all been shown, or
+ *   skipped; onRestart: the player has seen them. Without it, they stay up.
+ */
+export function showResults(scene, { onFinished, onRestart }) {
+    const ranked = getRankedPlayers(scene.gameState, scene.playerData);
+    const winner = ranked[0];
     info(`🎊 Game complete! Winner: Player ${winner.number}`);
+    playResultsSequence(scene.ui, scene.gameState, ranked, {
+        onSound: playSound,
+        onFinished: () => {
+            const winnerBase = scene.bases.find(base => base.team === `player${winner.number}`);
+            if (winnerBase) scene.cameras.main.pan(winnerBase.x, winnerBase.y - 100, 2000, 'Power2');
+            onFinished?.();
+        },
+        onRestart
+    });
 }

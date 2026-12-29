@@ -1,12 +1,14 @@
 // roundReplay.js
-// Watches the last game's rounds again, from test mode. Each is set up as it started, worked out again by
+// Watches the last game's rounds and results again, from test mode. Each is set up as it started, worked out again by
 // the same rules and shown by the same playback as in the game. Nothing here changes what is saved.
 
 import { hasSameOutcome, restoreRound } from './core/roundRecord.js';
+import { shouldGameEnd } from './core/gameState.js';
 import { alivePlayerKeys, humanPlayerKey } from './core/players.js';
 import { copyTerrain } from './core/terrain.js';
-import { resolveRound } from './core/rounds.js';
+import { endRound, resolveRound } from './core/rounds.js';
 import { updateBalloonSprites } from './balloons.js';
+import { showResults } from './gameLifecycle.js';
 import { humanBase } from './humanPlayer.js';
 import { setGround } from './landscape.js';
 import { clearLastShotPath } from './lastShotPath.js';
@@ -30,7 +32,8 @@ const LOOK_MS = 1700;
 
 /**
  * Show the last game's rounds, starting by playing the latest. Changing round shows how it starts, and
- * waits for the player to press REPLAY.
+ * waits for the player to press REPLAY. After the last round come the results, if the game was finished,
+ * which play straight away.
  * @param {Scene} scene
  * @param {import('./roundHistory.js').SavedGame} game
  */
@@ -40,31 +43,43 @@ export function startReplay(scene, game) {
     const { gameState } = restoreRound(game.rounds[index]);
     const names = Object.keys(gameState.players).map(key => ({ name: gameState.players[key].name }));
     ui.environmentPanel = createEnvironmentPanel(ui, gameState);
-    ui.playerStatsPanel = createPlayerStatsPanel(ui, gameState, names, ui.environmentPanel);
     ui.soundButton = createSoundButton(ui, { isOn: isSoundOn, onToggle: toggleSound });
+    const lastRound = game.rounds.length - 1;
+    const end = gameAfter(game.rounds[lastRound]);
+    const lastIndex = shouldGameEnd(end.gameState) ? lastRound + 1 : lastRound;
+    const isResults = () => index > lastRound;
     /** Whether the round on screen is still as it started. */
     let isAtStart = false;
     const show = (/** @type {number} */ next) => {
         index = next;
-        setUpRound(scene, game.rounds[index]);
+        // The results turn the last one into something else
+        ui.playerStatsPanel?.destroy();
+        ui.playerStatsPanel = createPlayerStatsPanel(ui, gameState, names, ui.environmentPanel);
+        // Between rounds, the panel shows the round just played
+        scene.shownRound = isResults() ? end.gameState.currentRound - 1 : null;
+        setUpGame(scene, isResults() ? end : restoreRound(game.rounds[index]));
         isAtStart = true;
-        ui.replayPanel.showPlace(index > 0, index < game.rounds.length - 1);
+        ui.replayPanel.showPlace(index > 0, index < lastIndex);
     };
     const play = async () => {
         ui.replayPanel.setVisible(false);
         if (!isAtStart) {
             show(index);
-            await new Promise(resolve => scene.time.delayedCall(LOOK_MS, resolve));
+            if (!isResults()) await new Promise(resolve => scene.time.delayedCall(LOOK_MS, resolve));
         }
         isAtStart = false;
-        await playRound(scene, game.rounds[index]);
+        if (isResults()) await new Promise(resolve => showResults(scene, { onFinished: () => resolve(undefined) }));
+        else await playRound(scene, game.rounds[index]);
         ui.replayPanel.setVisible(true);
     };
     ui.replayPanel = createReplayPanel(ui, {
         onPrevious: () => show(index - 1),
         onReplay: play,
-        onNext: () => show(index + 1),
-        onCopy: () => copyRound(scene, game, index),
+        onNext: () => {
+            show(index + 1);
+            if (isResults()) play();
+        },
+        onCopy: () => copyRound(scene, game, Math.min(index, lastRound)),
         onExit: closePage
     });
     info(`📼 Replaying the last game: ${game.rounds.length} rounds, played on version ${game.version}`);
@@ -72,12 +87,23 @@ export function startReplay(scene, game) {
 }
 
 /**
- * Set a round up as it started, with the camera on the player's base.
- * @param {Scene} scene
+ * The game as it was once a round had finished.
  * @param {import('./roundHistory.js').SavedRound} saved
+ * @returns {ReturnType<typeof restoreRound>}
  */
-function setUpRound(scene, saved) {
+function gameAfter(saved) {
     const { gameState, terrain } = restoreRound(saved);
+    resolveRound(gameState, terrain);
+    endRound(gameState);
+    return { gameState, terrain };
+}
+
+/**
+ * Set the game up as it was at some point, with the camera on the player's base.
+ * @param {Scene} scene
+ * @param {ReturnType<typeof restoreRound>} game
+ */
+function setUpGame(scene, { gameState, terrain }) {
     clearLastRound(scene);
     scene.gameState = /** @type {any} */ (gameState);
     setGround(scene, terrain);
@@ -94,7 +120,9 @@ function setUpRound(scene, saved) {
     const move = key && gameState.lockedActions[key]?.find((/** @type {any} */ action) => action.type === 'teleport');
     if (move) markTeleport(scene, move.slot, gameState[key].freeTeleports > 0);
     const home = humanBase(scene) ?? scene.bases[0];
-    scene.cameras.main.setZoom(1).centerOn(home.x, home.y);
+    scene.cameras.main.panEffect.reset();
+    scene.cameras.main.setZoom(1);
+    if (home) scene.cameras.main.centerOn(home.x, home.y);
     showTotalsNow(scene);
     updateGameUI(scene, scene.gameState);
 }

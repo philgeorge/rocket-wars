@@ -25,8 +25,8 @@ export async function playOpeningSweep(scene) {
     const { width: worldWidth, height: worldHeight } = camera.getBounds();
     const home = humanBase(scene) ?? { x: worldWidth / 2, y: worldHeight / 2 };
     const names = addNames(scene);
-    // The panels would hide the highest balloons, and the names show who is who
-    const panels = [scene.ui.environmentPanel, scene.ui.playerStatsPanel];
+    // The panels would hide the highest balloons, and the names show who is who. The sound button goes with them
+    const panels = [scene.ui.environmentPanel, scene.ui.playerStatsPanel, scene.ui.soundButton];
     for (const panel of panels) panel?.setVisible(false);
     const hint = showBanner(scene.ui, isTouchDevice() ? 'Tap to skip' : 'Click or press any key to skip', 'bottom');
 
