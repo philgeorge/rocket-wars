@@ -311,7 +311,7 @@ async function playShots(playback, shots) {
             /** Camera zoom at launch and impact, and at the middle of a flight. */
             const ZOOM_NEAR = 1;
             const ZOOM_FAR = REPLAY_ZOOM;
-            /** While the shot on camera wins a balloon or the human scores: any further out, high ones go behind the panels. */
+            /** While the shot on camera wins a balloon, or the human scores or is hit: any further out, high ones go behind the panels. */
             const ZOOM_PICKUP = 1;
             /** Share of the remaining zoom and distance the camera covers per 60fps frame. */
             const ZOOM_LERP = 0.06;
@@ -333,10 +333,10 @@ async function playShots(playback, shots) {
             }
 
             // The camera: what to look at, and how far out
-            const wasOn = followed.flight;
+            const wasOn = followed;
             followed = chooseFollowed(flights, moments, clock, followed);
-            if (followed.flight !== wasOn) logCamera(followed, clock);
-            const focus = cameraFocus(flights, followed.flight);
+            if (followed.flight !== wasOn.flight || !!followed.moment?.isOnBase !== !!wasOn.moment?.isOnBase) logCamera(followed, clock);
+            const focus = followed.moment?.isOnBase ? turretOf(scene, humanKey) ?? cameraFocus(flights, followed.flight) : cameraFocus(flights, followed.flight);
             const targetZoom = followed.moment ? ZOOM_PICKUP
                 : followed.flight?.state === 'flying'
                     ? ZOOM_NEAR - (ZOOM_NEAR - ZOOM_FAR) * Math.sin(Math.PI * flightProgress(followed.flight, clock))
@@ -368,7 +368,7 @@ async function playShots(playback, shots) {
  */
 function logCamera({ flight, moment }, clock) {
     if (!flight) return;
-    const reason = moment ? 'moment' : 'next_to_land';
+    const reason = moment?.isOnBase ? 'hit_on_human' : moment ? 'moment' : 'next_to_land';
     info(`TLM CAMERA t=${Math.round(clock)} player=${flight.shot.playerKey} lands=${Math.round(flight.launchAt + flight.duration)} reason=${reason}`);
 }
 

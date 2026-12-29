@@ -82,6 +82,45 @@ describe("the human's scoring hits", () => {
     });
 });
 
+describe('hits the human takes', () => {
+    const OUCH = { effects: [{ type: 'damage', playerKey: 'player1', amount: 40, points: 40 }] };
+    const HIT = { effects: [{ type: 'damage', playerKey: 'player2', amount: 30, points: 30 }] };
+    const none = { flight: null, moment: null };
+
+    it("have the camera at the human's base before a very short shot launches, even the first", () => {
+        for (const shots of [[shot('player2', { steps: 18, ...OUCH })], [shot('player3'), shot('player2', { steps: 18, ...OUCH })]]) {
+            const flights = planFlights(shots, 'player1');
+            const hit = flights.at(-1);
+            const [moment] = planMoments(flights, 'player1');
+            assert.deepEqual([moment.flight, moment.isOnBase, moment.isHumans], [hit, true, true]);
+            assert.ok(moment.from >= 0 && moment.from <= hit.launchAt - 600);
+            assert.equal(hit.state, 'waiting');
+            assert.equal(chooseFollowed(flights, [moment], moment.from + 10, none).moment, moment);
+        }
+    });
+
+    it('land well apart from hits the human scores, whichever comes first', () => {
+        for (const isScoringFirst of [true, false]) {
+            const shots = [shot('player1', HIT), shot('player2', OUCH)];
+            const flights = planFlights(isScoringFirst ? shots : shots.reverse(), 'player1');
+            assert.ok(landing(flights[1]) - landing(flights[0]) >= 1499);
+            const [first, second] = planMoments(flights, 'player1').sort((a, b) => a.from - b.from);
+            assert.ok(second.from >= first.to - 0.01);
+        }
+    });
+
+    it('are kept apart from a balloon the human wins', () => {
+        const flights = planFlights([shot('player1', { wins: [[1, 200]] }), shot('player2', OUCH)], 'player1');
+        const [pickup, hit] = planMoments(flights, 'player1');
+        assert.ok(hit.from >= pickup.to - 0.01 || hit.to <= pickup.from + 0.01);
+    });
+
+    it('follow the shot itself when the human hits themselves while scoring', () => {
+        const flights = planFlights([shot('player1', { effects: [...OUCH.effects.map(event => ({ ...event, points: 0 })), ...HIT.effects] })], 'player1');
+        assert.deepEqual(planMoments(flights, 'player1').map(({ isOnBase }) => isOnBase), [false]);
+    });
+});
+
 describe('planMoments', () => {
     /** player2 flies on camera while player3 wins a balloon this far from it, long before anything lands. */
     const other = (distance, extra = {}) => planFlights([
