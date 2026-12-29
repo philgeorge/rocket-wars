@@ -9,7 +9,7 @@ import { setUpTestMode, updateTestMode } from './testMode.js';
 import { startRounds, updateRoundFlow, pressFire, enterTeleportMode, exitTeleportMode, isTeleportMode, toggleTeleportMode } from './roundFlow.js';
 import { startReplay } from './roundReplay.js';
 import { updateGameUI } from './ui/updateUI.js';
-import { initializeGameSetup, showFormHideGame } from './gameSetup.js';
+import { initializeGameSetup, showSetupPage } from './gameSetup.js';
 import { setSky } from './sky.js';
 import { initializeBaseSelection } from './baseSelection.js';
 import { WORLD_HEIGHT } from './constants.js';
@@ -42,7 +42,7 @@ initializeGameSetup().then((config) => {
             // Non-fatal
         }
         // Show setup UI
-        showFormHideGame();
+        showSetupPage();
     });
 
     window.addEventListener('rocketwars:start-game', (ev) => {

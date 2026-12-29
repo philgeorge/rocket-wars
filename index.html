@@ -15,7 +15,7 @@
   <title>Rocket Wars</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='7' y='4' width='2' height='8' fill='%23cccccc'/%3E%3Cpath d='M8 2 L6 4 L10 4 Z' fill='%23ff4444'/%3E%3Crect x='6' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='9' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='7.5' y='6' width='1' height='1' fill='%2366ccff'/%3E%3Cpath d='M7.5 12 L8 14 L8.5 12 Z' fill='%23ff8800'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/style.css?v=20261229-2006">
+  <link rel="stylesheet" href="src/style.css?v=20261229-2033">
   <!-- Phaser.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js"></script>
   <style>
@@ -133,6 +133,18 @@
     </div>
   </div>
 
+  <!-- Asked when going back during a game (src/pageHistory.js) -->
+  <dialog id="leave-game-dialog" aria-labelledby="leave-game-title">
+    <form method="dialog">
+      <h1 id="leave-game-title">Leave this game?</h1>
+      <p>You can't come back to it.</p>
+      <div class="form-buttons">
+        <button value="leave" class="secondary-button">Leave</button>
+        <button value="stay" autofocus>Keep Playing</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Player name entry form - shown after config form -->
   <div id="player-names-form-container" style="display: none;">
     <form id="player-names-form">
@@ -178,7 +190,7 @@
       "./src/bonusIcons.js": "./src/bonusIcons.js?v=ff6e961b",
       "./src/camera.js": "./src/camera.js?v=293577cf",
       "./src/canvasGraphics.js": "./src/canvasGraphics.js?v=ba0cd84b",
-      "./src/constants.js": "./src/constants.js?v=96d00b0a",
+      "./src/constants.js": "./src/constants.js?v=7892724c",
       "./src/core/aim.js": "./src/core/aim.js?v=3f3b8faa",
       "./src/core/bonusItems.js": "./src/core/bonusItems.js?v=8e43363a",
       "./src/core/cluster.js": "./src/core/cluster.js?v=7a7517a4",
@@ -199,11 +211,11 @@
       "./src/debugSettings.js": "./src/debugSettings.js?v=3e947f32",
       "./src/deviceDetection.js": "./src/deviceDetection.js?v=e212489d",
       "./src/frameTime.js": "./src/frameTime.js?v=26b2ac06",
-      "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=33967629",
-      "./src/gameSetup.js": "./src/gameSetup.js?v=48ba5e62",
+      "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=6a272d96",
+      "./src/gameSetup.js": "./src/gameSetup.js?v=7e2b55d4",
       "./src/helpPictures.js": "./src/helpPictures.js?v=848804d1",
       "./src/helpText.js": "./src/helpText.js?v=8141ac64",
-      "./src/howToPlay.js": "./src/howToPlay.js?v=84566694",
+      "./src/howToPlay.js": "./src/howToPlay.js?v=41f75faf",
       "./src/humanPlayer.js": "./src/humanPlayer.js?v=70e56f57",
       "./src/input/inputManager.js": "./src/input/inputManager.js?v=a0253952",
       "./src/input/keyboardInput.js": "./src/input/keyboardInput.js?v=6ecfad1c",
@@ -212,12 +224,13 @@
       "./src/lastShotPath.js": "./src/lastShotPath.js?v=500674f0",
       "./src/logger.js": "./src/logger.js?v=76fbc746",
       "./src/openingSweep.js": "./src/openingSweep.js?v=48370168",
+      "./src/pageHistory.js": "./src/pageHistory.js?v=55dbbba3",
       "./src/projectile.js": "./src/projectile.js?v=8870ab3a",
       "./src/replayPlan.js": "./src/replayPlan.js?v=d8d80e75",
       "./src/resolutionPlayback.js": "./src/resolutionPlayback.js?v=47b1cdd0",
       "./src/roundFlow.js": "./src/roundFlow.js?v=94f210ba",
       "./src/roundHistory.js": "./src/roundHistory.js?v=c5b7b1dc",
-      "./src/roundReplay.js": "./src/roundReplay.js?v=a10cc3cd",
+      "./src/roundReplay.js": "./src/roundReplay.js?v=05064fc8",
       "./src/sky.js": "./src/sky.js?v=44c13425",
       "./src/storage.js": "./src/storage.js?v=ced33242",
       "./src/testMode.js": "./src/testMode.js?v=c9f13221",
@@ -237,6 +250,6 @@
     }
   }
   </script>
-  <script type="module" src="src/main.js?v=20261229-2006"></script>
+  <script type="module" src="src/main.js?v=20261229-2033"></script>
 </body>
 </html>

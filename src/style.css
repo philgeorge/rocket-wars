@@ -313,6 +313,25 @@ input, select {
   display: none;
 }
 
+#leave-game-dialog {
+  box-sizing: border-box;
+  width: calc(100% - 40px);
+  max-width: 400px;
+  padding: 24px;
+  background: #2a2a2a;
+  border: 2px solid #4a4a4a;
+  border-radius: 10px;
+  color: #fff;
+}
+
+#leave-game-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+#leave-game-dialog p {
+  margin: 0;
+}
+
 /* Form buttons container */
 .form-buttons {
   display: flex;

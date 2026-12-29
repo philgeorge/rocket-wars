@@ -6,6 +6,7 @@ import { isTouchMainInput } from './deviceDetection.js';
 import { balloonPicture, drawPicture, HELP_PICTURES } from './helpPictures.js';
 import { BONUS_HELP, HELP_NUMBERS } from './helpText.js';
 import { error } from './logger.js';
+import { closePage, showPage } from './pageHistory.js';
 
 /**
  * Set up the pages and the button that opens them.
@@ -59,12 +60,12 @@ export function setUpHowToPlay() {
         openButton.focus({ preventScroll: true });
     };
 
-    openButton.addEventListener('click', open);
-    backButton.addEventListener('click', close);
+    openButton.addEventListener('click', () => showPage('help', { open, close }));
+    backButton.addEventListener('click', closePage);
     for (const tab of tabs) tab.addEventListener('click', () => choose(tab));
     container.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
-            close();
+            closePage();
             return;
         }
         const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];

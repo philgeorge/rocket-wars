@@ -33,6 +33,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
+| Going back | The browser's back button, or swiping back on a phone, returns to the first setup page. During a game it asks "Leave this game?" first. The planning clock keeps running while it asks. |
 | [How to Play pages](features/HowToPlay.md) | Three short optional pages before the game: the aim and scoring, what each balloon does, and the controls. |
 | [Single player against CPUs](features/SinglePlayerVsCpu.md) | One human against up to five CPU players, with five difficulty levels. |
 | [Plan-then-resolve rounds](features/SinglePlayerVsCpu.md) | Everyone locks in an action at the same time, then the round plays out in order. |

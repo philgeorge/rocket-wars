@@ -3,6 +3,7 @@
 
 import { getRankedPlayers } from './core/gameState.js';
 import { info } from './logger.js';
+import { closePage, stopAskingFirst } from './pageHistory.js';
 import { playResultsSequence } from './ui/index.js';
 
 /**
@@ -16,6 +17,7 @@ export function handleGameEnd(scene, reason, summaryMs) {
     
     // Set game ended flag for keyboard input handling
     scene.gameEnded = true;
+    stopAskingFirst();
     
     const ui = scene.ui;
     const ranked = getRankedPlayers(scene.gameState, scene.playerData);
@@ -27,8 +29,7 @@ export function handleGameEnd(scene, reason, summaryMs) {
         },
         onRestart: () => {
             info('🔄 Restarting to setup...');
-            // main.js tears down Phaser and shows the setup form
-            window.dispatchEvent(new window.CustomEvent('rocketwars:restart-to-setup'));
+            closePage();
         }
     }));
     

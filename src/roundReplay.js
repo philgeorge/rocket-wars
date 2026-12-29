@@ -11,6 +11,7 @@ import { humanBase } from './humanPlayer.js';
 import { setGround } from './landscape.js';
 import { clearLastShotPath } from './lastShotPath.js';
 import { info, warn } from './logger.js';
+import { closePage } from './pageHistory.js';
 import { playResolution } from './resolutionPlayback.js';
 import { roundAsText } from './roundHistory.js';
 import { markTeleport, showRoundSummary, showTotalsNow } from './roundFlow.js';
@@ -62,8 +63,7 @@ export function startReplay(scene, game) {
         onReplay: play,
         onNext: () => show(index + 1),
         onCopy: () => copyRound(scene, game, index),
-        // main.js tears down Phaser and shows the setup form
-        onExit: () => window.dispatchEvent(new window.CustomEvent('rocketwars:restart-to-setup'))
+        onExit: closePage
     });
     info(`📼 Replaying the last game: ${game.rounds.length} rounds, played on version ${game.version}`);
     play();

@@ -6,6 +6,7 @@ import { loadDebugSetting } from './debugSettings.js';
 import { loadLastGame } from './roundHistory.js';
 import { setUpHowToPlay } from './howToPlay.js';
 import { info, error } from './logger.js';
+import { closePage, setUpPageHistory, showPage } from './pageHistory.js';
 import { GAME_VERSION } from './constants.js';
 import { buildGameConfig, MAX_CPUS } from './core/settings.js';
 
@@ -83,6 +84,7 @@ function initializeFormHandlers(onGameStart) {
     setupSliderListener(planningTimeSlider, planningTimeValue, val => `${val}s`);
     setupSliderListener(bonusItemsSlider, bonusItemsValue);
     
+    setUpPageHistory();
     setUpHowToPlay();
     document.getElementById('watch-last-game-button')?.addEventListener('click', () => {
         const replay = loadLastGame();
@@ -105,7 +107,10 @@ function initializeFormHandlers(onGameStart) {
         
         info('Starting player setup with settings:', gameConfig);
         saveGameConfig(gameConfig);
-        showPlayerNamesForm(gameConfig, onGameStart);
+        showPage('players', {
+            open: () => showPlayerNamesForm(gameConfig, onGameStart),
+            close: showSetupPage
+        });
     });
 }
 
@@ -132,10 +137,10 @@ function hideFormShowGame() {
 }
 
 /**
- * Show the configuration form and hide the game container (for returning to menu)
+ * Show the first setup page, in place of the players form or a game
  * @returns {void}
  */
-export function showFormHideGame() {
+export function showSetupPage() {
     const formContainer = document.getElementById('config-form-container');
     const playerNamesFormContainer = document.getElementById('player-names-form-container');
     const gameContainer = document.getElementById('game-container');
@@ -196,10 +201,7 @@ function showPlayerNamesForm(settings, onGameStart) {
 
     const backButton = document.getElementById('back-to-config-button');
     if (backButton) {
-        backButton.onclick = () => {
-            configFormContainer.style.display = 'flex';
-            playerNamesFormContainer.style.display = 'none';
-        };
+        backButton.onclick = closePage;
     }
 
     playerNamesForm.onsubmit = (e) => {
@@ -227,7 +229,14 @@ function showPlayerNamesForm(settings, onGameStart) {
  * @param {Function} onGameStart
  */
 function launchGame(config, onGameStart) {
-    hideFormShowGame();
+    showPage('game', {
+        open: hideFormShowGame,
+        // main.js tears down Phaser and shows the setup page
+        close: () => window.dispatchEvent(new window.CustomEvent('rocketwars:restart-to-setup')),
+        // Watching the last game again loses nothing
+        asksFirst: !config.replay,
+        reopenAs: 'players'
+    });
     // The first time the page starts a game
     onGameStart(config);
     // Any later time
