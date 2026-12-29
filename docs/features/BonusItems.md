@@ -42,7 +42,7 @@ Balloons, the setting for how many, and four bonuses. The amounts are starting p
 | Bonus | Effect | Amount |
 |---|---|---|
 | Health | Repairs some of your damage, up to full health. | 25 |
-| Points | Extra points straight away. | 25 |
+| Points | Extra points straight away. | 20 |
 | Drain opponents | Takes health from every other player still in the game. | 10 each |
 | Heavy shot | Your next shot does more damage, with a bigger explosion and crater. It flies the same way, so aiming doesn't change. | 1.5 times |
 
@@ -104,7 +104,7 @@ Two shots touched the same balloon in 4% of wins. In about a fifth of those, the
 ### To watch when play-testing
 
 - **Finding balloons on a phone:** the screen shows only part of the world, so some balloons are out of view until you scroll. The sweep before round 1 helps, but later rounds don't have one. If they still get missed, arrows at the screen edge could point to them.
-- **Whether 25 points is worth it** beside a typical hit.
+- **Whether 20 points is worth it** beside a typical hit. It was 25, which was too generous once destroying an opponent came down to 15.
 - **Whether luck gives CPU players too many**, or too few to feel like a race.
 
 ## Stage 2

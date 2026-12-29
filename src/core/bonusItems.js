@@ -45,7 +45,7 @@ const NEXT_ROUND_KINDS = ['heavy', 'cluster', 'freeTeleport', 'twoShots', 'telep
 
 /** Health repaired, points scored, and health taken from each opponent. */
 export const BONUS_HEALTH = 25;
-export const BONUS_POINTS = 25;
+export const BONUS_POINTS = 20;
 export const SMALL_BONUS_POINTS = 10;
 export const DRAIN_DAMAGE = 10;
 
