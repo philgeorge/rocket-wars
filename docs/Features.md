@@ -12,7 +12,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
-| Sound effects | Optional launch and explosion sounds, with a mute button. |
+| [Sound effects](features/SoundEffects.md) | Optional sounds for the main moments of a round, made in code. Off until the player turns them on. |
 
 ## Future
 
