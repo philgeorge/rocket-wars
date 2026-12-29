@@ -28,6 +28,10 @@ export function setUpPageHistory() {
         isGoingBack = false;
         followHistory();
     });
+    // Reloading or closing the tab gets the browser's own warning
+    window.addEventListener('beforeunload', event => {
+        if (shown && pages[shown].asksFirst) event.preventDefault();
+    });
     const dialog = leaveDialog();
     // Keys pressed in the dialog aren't for the game behind it
     for (const type of ['keydown', 'keyup']) dialog.addEventListener(type, event => event.stopPropagation());
