@@ -12,6 +12,17 @@ A browser-based artillery game where players fire rockets at each other's bases.
 - **Mobile-friendly**: Touch controls and responsive camera
 - **Camera following**: Automatic projectile tracking for better gameplay on small screens
 
+## Vision
+
+- **Who it's for**: fans of retro games, and anyone with a few minutes to fill. A game should be easy to pick up and shouldn't go on forever.
+- **Where it runs**: laptops, tablets and phones, in all modern browsers.
+- **What makes it interesting**: finding your range on new ground each game, with wind that changes every round.
+- **Look**: simple 2D graphics that recall 1980s games, drawn at full resolution and seen from the side. A small palette, with the landscape clearly different from bases, shots and balloons.
+- **Sound**: most people are expected to play with it off, so it is optional and nothing should depend on it.
+- **Cost**: free to play, made for fun and to share with friends. If it became popular, players might pay for custom base graphics or funny-looking weapons, but never for more power. Preferably no ads, ever.
+
+See the [feature index](./docs/Features.md) for what is built, what is next and future ideas, with links to the detailed rules.
+
 ## Getting Started
 
 ### Playing the Game
@@ -44,7 +55,6 @@ The **How to Play** button on the first page explains the rules, the bonuses and
 - [`docs/`](./docs) – General documentation (design, refactors, syntax notes)
 - [`docs/Features.md`](./docs/Features.md) – Index of every feature and its status
 - [`docs/features/`](./docs/features) – Feature design & implementation notes
-- [`docs/GameDesignDocument.md`](./docs/GameDesignDocument.md) – Full game design document
 - [`update-version.js`](./update-version.js) – Cache-busting utility for deployments
 
 ### Deployment & Cache-Busting
@@ -103,10 +113,6 @@ Checks (Node 24 LTS recommended, see `.nvmrc`; Node 20.19 or later required):
 - Type checking: `npm run typecheck` (TypeScript 7 checking the JSDoc types against `jsconfig.json`)
 - Unit tests: `npm test` (Node's built-in test runner, no extra dependencies)
 - All three at once: `npm run check`
-
-## Game Design
-
-For detailed game mechanics and design principles, see [`docs/GameDesignDocument.md`](./docs/GameDesignDocument.md).
 
 ## License
 

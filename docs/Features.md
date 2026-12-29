@@ -1,6 +1,6 @@
 # Feature Index
 
-Every feature of Rocket Wars, built or not, in one line each. A feature gets its own document in [`features/`](features) when it needs a detailed plan, linked from its name here. For the overall vision, see the [Game Design Document](GameDesignDocument.md).
+Every feature of Rocket Wars, built or not, in one line each. A feature gets its own document in [`features/`](features) when it needs a detailed plan, linked from its name here. For the overall vision, see the [README](../README.md#vision).
 
 **Statuses**
 - **Next up**: agreed as the next things to work on, in order
@@ -12,7 +12,6 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
-| Game balance | Tune damage, wind, planning time and CPU skill by playing. Direct hits now depend on accuracy alone, and CPU players miss by a distance and misjudge hills, so difficulty rises evenly. |
 | Sound effects | Optional launch and explosion sounds, with a mute button. |
 
 ## Future
@@ -26,13 +25,13 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | Daily challenge | The same landscape and opponents for everyone each day. |
 | Mini-map | A small overview of the whole landscape and where each base is. |
 | Cosmetic customisation | Custom base graphics and funny-looking weapons that are no more powerful. |
-| Smarter base suggestions | Rate base spots by wind exposure, elevation and slope. |
-| Wider bases | Bases two or three times as wide. |
+| Balloons to avoid | A balloon that works against whoever touches it, such as one that makes your base two or three times as wide, and easier to hit, for a while. |
 
 ## Implemented
 
 | Feature | Description |
 |---------|-------------|
+| Game balance | Damage, scoring, planning time and CPU skill tuned by playing and by simulating games. CPU players miss by a distance and misjudge hills, so difficulty rises evenly from level 1 to 5. |
 | Going back | The browser's back button, or swiping back on a phone, returns to the first setup page. During a game it asks "Leave this game?" first, and the browser warns before reloading or closing the tab. The planning clock keeps running while it asks. |
 | [How to Play pages](features/HowToPlay.md) | Three short optional pages before the game: the aim and scoring, what each balloon does, and the controls. |
 | [Single player against CPUs](features/SinglePlayerVsCpu.md) | One human against up to five CPU players, with five difficulty levels. |
@@ -62,6 +61,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | [Turn-by-turn play](features/RoundsAndTurns.md) | Two to four people taking turns on one device, replaced by plan-then-resolve rounds. |
 | Active player highlights | An arrow and a screen border in the active player's colour, no longer relevant now that nobody takes turns. |
 | [Chunked terrain](features/DestructibleTerrain.md) | A landscape made of 40px columns that explosions wore down, replaced by the smooth landscape. |
+| Smarter base suggestions | Rating base spots by wind exposure, elevation and slope. |
 | Fixed flat bases | Bases limited to pre-calculated flat areas, replaced by placing a base almost anywhere. |
 
 ## Keeping this up to date
