@@ -26,7 +26,6 @@ This describes the overall vision. For what is built, what is next and future id
 - **Challenges**:
   - Randomly generated terrain makes every game different to find your range
   - Varying wind over the course of a single game requires player to adjust constantly aim
-  - Varying gravity from one game to the next also requires good judgement from player
 - **Rewards**: 
   - Points for destroying part or all of the opponent's base, more for long shots (see [Scoring](features/Scoring.md))
   - Bonus points based on how much of your base is left at the end of a game
@@ -92,8 +91,7 @@ This describes the overall vision. For what is built, what is next and future id
 ## 6. Levels and Progression
 - **Level Design**: 
   - Initially we'll have just single games
-  - The player can pick gravity (from within a range)
-  - The player can set a range of wind speed
+  - Gravity and the range of wind speeds are the same in every game
   - The game itself will then generate a landscape that would fit on a laptop or horizontal table screen when zoomed fully out
   - The landscape must have some flat areas where the bases could be positions
   - The landscape may have varying amounts of either gentle rolling hills or more spiky mountains

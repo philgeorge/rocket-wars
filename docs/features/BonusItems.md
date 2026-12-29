@@ -22,7 +22,7 @@ With 4 or more players, somebody could nearly always do both.
 
 ## Agreed rules
 
-- **How many:** a "Bonus Item Balloons" setting on the first setup page, from 0 (off) to 5, and 3 by default. The game starts with that many.
+- **How many:** a "Bonus Item Balloons" setting on the first setup page, from 0 (off) to 8, and 3 by default. The game starts with that many.
 - **Height:** random, between the highest mountain peak and the top of the visible play area. When the peaks are tall, balloons can also start lower, between mountains, so there is always a reasonable depth of sky. The simulation found lower balloons just as easy to win.
 - **Across:** random, between the outermost bases, so a genuine shot can reach them.
 - **Contents:** an icon on each balloon always shows what's inside.

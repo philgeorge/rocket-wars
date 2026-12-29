@@ -2,17 +2,16 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     BASE_SPREAD_SHARE, chooseBaseSlot, chooseCpuAction, chooseCpuPlayers, chooseShot, chooseTarget, cpuDisplayName, findIdealShot,
-    levelCombinations, plannedLockInTime, targetWeights, updateAimError, CPU_SKILL, LOCK_IN_WINDOWS
+    levelCombinations, misjudgeHills, plannedLockInTime, targetWeights, updateAimError, CPU_SKILL, LOCK_IN_WINDOWS
 } from '../../src/core/cpu.js';
 import { CPU_NAMES } from '../../src/core/cpuNames.js';
 import { MAX_CPUS } from '../../src/core/settings.js';
 import { createSeededRandom } from '../../src/core/random.js';
-import { gunTipPosition } from '../../src/core/players.js';
+import { gunTipPosition, roundWorld } from '../../src/core/players.js';
 import { flightConditions, simulateShot } from '../../src/core/trajectory.js';
 import { flatTerrain, makeGame } from './roundFixtures.js';
 
 const sum = (values) => values.reduce((a, b) => a + b, 0);
-const RAD = 180 / Math.PI;
 
 describe('CPU names', () => {
     it('has at least 5 names at every level, so 5 CPUs at difficulty 1 or 5 always works', () => {
@@ -150,14 +149,14 @@ describe('chooseTarget', () => {
     it('combines weights when one opponent fits several choices', () => {
         const { gameState } = makeGame({ levels: [3, 3], slots: [10, 50, 90] });
         gameState.player3.health = 50; // player3 is last round's target and the weakest
-        gameState.cpuMemory.player2 = { targetKey: 'player3', aimError: { angle: 0, power: 0 } };
+        gameState.cpuMemory.player2 = { targetKey: 'player3', aimError: { miss: 0, hills: 0 } };
         const weights = targetWeights(gameState, 'player2');
         assert.ok(weights.player3 > 0.65);
         assert.ok(Math.abs(sum(Object.values(weights)) - 1) < 1e-9);
     });
     it('mostly keeps shooting at last round\'s target', () => {
         const { gameState } = makeGame({ levels: [3, 3, 3], slots: [10, 50, 60, 90] });
-        gameState.cpuMemory.player2 = { targetKey: 'player4', aimError: { angle: 0, power: 0 } };
+        gameState.cpuMemory.player2 = { targetKey: 'player4', aimError: { miss: 0, hills: 0 } };
         const random = createSeededRandom(7);
         const counts = { player1: 0, player3: 0, player4: 0 };
         for (let i = 0; i < 2000; i++) counts[chooseTarget(gameState, 'player2', random)]++;
@@ -196,46 +195,76 @@ describe('aiming', () => {
             assert.ok(ideal.angle < -Math.PI / 2, 'aims left, towards the target');
         }
     });
-    it('keeps each level\'s ideal shot within its arc: flat for weak CPUs, high for strong ones', () => {
-        for (const level of [1, 5]) {
-            const { gameState, terrain } = makeGame({ levels: [level, 3] });
-            const ideal = findIdealShot(gameState, 'player2', 'player1', terrain);
-            // Aiming left, so the angle above the horizontal is 180° less the angle's size
-            const steep = 180 - Math.abs(ideal.angle) * 180 / Math.PI;
-            const [minSteep, maxSteep] = CPU_SKILL[level].arc;
-            assert.ok(steep >= minSteep - 6 && steep <= maxSteep + 6, `level ${level}: ${steep.toFixed(1)}°`);
-            assert.ok(ideal.miss < 25, `level ${level}: missed by ${ideal.miss}`);
-        }
-    });
     it('starts with a random aim error within the level\'s range, then shrinks it on the same target', () => {
         const { gameState } = makeGame({ levels: [1, 5] });
         const random = createSeededRandom(9);
         for (const key of ['player2', 'player3']) {
             const skill = CPU_SKILL[gameState.players[key].level];
             const first = updateAimError(gameState, key, 'player1', random);
-            assert.ok(Math.abs(first.angle) <= skill.startAngle && Math.abs(first.power) <= skill.startPower);
+            assert.ok(Math.abs(first.miss) >= skill.miss[0] && Math.abs(first.miss) <= skill.miss[1]);
+            assert.ok(Math.abs(first.hills) <= skill.hills);
             const second = updateAimError(gameState, key, 'player1', random);
-            assert.ok(Math.abs(second.angle - first.angle * (1 - skill.correction)) < 1e-9);
-            assert.ok(Math.abs(second.power - first.power * (1 - skill.correction)) < 1e-9);
+            assert.ok(Math.abs(second.miss - first.miss * (1 - skill.correction)) < 1e-9);
+            assert.ok(Math.abs(second.hills - first.hills * (1 - skill.correction)) < 1e-9);
         }
     });
     it('starts a fresh aim error on a new target', () => {
         const { gameState } = makeGame();
         updateAimError(gameState, 'player2', 'player1', () => 0.999);
         const fresh = updateAimError(gameState, 'player2', 'player3', () => 0);
-        assert.equal(fresh.angle, -CPU_SKILL[3].startAngle);
+        assert.deepEqual(fresh, { miss: -CPU_SKILL[3].miss[0], hills: -CPU_SKILL[3].hills });
         assert.equal(gameState.cpuMemory.player2.targetKey, 'player3');
     });
-    it('adds aim error and wobble to the ideal shot, within the level\'s limits', () => {
-        const { gameState, terrain } = makeGame({ levels: [5, 5] });
-        const skill = CPU_SKILL[5];
-        const random = createSeededRandom(10);
-        for (let round = 0; round < 5; round++) {
-            const shot = chooseShot(gameState, 'player2', 'player1', terrain, random);
-            const error = gameState.cpuMemory.player2.aimError;
-            assert.ok(Math.abs((shot.angle - shot.ideal.angle) * RAD - error.angle) <= skill.wobbleAngle + 1e-9);
-            assert.ok(Math.abs(shot.power - shot.ideal.power - error.power) <= skill.wobblePower + 1e-9);
+    it('gets better at every level', () => {
+        for (const level of [2, 3, 4, 5]) {
+            const [weaker, stronger] = [CPU_SKILL[level - 1], CPU_SKILL[level]];
+            assert.ok(stronger.miss[0] < weaker.miss[0] && stronger.miss[1] < weaker.miss[1], `level ${level} miss`);
+            assert.ok(stronger.hills < weaker.hills && stronger.wobble < weaker.wobble, `level ${level} hills and wobble`);
+            assert.ok(stronger.correction >= weaker.correction, `level ${level} correction`);
         }
+    });
+    it('aims to one side of the target by its aim error and wobble, near or far', () => {
+        for (const slot of [16, 90]) {
+            const { gameState, terrain } = makeGame({ levels: [1, 3], slots: [10, slot, 50] });
+            const random = createSeededRandom(10);
+            for (let round = 0; round < 5; round++) {
+                const { spot } = chooseShot(gameState, 'player2', 'player1', terrain, random);
+                const strayed = spot.x - gameState.player1.turret.x - gameState.cpuMemory.player2.aimError.miss;
+                assert.ok(Math.abs(strayed) <= CPU_SKILL[1].wobble + 1e-9, `slot ${slot}: ${strayed}`);
+            }
+        }
+    });
+    it('misses on the side with room when the target is by the edge of the world', () => {
+        const { gameState, terrain } = makeGame({ levels: [1, 3], slots: [1, 50, 90] });
+        chooseShot(gameState, 'player2', 'player1', terrain, () => 0);
+        assert.equal(gameState.cpuMemory.player2.aimError.miss, CPU_SKILL[1].miss[0]);
+    });
+    it('misjudges only the hills between it and where it aims', () => {
+        // Hills 200px high around slots 30 and 70, on ground at 700
+        const terrain = flatTerrain(i => (i === 30 || i === 70 ? 500 : 700));
+        const from = { x: 400, y: 679 };
+        const to = { x: 2000, y: 679 };
+        const heightAt = (/** @type {number} */ error, /** @type {number} */ x) => misjudgeHills(terrain, from, to, error).heights[x / terrain.spacing];
+        assert.equal(heightAt(0.5, 1200), 400);
+        assert.equal(heightAt(-0.5, 1200), 600);
+        assert.equal(heightAt(0.5, 2800), 500);
+        assert.equal(heightAt(0.5, 800), 700);
+        assert.equal(terrain.heights[1200 / terrain.spacing], 500, 'the real ground is unchanged');
+    });
+    it('hits a hill it thinks is lower, and clears one it thinks is higher', () => {
+        const { gameState } = makeGame();
+        // A tall hill close to the CPU, which only a steep shot clears
+        const terrain = flatTerrain(i => (i === 44 || i === 45 ? 400 : 700));
+        const target = gameState.player1.turret;
+        const { world } = roundWorld(gameState, terrain);
+        const outcomeFor = (/** @type {number} */ error) => {
+            const seen = misjudgeHills(terrain, gameState.player2.turret, target, error);
+            const { angle, power } = findIdealShot(gameState, 'player2', 'player1', seen);
+            return simulateShot({ ...gunTipPosition(gameState.player2.turret, angle), angle, power }, flightConditions(gameState.gravity, 0), world);
+        };
+        const low = outcomeFor(-0.8);
+        assert.ok(low.type === 'terrain' && low.x > 1700 && low.x < 1860, `stopped at ${low.x}`);
+        assert.ok(Math.abs(outcomeFor(0.2).x - target.x) < 50);
     });
     it('a strong CPU closes in on its target over a few rounds', () => {
         const { gameState, terrain } = makeGame({ levels: [5, 5] });

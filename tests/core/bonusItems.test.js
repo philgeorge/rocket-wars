@@ -555,7 +555,7 @@ describe('teleportLeaders', () => {
 
     it('makes a CPU that is moved find its range again', () => {
         const { gameState, terrain } = won([0, 90, 0], 'player1');
-        const memory = { targetKey: 'player1', aimError: { angle: 1, power: 0.01 } };
+        const memory = { targetKey: 'player1', aimError: { miss: 100, hills: 0.1 } };
         gameState.cpuMemory = { player2: memory, player3: memory };
         teleportLeaders(gameState, terrain, createSeededRandom(1));
         assert.deepEqual(Object.keys(gameState.cpuMemory), ['player3']);

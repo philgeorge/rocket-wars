@@ -49,7 +49,7 @@ Projectiles already fly with deterministic, fixed-step maths in `src/core/trajec
 | Next round | After the last player has had a turn | After the resolution finishes |
 
 ## Game Setup
-- **Configuration form**: rounds, planning time (the current turn time setting, renamed), wind variation, gravity.
+- **Configuration form**: rounds, planning time and bonus item balloons. Wind (up to 20) and gravity (60) used to be settings, but are now the same in every game (`WIND_VARIATION` and `GRAVITY` in `src/core/settings.js`).
 - **Players form**: the human's name, the number of CPU opponents (up to `MAX_CPUS` in `src/core/settings.js`), and one **game difficulty from 1 to 5** (default 3). Keeping who plays on one form should carry over naturally to online multiplayer later.
 - **Team colours**: one per player (blue, yellow, orange, green, purple and pink so far), in `TEAM_COLORS` in `src/constants.js`. A unit test checks there's one for every player `MAX_CPUS` allows.
 - **CPU names and skill**: a name from a fixed list followed straight away by the robot emoji, for example "Hal🤖" or "Vader🤖". Each name in the list has its own **skill level** from 1 to 5, judged by how menacing the character is: a toaster or a friendly droid is a 1, Palpatine is a 5. A CPU plays at its name's level, so its name tells the human what they're up against. Each CPU's level is shown alongside its name in the panels.
@@ -133,7 +133,7 @@ Add:
 
 ```js
 /** @typedef {{ type: 'fire', angle: number, power: number, lockedAt: number } | { type: 'teleport', chunkIndex: number, lockedAt: number }} LockedAction */
-/** @typedef {{ targetKey: string|null; aimError: { angle: number; power: number } }} CpuMemory */
+/** @typedef {{ targetKey: string|null; aimError: { miss: number; hills: number } }} CpuMemory */
 ```
 
 `lockedAt` is when the human locked in, or a CPU's planned lock-in time. Resolution sorts shots by it.
@@ -157,25 +157,28 @@ Each round, a CPU picks a random living opponent (the human or another CPU), wei
 - When a choice doesn't apply (the first round, or last round's target has died), share its weight among the others in proportion.
 - Because CPUs also target each other, the human isn't always the one under fire.
 
-### Aiming: bracketing with random error
-CPU players close in on a target over several rounds like a human would, but can still miss once they've found the range:
-1. **Find the ideal shot**: simulate candidate angles and powers with the trajectory function, using the round's wind and the terrain at the start of planning, and keep the one that lands closest to the target. Recalculate every round, because the wind changes. Each level only considers its own **range of arcs**: weak CPUs think of flat, direct shots, which run into hills between them and the target, while strong ones only lob high arcs, which clear them. Every range includes 45°, so every level can reach the whole world.
-2. **Aim error carried between rounds**: the CPU locks in the ideal shot plus an aim error.
-   - New target (or first shot): the error starts at a random value up to the level's starting error.
-   - Same target as last round: the error shrinks towards zero by the level's correction rate. For example at 50%, half of last round's error remains.
-3. **Random wobble every shot**: add a small random error to angle and power on every shot, even when the aim error has shrunk to nothing. This is what lets a CPU mess up a shot it has already zeroed in on.
+### Aiming: closing in, with random error
+CPU players aim like a person who knows roughly where the target is and roughly how high the hills are. They close in over several rounds, but can still miss once they've found the range:
+1. **Aim error for the target**: a CPU gets two things wrong, separately.
+   - **Miss**: it aims at a spot on the ground to one side of the target, never closer on its first shot than its level's least.
+   - **Hills**: it misjudges how high the hills between it and that spot are. Too low, and the shot can hit the hillside. Too high, and it goes well over.
+   - For a new target, both start at a random value within the level's limits. For the same target as last round, both shrink by the level's correction rate. For example at 50%, half of last round's error remains.
+2. **Random wobble every shot**: the spot moves by a small random distance on every shot, even when the aim error has shrunk to nothing. This is what lets a CPU mess up a shot it has already zeroed in on.
+3. **Find the shot**: simulate candidate angles (20° to 80°) and powers with the trajectory function, using the round's wind and the hills as the CPU sees them, and keep the one that lands closest to the spot. Recalculate every round, because the wind changes.
+
+The errors are distances on the ground, not angles and powers. The first version changed the angle and power, which barely matters up close, so even a level 1 CPU hit a neighbour with nearly half of its first shots.
 
 Like the human, a CPU aims at the terrain as it is during planning, so shots earlier in the resolution order can still spoil its aim. That's fair, and part of the fun.
 
-Starting values, to tune in play-testing:
+| Level | Miss at first (pixels) | Hill heights misjudged by | Correction per round | Wobble every shot (pixels) | Shots that damage their target |
+|-------|------------------------|---------------------------|----------------------|----------------------------|--------------------------------|
+| 1 | 150 to 410 | up to ±80% | 20% | ±90 | 5% |
+| 2 | 135 to 385 | up to ±60% | 30% | ±80 | 11% |
+| 3 | 110 to 340 | up to ±40% | 40% | ±65 | 22% |
+| 4 | 80 to 270 | up to ±25% | 50% | ±50 | 36% |
+| 5 | 53 to 200 | up to ±10% | 50% | ±43 | 50% |
 
-| Level | Arcs considered | Starting error (angle / power) | Correction per round | Wobble every shot (angle / power) |
-|-------|-----------------|-------------------------------|----------------------|-----------------------------------|
-| 1 | 15° to 45° | up to ±25° / ±30% | 20% | ±6° / ±8% |
-| 2 | 15° to 55° | up to ±18° / ±22% | 30% | ±4° / ±5% |
-| 3 | 20° to 65° | up to ±10° / ±12% | 50% | ±2° / ±3% |
-| 4 | 30° to 75° | up to ±9° / ±11% | 60% | ±1.5° / ±2% |
-| 5 | 45° to 85° | up to ±7° / ±9% | 70% | ±1° / ±1.5% |
+The last column was measured over about 2,000 shots or more at each level, in four-round games between 4 CPUs of the same level.
 
 The core functions take a random source, so these behaviours can be unit tested with a seeded one.
 

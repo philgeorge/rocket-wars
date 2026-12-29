@@ -9,11 +9,19 @@ import { distanceBetween } from './damage.js';
 import { pickOne } from './random.js';
 import { alivePlayerKeys, gunTipPosition, roundWorld } from './players.js';
 import { flightConditions, simulateShot } from './trajectory.js';
-import { listFreeSlots, slotGroundY } from './terrain.js';
+import { listFreeSlots, slotAtX, slotGroundY, TURRET_HEIGHT_ABOVE_GROUND } from './terrain.js';
 
 /** @typedef {1 | 2 | 3 | 4 | 5} Level */
 
-/** What a CPU remembers between rounds. @typedef {{ targetKey: string|null, aimError: { angle: number, power: number } }} CpuMemory */
+/**
+ * What a CPU has got wrong about a target.
+ * miss: how far to one side of the target it aims, in pixels (negative is left).
+ * hills: how wrongly it judges the height of the hills in between, as a share of their height:
+ * -0.5 sees them half as high as they are, 0.5 half as high again.
+ * @typedef {{ miss: number, hills: number }} AimError
+ */
+
+/** What a CPU remembers between rounds. @typedef {{ targetKey: string|null, aimError: AimError }} CpuMemory */
 
 /**
  * When each level locks in, as fractions of the planning time: stronger CPUs decide sooner.
@@ -28,21 +36,22 @@ export const LOCK_IN_WINDOWS = {
 };
 
 /**
- * How well each level aims. Angles in degrees, power in power units (0.1 to 1, so 0.2 is 20%).
- * arc: the range of launch angles above the horizontal the CPU considers. Weak CPUs only
- * think of flat, direct shots, which run into hills; strong ones only of high arcs, which
- * clear them. Every range includes 45 degrees, so every level can reach the whole world.
- * startAngle/startPower: largest aim error for a new target; correction: share of last
- * round's error removed when shooting at the same target again; wobble: random error added to
- * every shot.
- * @type {Record<Level, { arc: [number, number], startAngle: number, startPower: number, correction: number, wobbleAngle: number, wobblePower: number }>}
+ * How well each level aims. Errors are distances on the ground rather than angles and powers, so
+ * a CPU is no more accurate up close than far away.
+ * miss: the least and most it aims to one side of a new target, in pixels.
+ * hills: the most it misjudges the height of the hills in between, as a share of their height. Too
+ * low and the shot can hit the hillside, too high and it goes well over.
+ * correction: share of both errors removed when shooting at the same target again.
+ * wobble: the most each shot strays from where it was aimed, in pixels, however well it knows the
+ * target.
+ * @type {Record<Level, { miss: [number, number], hills: number, correction: number, wobble: number }>}
  */
 export const CPU_SKILL = {
-    1: { arc: [15, 45], startAngle: 25, startPower: 0.30, correction: 0.2, wobbleAngle: 6, wobblePower: 0.08 },
-    2: { arc: [15, 55], startAngle: 18, startPower: 0.22, correction: 0.3, wobbleAngle: 4, wobblePower: 0.05 },
-    3: { arc: [20, 65], startAngle: 10, startPower: 0.12, correction: 0.5, wobbleAngle: 2, wobblePower: 0.03 },
-    4: { arc: [30, 75], startAngle: 9, startPower: 0.11, correction: 0.6, wobbleAngle: 1.5, wobblePower: 0.02 },
-    5: { arc: [45, 85], startAngle: 7, startPower: 0.09, correction: 0.7, wobbleAngle: 1, wobblePower: 0.015 }
+    1: { miss: [150, 410], hills: 0.8, correction: 0.2, wobble: 90 },
+    2: { miss: [135, 385], hills: 0.6, correction: 0.3, wobble: 80 },
+    3: { miss: [110, 340], hills: 0.4, correction: 0.4, wobble: 65 },
+    4: { miss: [80, 270], hills: 0.25, correction: 0.5, wobble: 50 },
+    5: { miss: [53, 200], hills: 0.1, correction: 0.5, wobble: 43 }
 };
 
 /** Power range for a shot. */
@@ -251,7 +260,6 @@ export function targetWeights(gameState, cpuKey) {
 /**
  * Find the shot that lands closest to a target, by simulating candidate angles and powers
  * against the current terrain and wind: a coarse search, then a finer one around the best.
- * A CPU only searches its level's arc (see CPU_SKILL).
  * @param {Record<string, any>} gameState
  * @param {string} cpuKey
  * @param {string} targetKey
@@ -259,8 +267,9 @@ export function targetWeights(gameState, cpuKey) {
  * @returns {{ angle: number, power: number, miss: number }} Angle in radians; miss is how far from the target it lands, in pixels
  */
 export function findIdealShot(gameState, cpuKey, targetKey, terrain) {
-    /** Launch angles a player without a level (the human, in tests) considers. */
-    const FULL_ARC = /** @type {[number, number]} */ ([15, 85]);
+    /** Launch angles to consider, in degrees above the horizontal: flat shots to high lobs. */
+    const MIN_STEEP = 20;
+    const MAX_STEEP = 80;
 
     const self = gameState[cpuKey].turret;
     const target = gameState[targetKey].turret;
@@ -280,12 +289,11 @@ export function findIdealShot(gameState, cpuKey, targetKey, terrain) {
         return { angleDeg, power, miss, rank: miss + (tooClose ? 10000 : 0) };
     };
 
-    // Aim up and towards the target's side, within the level's arc
+    // Aim up and towards the target's side
     const facing = target.x >= self.x ? 1 : -1;
     const toAngle = steep => (facing > 0 ? -steep : -180 + steep);
-    const [minSteep, maxSteep] = CPU_SKILL[gameState.players?.[cpuKey]?.level]?.arc ?? FULL_ARC;
     let best = null;
-    for (let steep = minSteep; steep <= maxSteep; steep += 5) {
+    for (let steep = MIN_STEEP; steep <= MAX_STEEP; steep += 5) {
         for (let power = 0.2; power <= 1.0001; power += 0.1) {
             const candidate = score(toAngle(steep), power);
             if (!best || candidate.rank < best.rank) best = candidate;
@@ -304,48 +312,94 @@ export function findIdealShot(gameState, cpuKey, targetKey, terrain) {
 }
 
 /**
- * Update a CPU's aim error for a shot at a target: a new target starts with a random error
- * up to the level's starting error; the same target as last round keeps the error, shrunk by
- * the level's correction rate. Stores the result in gameState.cpuMemory.
+ * Update a CPU's aim error for a shot at a target: a new target starts with random errors within
+ * the level's limits, always at least a little to one side; the same target as last round keeps
+ * them, shrunk by the level's correction rate. Stores the result in gameState.cpuMemory.
  * @param {Record<string, any>} gameState
  * @param {string} cpuKey
  * @param {string} targetKey
  * @param {import('./random.js').RandomSource} [random=Math.random]
- * @returns {{ angle: number, power: number }} Aim error, angle in degrees
+ * @returns {AimError}
  */
 export function updateAimError(gameState, cpuKey, targetKey, random = Math.random) {
-    const skill = CPU_SKILL[gameState.players?.[cpuKey]?.level] ?? CPU_SKILL[3];
+    const skill = skillOf(gameState, cpuKey);
     gameState.cpuMemory = gameState.cpuMemory || {};
     /** @type {CpuMemory|undefined} */
     const memory = gameState.cpuMemory[cpuKey];
-    const aimError = memory && memory.targetKey === targetKey
-        ? { angle: memory.aimError.angle * (1 - skill.correction), power: memory.aimError.power * (1 - skill.correction) }
-        : { angle: spread(random, skill.startAngle), power: spread(random, skill.startPower) };
+    /** @type {AimError} */
+    let aimError;
+    if (memory && memory.targetKey === targetKey) {
+        const kept = 1 - skill.correction;
+        aimError = { miss: memory.aimError.miss * kept, hills: memory.aimError.hills * kept };
+    } else {
+        const [least, most] = skill.miss;
+        const side = random() < 0.5 ? -1 : 1;
+        aimError = { miss: side * (least + random() * (most - least)), hills: spread(random, skill.hills) };
+    }
     gameState.cpuMemory[cpuKey] = { targetKey, aimError };
     return aimError;
 }
 
 /**
- * Choose a CPU's shot at a target: the ideal shot, plus its carried aim error, plus a little
- * wobble on every shot.
+ * How well a CPU aims, from its level.
+ * @param {Record<string, any>} gameState
+ * @param {string} cpuKey
+ */
+function skillOf(gameState, cpuKey) {
+    return CPU_SKILL[/** @type {Level} */ (gameState.players?.[cpuKey]?.level)] ?? CPU_SKILL[3];
+}
+
+/**
+ * The ground as a CPU sees it: any hills between it and where it is aiming are higher or lower than
+ * they really are. A hill is whatever rises above a straight line between the two.
+ * @param {import('./terrain.js').Terrain} terrain - Not changed
+ * @param {{x: number, y: number}} from
+ * @param {{x: number, y: number}} to
+ * @param {number} hillError - See AimError
+ * @returns {import('./terrain.js').Terrain}
+ */
+export function misjudgeHills(terrain, from, to, hillError) {
+    const left = Math.min(from.x, to.x);
+    const right = Math.max(from.x, to.x);
+    const heights = terrain.heights.map((y, i) => {
+        const x = i * terrain.spacing;
+        if (x <= left || x >= right) return y;
+        const lineY = TURRET_HEIGHT_ABOVE_GROUND + from.y + (to.y - from.y) * (x - from.x) / (to.x - from.x);
+        return y < lineY ? lineY - (lineY - y) * (1 + hillError) : y;
+    });
+    return { ...terrain, heights };
+}
+
+/**
+ * Choose a CPU's shot at a target, like a person who knows roughly where it is: pick a spot to
+ * one side of it by the CPU's aim error, plus a little wobble on every shot, then find the shot
+ * that would land there if the hills were as high as the CPU thinks.
  * @param {Record<string, any>} gameState
  * @param {string} cpuKey
  * @param {string} targetKey
  * @param {import('./terrain.js').Terrain} terrain
  * @param {import('./random.js').RandomSource} [random=Math.random]
- * @returns {{ angle: number, power: number, ideal: { angle: number, power: number, miss: number } }} Angles in radians
+ * @returns {{ angle: number, power: number, spot: { x: number, y: number } }} Angle in radians; spot is where it aimed
  */
 export function chooseShot(gameState, cpuKey, targetKey, terrain, random = Math.random) {
-    const skill = CPU_SKILL[gameState.players?.[cpuKey]?.level] ?? CPU_SKILL[3];
-    const ideal = findIdealShot(gameState, cpuKey, targetKey, terrain);
+    /** Closest to the edge of the world a CPU aims, in pixels. */
+    const EDGE = 20;
+
+    const target = gameState[targetKey].turret;
     const aimError = updateAimError(gameState, cpuKey, targetKey, random);
-    const angleDeg = ideal.angle / DEG + aimError.angle + spread(random, skill.wobbleAngle);
-    const power = ideal.power + aimError.power + spread(random, skill.wobblePower);
-    return {
-        angle: Math.max(-180, Math.min(0, angleDeg)) * DEG,
-        power: Math.max(MIN_POWER, Math.min(MAX_POWER, power)),
-        ideal
-    };
+    const isInside = (/** @type {number} */ x) => x >= EDGE && x <= terrain.width - EDGE;
+    // Near the edge of the world, miss on the side that has room
+    if (!isInside(target.x + aimError.miss) && isInside(target.x - aimError.miss)) aimError.miss *= -1;
+    const aimX = target.x + aimError.miss + spread(random, skillOf(gameState, cpuKey).wobble);
+    const x = Math.max(EDGE, Math.min(terrain.width - EDGE, aimX));
+    const slot = slotAtX(terrain, x);
+    const spot = { x, y: slotGroundY(terrain, slot) - TURRET_HEIGHT_ABOVE_GROUND, slot };
+
+    // Plan as if the target were at the spot, over the hills as the CPU sees them
+    const imagined = { ...gameState, [targetKey]: { ...gameState[targetKey], turret: spot } };
+    const seen = misjudgeHills(terrain, gameState[cpuKey].turret, spot, aimError.hills);
+    const { angle, power } = findIdealShot(imagined, cpuKey, targetKey, seen);
+    return { angle, power, spot };
 }
 
 /**

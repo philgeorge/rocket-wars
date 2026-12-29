@@ -15,7 +15,7 @@
   <title>Rocket Wars</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='7' y='4' width='2' height='8' fill='%23cccccc'/%3E%3Cpath d='M8 2 L6 4 L10 4 Z' fill='%23ff4444'/%3E%3Crect x='6' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='9' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='7.5' y='6' width='1' height='1' fill='%2366ccff'/%3E%3Cpath d='M7.5 12 L8 14 L8.5 12 Z' fill='%23ff8800'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/style.css?v=20261229-1711">
+  <link rel="stylesheet" href="src/style.css?v=20261229-1740">
   <!-- Phaser.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js"></script>
   <style>
@@ -35,26 +35,14 @@
       </div>
       
       <div class="form-group">
-        <label for="planning-time">Planning Time (10-60 seconds):</label>
-        <input type="range" id="planning-time" name="planningTime" min="10" max="60" step="5" value="30">
-        <span id="planning-time-value">30s</span>
+        <label for="planning-time">Planning Time (20-60 seconds):</label>
+        <input type="range" id="planning-time" name="planningTime" min="20" max="60" step="5" value="45">
+        <span id="planning-time-value">45s</span>
       </div>
       
       <div class="form-group">
-        <label for="wind-variation">Wind Variation (0-100%):</label>
-        <input type="range" id="wind-variation" name="windVariation" min="0" max="100" step="5" value="50">
-        <span id="wind-variation-value">50%</span>
-      </div>
-      
-      <div class="form-group">
-        <label for="gravity">Gravity Strength (20-100):</label>
-        <input type="range" id="gravity" name="gravity" min="20" max="100" step="5" value="60">
-        <span id="gravity-value">60</span>
-      </div>      
-      
-      <div class="form-group">
-        <label for="bonus-items">Bonus Item Balloons (0-5):</label>
-        <input type="range" id="bonus-items" name="bonusItems" min="0" max="5" step="1" value="3">
+        <label for="bonus-items">Bonus Item Balloons (0-8):</label>
+        <input type="range" id="bonus-items" name="bonusItems" min="0" max="8" step="1" value="3">
         <span id="bonus-items-value">3</span>
       </div>
       
@@ -147,11 +135,11 @@
       "./src/baseSelection.js": "./src/baseSelection.js?v=cdec30ad",
       "./src/bonusIcons.js": "./src/bonusIcons.js?v=ff6e961b",
       "./src/camera.js": "./src/camera.js?v=293577cf",
-      "./src/constants.js": "./src/constants.js?v=3b6d45b3",
+      "./src/constants.js": "./src/constants.js?v=7a13fdbf",
       "./src/core/aim.js": "./src/core/aim.js?v=cafb6031",
       "./src/core/bonusItems.js": "./src/core/bonusItems.js?v=4cf4ce68",
       "./src/core/cluster.js": "./src/core/cluster.js?v=7a7517a4",
-      "./src/core/cpu.js": "./src/core/cpu.js?v=51099735",
+      "./src/core/cpu.js": "./src/core/cpu.js?v=16abdbd6",
       "./src/core/cpuNames.js": "./src/core/cpuNames.js?v=818afb05",
       "./src/core/damage.js": "./src/core/damage.js?v=7fcafc9c",
       "./src/core/gameState.js": "./src/core/gameState.js?v=a4997700",
@@ -161,7 +149,7 @@
       "./src/core/roundRecord.js": "./src/core/roundRecord.js?v=9c98120d",
       "./src/core/rounds.js": "./src/core/rounds.js?v=7a6f9253",
       "./src/core/scoring.js": "./src/core/scoring.js?v=09397caf",
-      "./src/core/settings.js": "./src/core/settings.js?v=2fc5be5e",
+      "./src/core/settings.js": "./src/core/settings.js?v=05436a24",
       "./src/core/terrain.js": "./src/core/terrain.js?v=2591504f",
       "./src/core/trajectory.js": "./src/core/trajectory.js?v=578cd23c",
       "./src/core/worldSize.js": "./src/core/worldSize.js?v=d3a438ba",
@@ -169,7 +157,7 @@
       "./src/deviceDetection.js": "./src/deviceDetection.js?v=b31c96a9",
       "./src/frameTime.js": "./src/frameTime.js?v=26b2ac06",
       "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=bac5381a",
-      "./src/gameSetup.js": "./src/gameSetup.js?v=ffe77494",
+      "./src/gameSetup.js": "./src/gameSetup.js?v=3333dece",
       "./src/humanPlayer.js": "./src/humanPlayer.js?v=011f72d7",
       "./src/input/inputManager.js": "./src/input/inputManager.js?v=a0253952",
       "./src/input/keyboardInput.js": "./src/input/keyboardInput.js?v=2a8bf524",
@@ -204,6 +192,6 @@
     }
   }
   </script>
-  <script type="module" src="src/main.js?v=20261229-1711"></script>
+  <script type="module" src="src/main.js?v=20261229-1740"></script>
 </body>
 </html>

@@ -13,7 +13,16 @@ import { chooseCpuPlayers, cpuDisplayName } from './cpu.js';
 export const MAX_CPUS = 5;
 
 /** Most bonus item balloons in the sky at once. */
-export const MAX_BONUS_ITEMS = 5;
+export const MAX_BONUS_ITEMS = 8;
+
+/**
+ * Strongest wind in a game, out of 100. Not a setting: enough to make players adjust their aim each
+ * round without it deciding where every shot lands.
+ */
+export const WIND_VARIATION = 20;
+
+/** Gravity in every game. Not a setting: changing it makes little difference to how the game plays. */
+export const GRAVITY = 60;
 
 /** Most players in a game: the human and the CPUs. */
 export const MAX_PLAYERS = MAX_CPUS + 1;
@@ -27,8 +36,6 @@ export const DEFAULT_PLAYER_NAME = 'Player';
  * @property {number} numCpus - CPU opponents, 1 to MAX_CPUS
  * @property {number} rounds
  * @property {number} planningTime - Seconds per round
- * @property {number} windVariation - Percentage, 0 to 100
- * @property {number} gravity
  * @property {number} bonusItems - Bonus item balloons in the sky at once, 0 to MAX_BONUS_ITEMS
  * @property {string} playerName - The human's name ('' for the default)
  * @property {number} difficulty - Game difficulty, 1 to 5
@@ -38,9 +45,7 @@ export const DEFAULT_PLAYER_NAME = 'Player';
 export const DEFAULT_SETTINGS = {
     numCpus: 1,
     rounds: 5,
-    planningTime: 30,
-    windVariation: 30,
-    gravity: 60,
+    planningTime: 45,
     bonusItems: 3,
     playerName: '',
     difficulty: 3
@@ -71,9 +76,7 @@ export function normaliseSettings(saved) {
     return {
         numCpus: wholeInRange(raw.numCpus, 1, MAX_CPUS, DEFAULT_SETTINGS.numCpus),
         rounds: wholeInRange(raw.rounds, 2, 20, DEFAULT_SETTINGS.rounds),
-        planningTime: wholeInRange(raw.planningTime, 10, 60, DEFAULT_SETTINGS.planningTime),
-        windVariation: wholeInRange(raw.windVariation, 0, 100, DEFAULT_SETTINGS.windVariation),
-        gravity: wholeInRange(raw.gravity, 20, 100, DEFAULT_SETTINGS.gravity),
+        planningTime: wholeInRange(raw.planningTime, 20, 60, DEFAULT_SETTINGS.planningTime),
         bonusItems: wholeInRange(raw.bonusItems, 0, MAX_BONUS_ITEMS, DEFAULT_SETTINGS.bonusItems),
         playerName: name.trim().slice(0, 10),
         difficulty: wholeInRange(raw.difficulty, 1, 5, DEFAULT_SETTINGS.difficulty)
@@ -81,12 +84,14 @@ export function normaliseSettings(saved) {
 }
 
 /**
- * The configuration a game starts with: the settings, the chosen CPU players, and the older
- * fields the scene still reads (numPlayers, playerNames).
+ * The configuration a game starts with: the settings, the wind and gravity every game has, the
+ * chosen CPU players, and the older fields the scene still reads (numPlayers, playerNames).
  * @param {GameSettings} settings
  * @param {import('./random.js').RandomSource} [random=Math.random]
  * @param {(message: string) => void} [warn] - Told when the CPUs can't match the settings exactly
  * @returns {GameSettings & {
+ *   windVariation: number,
+ *   gravity: number,
  *   numPlayers: number,
  *   players: Array<{kind: 'human'|'cpu', name: string, level?: number}>,
  *   playerNames: Record<string, string>
@@ -105,6 +110,8 @@ export function buildGameConfig(settings, random = Math.random, warn = () => {})
     players.forEach((player, i) => { playerNames[`player${i + 1}`] = player.name; });
     return {
         ...settings,
+        windVariation: WIND_VARIATION,
+        gravity: GRAVITY,
         numPlayers: players.length,
         players,
         playerNames

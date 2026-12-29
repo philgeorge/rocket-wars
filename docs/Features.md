@@ -12,6 +12,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
+| Game balance | Tune damage, wind, planning time and CPU skill by playing. Direct hits now depend on accuracy alone, and CPU players miss by a distance and misjudge hills, so difficulty rises evenly. |
 | Sound effects | Optional launch and explosion sounds, with a mute button. |
 
 ## Future
@@ -23,7 +24,6 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | Opponent ladder | A series of games against tougher and tougher CPU players. |
 | CPU personality | CPU players that teleport under fire, hold grudges and taunt in character. |
 | Daily challenge | The same landscape and opponents for everyone each day. |
-| Game balance | Tune damage, number of rounds and CPU skill, so more games end in a knockout and difficulty rises evenly. |
 | Mini-map | A small overview of the whole landscape and where each base is. |
 | Cosmetic customisation | Custom base graphics and funny-looking weapons that are no more powerful. |
 | Smarter base suggestions | Rate base spots by wind exposure, elevation and slope. |
