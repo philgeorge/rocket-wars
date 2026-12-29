@@ -3,7 +3,7 @@
 // browser's audio. soundEffects.js has the sounds themselves. See docs/features/SoundEffects.md.
 
 import { GRAVITY } from './core/settings.js';
-import { flightConditions, simulateShot } from './core/trajectory.js';
+import { flightConditions, simulateShot, STEP_SECONDS } from './core/trajectory.js';
 import { info, warn } from './logger.js';
 import { WHISTLE_SECONDS, whistleState } from './replayPlan.js';
 import { createOutput, HEAVY_SOUND, SETTLE_SECONDS, SOUND_EFFECTS, startWhistle, whistlePitch, whistleVolume } from './soundEffects.js';
@@ -148,27 +148,43 @@ export function stopAllSound() {
 }
 
 /**
- * Play a sample for the player to check their volume with: a shot landing on a base, without the
- * quiet middle of its flight.
+ * Play a sample for the player to check their volume with: a normal shot landing on a base.
  */
 export function playSample() {
+    playFlight({ degrees: 48, power: 0.5 });
+}
+
+/**
+ * Play a shot landing on a base, without the quiet middle of its flight.
+ * @param {{ degrees: number, power: number, climb?: number }} shot - degrees: above the horizontal; climb: how
+ *   much higher the base is, in world pixels, if the shot hits it on the way up
+ */
+export function playFlight({ degrees, power, climb = 0 }) {
+    /** When the whistle starts, unless the flight is too short to wait that long. */
     const WHISTLE_AT = 0.3;
-    const LANDS_AT = WHISTLE_AT + WHISTLE_SECONDS;
     const UPDATES = 60;
 
     const to = nowPlaying();
     if (!to) return;
-    const shot = { x: 0, y: 0, angle: -0.84, power: 0.5 };
-    const { path = [] } = simulateShot(shot, flightConditions(GRAVITY, 0), { terrain: null, bases: [], width: Infinity, height: 0 }, { recordPath: true });
-    const stateAt = (/** @type {number} */ secondsLeft) => whistleState(path, secondsLeft) ?? { height: 0, progress: 0, seconds: WHISTLE_SECONDS };
+    const shot = { x: 0, y: 0, angle: -degrees * Math.PI / 180, power };
+    let { path = [] } = simulateShot(shot, flightConditions(GRAVITY, 0), { terrain: null, bases: [], width: Infinity, height: 0 }, { recordPath: true });
+    if (climb) path = path.slice(0, path.findIndex(({ y }) => y <= -climb) + 1);
+    const flightSeconds = (path.length - 1) * STEP_SECONDS;
+    const whistleSeconds = Math.min(WHISTLE_SECONDS, flightSeconds);
+    const whistleAt = to.at + Math.min(WHISTLE_AT, flightSeconds - whistleSeconds);
+    const landsAt = whistleAt + whistleSeconds;
 
     SOUND_EFFECTS.launch(to);
-    const falling = startWhistle({ ...to, at: to.at + WHISTLE_AT }, whistlePitch(stateAt(WHISTLE_SECONDS).height));
+    /** @type {import('./soundEffects.js').Whistle|null} */
+    let whistling = null;
     for (let i = 0; i <= UPDATES; i++) {
-        const time = i / UPDATES * WHISTLE_SECONDS;
-        const { height, progress, seconds } = stateAt(WHISTLE_SECONDS - time);
-        falling.update(whistlePitch(height), whistleVolume(progress, seconds), to.at + WHISTLE_AT + time);
+        const secondsLeft = (1 - i / UPDATES) * whistleSeconds;
+        const state = whistleState(path, secondsLeft);
+        if (!state) continue;
+        const pitch = whistlePitch(state.height);
+        whistling ??= startWhistle({ ...to, at: whistleAt }, pitch);
+        whistling.update(pitch, whistleVolume(state.progress, state.seconds), landsAt - secondsLeft);
     }
-    falling.stop(to.at + LANDS_AT);
-    SOUND_EFFECTS.hit({ ...to, at: to.at + LANDS_AT });
+    whistling?.stop(landsAt);
+    SOUND_EFFECTS.hit({ ...to, at: landsAt });
 }

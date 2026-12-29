@@ -10,6 +10,7 @@ import { closePage, setUpPageHistory, showPage } from './pageHistory.js';
 import { GAME_VERSION } from './constants.js';
 import { buildGameConfig, MAX_CPUS } from './core/settings.js';
 import { isSoundOn, playSample, setUpSound, toggleSound } from './sound.js';
+import { setUpSoundTest } from './soundTest.js';
 
 /**
  * Text shown for a difficulty, e.g. "3 (Medium)".
@@ -87,19 +88,22 @@ function initializeFormHandlers(onGameStart) {
     
     setUpSound();
     showSoundChoice();
-    document.getElementById('sound-button')?.addEventListener('click', async () => {
-        const isReady = toggleSound();
-        showSoundChoice();
-        await isReady;
-        playSample();
-    });
+    for (const button of document.querySelectorAll('.sound-button')) {
+        button.addEventListener('click', async () => {
+            const isReady = toggleSound();
+            showSoundChoice();
+            await isReady;
+            playSample();
+        });
+    }
     setUpPageHistory();
     setUpHowToPlay();
+    setUpSoundTest();
     document.getElementById('watch-last-game-button')?.addEventListener('click', () => {
         const replay = loadLastGame();
         if (replay) launchGame({ replay }, onGameStart);
     });
-    offerLastGame();
+    showTestButtons();
 
     // Handle form submission
     form.addEventListener('submit', (e) => {
@@ -167,7 +171,7 @@ export function showSetupPage() {
     }
     // It can change during a game
     showSoundChoice();
-    offerLastGame();
+    showTestButtons();
 }
 
 /**
@@ -258,16 +262,20 @@ function launchGame(config, onGameStart) {
     } catch {}
 }
 
-/** Show whether sound is on, on its button. */
+/** Show whether sound is on, on its buttons. The Sound Test page has one too, and can only play while it is on. */
 function showSoundChoice() {
-    const button = document.getElementById('sound-button');
-    if (button) button.textContent = `Sound: ${isSoundOn() ? 'On' : 'Off'}`;
+    for (const button of document.querySelectorAll('.sound-button')) button.textContent = `Sound: ${isSoundOn() ? 'On' : 'Off'}`;
+    const choices = /** @type {HTMLFieldSetElement|null} */ (document.getElementById('sound-test-choices'));
+    if (choices) choices.disabled = !isSoundOn();
 }
 
 /**
- * In test mode, show the button to watch the last game's rounds, if there are any.
+ * In test mode, show the buttons to test the sounds, and to watch the last game's rounds if there are any.
  */
-function offerLastGame() {
-    const button = document.getElementById('watch-last-game-button');
-    if (button) button.hidden = loadDebugSetting('test', false) !== true || !loadLastGame();
+function showTestButtons() {
+    const isTesting = loadDebugSetting('test', false) === true;
+    const soundTestButton = document.getElementById('sound-test-button');
+    const lastGameButton = document.getElementById('watch-last-game-button');
+    if (soundTestButton) soundTestButton.hidden = !isTesting;
+    if (lastGameButton) lastGameButton.hidden = !isTesting || !loadLastGame();
 }

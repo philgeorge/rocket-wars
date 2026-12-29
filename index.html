@@ -15,7 +15,7 @@
   <title>Rocket Wars</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='7' y='4' width='2' height='8' fill='%23cccccc'/%3E%3Cpath d='M8 2 L6 4 L10 4 Z' fill='%23ff4444'/%3E%3Crect x='6' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='9' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='7.5' y='6' width='1' height='1' fill='%2366ccff'/%3E%3Cpath d='M7.5 12 L8 14 L8.5 12 Z' fill='%23ff8800'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/style.css?v=20261229-2335">
+  <link rel="stylesheet" href="src/style.css?v=20261229-2339">
   <!-- Phaser.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js"></script>
   <style>
@@ -46,18 +46,38 @@
         <span id="bonus-items-value">3</span>
       </div>
       
-      <button type="button" id="sound-button" class="secondary-button">Sound: Off</button>
+      <button type="button" class="sound-button secondary-button">Sound: Off</button>
       
       <div class="form-buttons">
         <button type="button" id="how-to-play-button" class="secondary-button">How to Play</button>
         <button type="submit">Set Up Players</button>
       </div>
+      <button type="button" id="sound-test-button" class="secondary-button" hidden>Sound Test</button>
       <button type="button" id="watch-last-game-button" class="secondary-button" hidden>Watch Last Game</button>
       
       <div id="game-version-info">v0.0.0</div>
     </form>
   </div>
   
+  <!-- Sound Test - opened from the config form in test mode (src/soundTest.js, which adds the buttons) -->
+  <div id="sound-test-container" style="display: none;">
+    <div id="sound-test">
+      <h1>Sound Test</h1>
+      <button type="button" class="sound-button secondary-button">Sound: Off</button>
+      <fieldset id="sound-test-choices">
+        <h2>Whole shots</h2>
+        <div class="sound-choices" id="sound-test-shots"></div>
+        <h2>Every sound</h2>
+        <div class="sound-choices" id="sound-test-sounds"></div>
+        <h2>As the game uses them</h2>
+        <div class="sound-choices" id="sound-test-in-use"></div>
+      </fieldset>
+      <div class="form-buttons">
+        <button type="button" id="back-from-sound-test-button" class="secondary-button">Back</button>
+      </div>
+    </div>
+  </div>
+
   <!-- How to Play - opened from the config form (src/howToPlay.js). Lines marked keyboard-only are hidden on touch devices -->
   <div id="how-to-play-container" style="display: none;">
     <div id="how-to-play">
@@ -198,7 +218,7 @@
       "./src/camera.js": "./src/camera.js?v=293577cf",
       "./src/canvasGraphics.js": "./src/canvasGraphics.js?v=ba0cd84b",
       "./src/clockSounds.js": "./src/clockSounds.js?v=cfddc1a3",
-      "./src/constants.js": "./src/constants.js?v=9ddadcdc",
+      "./src/constants.js": "./src/constants.js?v=dd64530f",
       "./src/core/aim.js": "./src/core/aim.js?v=3f3b8faa",
       "./src/core/bonusItems.js": "./src/core/bonusItems.js?v=06cfd452",
       "./src/core/cluster.js": "./src/core/cluster.js?v=7a7517a4",
@@ -220,7 +240,7 @@
       "./src/deviceDetection.js": "./src/deviceDetection.js?v=e212489d",
       "./src/frameTime.js": "./src/frameTime.js?v=26b2ac06",
       "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=9cba93f9",
-      "./src/gameSetup.js": "./src/gameSetup.js?v=32a8d87a",
+      "./src/gameSetup.js": "./src/gameSetup.js?v=3a79da59",
       "./src/helpPictures.js": "./src/helpPictures.js?v=848804d1",
       "./src/helpText.js": "./src/helpText.js?v=8141ac64",
       "./src/howToPlay.js": "./src/howToPlay.js?v=41f75faf",
@@ -240,8 +260,9 @@
       "./src/roundHistory.js": "./src/roundHistory.js?v=c5b7b1dc",
       "./src/roundReplay.js": "./src/roundReplay.js?v=82ccb51d",
       "./src/sky.js": "./src/sky.js?v=44c13425",
-      "./src/sound.js": "./src/sound.js?v=ec6a7a39",
+      "./src/sound.js": "./src/sound.js?v=49d97f83",
       "./src/soundEffects.js": "./src/soundEffects.js?v=85125057",
+      "./src/soundTest.js": "./src/soundTest.js?v=b65fe6c1",
       "./src/storage.js": "./src/storage.js?v=ced33242",
       "./src/testMode.js": "./src/testMode.js?v=c9f13221",
       "./src/ui/actionPanel.js": "./src/ui/actionPanel.js?v=b265afa1",
@@ -261,6 +282,6 @@
     }
   }
   </script>
-  <script type="module" src="src/main.js?v=20261229-2335"></script>
+  <script type="module" src="src/main.js?v=20261229-2339"></script>
 </body>
 </html>

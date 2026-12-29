@@ -85,6 +85,12 @@ Leaving a game, or switching to another tab or app, stops all sound.
 - **`src/clockSounds.js`:** which sound the clock makes, if any. The ticks are worked out each frame from the planning time left, not scheduled in advance, so they stay right when test mode pauses the clock or sound is turned on part way through.
 - **Phaser's own audio** is turned off with `audio: { noAudio: true }`. We don't use it, and it could log a harmless "AudioContext closed" error when a game was closed.
 
+## Changing or adding sounds
+
+Open the game with `?test` on the address and press **Sound Test** on the setup page (`src/soundTest.js`). It plays the game's own sounds: whole shots with their whistles, every sound on its own, and some as the game changes or combines them.
+
+To compare options, add each one to `SOUND_EFFECTS` in `src/soundEffects.js` with its own name. They appear on the page without any other change. Once one is chosen, remove the rest.
+
 ## Checking it
 
 - **Unit tests:** the saved setting, which ticks play when, and the time until a missile lands, with and without slow motion.
