@@ -11,3 +11,4 @@ export { createActionPanel } from './actionPanel.js';
 export { createAimReadout } from './aimReadout.js';
 export { createTestPanel } from './testPanel.js';
 export { createReplayPanel } from './replayPanel.js';
+export { createSoundButton } from './soundButton.js';

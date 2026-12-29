@@ -28,6 +28,7 @@ export const IMPACT_HOLD_MS = 700;
  * @property {any} [projectile] - Drawn while in flight
  * @property {'waiting'|'flying'|'landed'} state
  * @property {number} [landedAt]
+ * @property {number} [whistleVolume] - How loud its whistle is, which lags behind how loud it should be
  */
 
 /**
@@ -290,4 +291,53 @@ export function replaySpeed(flight, clock) {
     // How far the time is outside the nearest window
     const outside = Math.min(...windows.map(({ at, before, after }) => Math.max(0, at - before - clock, clock - at - after)));
     return SLOWEST + (1 - SLOWEST) * Math.min(1, outside / EASE_MS);
+}
+
+/** How long a missile whistles for before it lands, in seconds, or for its whole flight if that is shorter. */
+export const WHISTLE_SECONDS = 2;
+
+/**
+ * What a missile's whistle should be doing: how far through it is, and how high the missile is. It is a little
+ * ahead of a missile that lands higher than it was when the whistle started, so that the rise is heard in
+ * full before the explosion.
+ * @param {Array<{x: number, y: number}>} path
+ * @param {number} secondsLeft - Until it lands
+ * @returns {{ progress: number, height: number, seconds: number }|null} progress: 0 as it starts, 1 at the end;
+ *   height: above where it lands or where the whistle started, whichever is lower, in pixels; seconds: how long
+ *   it lasts. Null if it hasn't started.
+ */
+export function whistleState(path, secondsLeft) {
+    /** How much of the whistle a rise takes. It holds its last note for the rest. */
+    const RISE_SHARE = 0.85;
+
+    const last = path.length - 1;
+    const seconds = Math.min(WHISTLE_SECONDS, last * STEP_SECONDS);
+    if (seconds <= 0 || secondsLeft > seconds) return null;
+    const heightOf = (/** @type {number} */ left) => -path[Math.max(0, last - Math.round(left / STEP_SECONDS))].y;
+    const [start, end] = [heightOf(seconds), heightOf(0)];
+    const progress = Math.min(1, (1 - secondsLeft / seconds) / (end > start ? RISE_SHARE : 1));
+    return { progress, height: heightOf((1 - progress) * seconds) - Math.min(start, end), seconds };
+}
+
+/**
+ * How long until a missile lands, as the player sees it, with any slow motion on the way.
+ * @param {Flight} flight
+ * @param {number} clock
+ * @param {Flight|null} following - The shot the camera is on now
+ * @param {Moment[]} moments
+ * @returns {number} In real milliseconds
+ */
+export function realTimeToLanding(flight, clock, following, moments) {
+    const SLICE_MS = 10;
+
+    // The camera's shot is where the slow motion comes from. It stays on one until it has landed, and
+    // is then most likely to come to this one.
+    const followedAt = (/** @type {number} */ time) =>
+        moments.find(({ isHumans, from, to }) => isHumans && time >= from && time <= to)?.flight
+        ?? (following && time < landsAt(following) + IMPACT_HOLD_MS ? following : flight);
+    let total = 0;
+    for (let time = clock; time < landsAt(flight); time += SLICE_MS) {
+        total += Math.min(SLICE_MS, landsAt(flight) - time) / replaySpeed(followedAt(time), time);
+    }
+    return total;
 }

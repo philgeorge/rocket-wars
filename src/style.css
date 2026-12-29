@@ -344,8 +344,13 @@ input, select {
   margin-top: 0; /* Override default button margin */
 }
 
+#sound-button,
 #watch-last-game-button {
   width: 100%;
+}
+
+#sound-button {
+  margin-top: 0;
 }
 
 /* Secondary button style */

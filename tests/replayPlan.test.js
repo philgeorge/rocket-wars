@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseFollowed, planFlights, planMoments, replaySpeed } from '../src/replayPlan.js';
+import { chooseFollowed, planFlights, planMoments, realTimeToLanding, replaySpeed, whistleState } from '../src/replayPlan.js';
 
 /** A shot flying right in a straight line: 1 step is 1/120 second. */
 function shot(playerKey, { from = 0, speed = 5, steps = 240, wins = [], missed = [], outcome = 'terrain', effects = [] } = {}) {
@@ -236,5 +236,61 @@ describe('cluster shots in the replay', () => {
     it('slows down when any of them hits a base', () => {
         const flights = planFlights(cluster('player2', { outcome: 'base' }), 'player1');
         assert.ok(replaySpeed(flights[0], landing(flights[1]) - 100) < 0.5);
+    });
+});
+
+describe('realTimeToLanding', () => {
+    it('is the time left on the clock when nothing slows the replay down', () => {
+        const [flight] = planFlights([shot('player2')], 'player1');
+        assert.ok(Math.abs(realTimeToLanding(flight, 500, flight, []) - 1500) < 1);
+        assert.equal(realTimeToLanding(flight, landing(flight), flight, []), 0);
+    });
+
+    it('is longer by the slow motion before a direct hit', () => {
+        const [flight] = planFlights([shot('player2', { outcome: 'base' })], 'player1');
+        // Playing it frame by frame has to take as long as it says
+        let clock = 0;
+        let played = 0;
+        const expected = realTimeToLanding(flight, 0, flight, []);
+        for (; clock < landing(flight); played++) clock += replaySpeed(flight, clock);
+        assert.ok(expected > 2400, `${expected}`);
+        assert.ok(Math.abs(expected - played) < 10, `${expected}, played in ${played}`);
+    });
+
+    it('counts slow motion for the shot the camera is on, not the one that is landing', () => {
+        const [first, second] = planFlights([shot('player2', { outcome: 'base' }), shot('player3')], 'player1');
+        const left = landing(second) - 1500;
+        assert.ok(realTimeToLanding(second, 1500, first, []) > left + 400);
+        assert.ok(Math.abs(realTimeToLanding(second, 1500, second, []) - left) < 1);
+    });
+});
+
+describe('whistleState', () => {
+    /** A path of so many seconds, from a function of the time giving the height. */
+    const pathOf = (seconds, heightAt) => Array.from({ length: seconds * 120 + 1 }, (_, i) => ({ x: i, y: 500 - heightAt(i / 120) }));
+    const heights = (path, times) => times.map(left => Math.round(whistleState(path, left).height));
+
+    it('lasts 2 seconds, going by the height above where a falling missile lands', () => {
+        const path = pathOf(3, t => 300 - 100 * t);
+        assert.equal(whistleState(path, 2.1), null);
+        assert.deepEqual(heights(path, [2, 1, 0]), [200, 100, 0]);
+        assert.equal(whistleState(path, 1).progress, 0.5);
+    });
+    it('lasts the whole of a shorter flight', () => {
+        const path = pathOf(1, t => 100 - 100 * t);
+        assert.equal(whistleState(path, 1.1), null);
+        assert.equal(whistleState(path, 1).progress, 0);
+        assert.equal(whistleState(path, 1).seconds, 1);
+    });
+    it('rises with a missile that only climbs, and gets to the top before it lands', () => {
+        const path = pathOf(1, t => 200 * t);
+        const [start, middle, nearly, end] = heights(path, [1, 0.5, 0.1, 0]);
+        assert.equal(start, 0);
+        assert.ok(middle > 100 && middle < 200);
+        assert.deepEqual([nearly, end], [200, 200]);
+    });
+    it('is never below the lowest note, for one that goes over the top onto higher ground', () => {
+        const path = pathOf(2, t => 300 - 300 * (t - 1.2) ** 2);
+        for (let left = 2; left >= 0; left -= 0.1) assert.ok(whistleState(path, left).height >= 0);
     });
 });

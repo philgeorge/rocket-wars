@@ -3,6 +3,8 @@
 // rather than leave the site. There is at most one history entry above the setup page, whichever
 // page is open, so going back once always gets there. The address doesn't change.
 
+import { stopAllSound } from './sound.js';
+
 /**
  * @typedef {Object} Page
  * @property {() => void} open
@@ -50,6 +52,7 @@ export function setUpPageHistory() {
  * @param {Page} page
  */
 export function showPage(name, page) {
+    stopAllSound();
     pages[name] = page;
     if (shown) window.history.replaceState({ page: name }, '');
     else window.history.pushState({ page: name }, '');
@@ -91,6 +94,7 @@ function goBack() {
 
 function closeShown() {
     if (!shown) return;
+    stopAllSound();
     const { close } = pages[shown];
     shown = null;
     close();
@@ -122,5 +126,6 @@ function followHistory() {
     }
     window.history.replaceState({ page: again }, '');
     shown = again;
+    stopAllSound();
     pages[again].open();
 }

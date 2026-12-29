@@ -39,6 +39,7 @@ export const DEFAULT_PLAYER_NAME = 'Player';
  * @property {number} bonusItems - Bonus item balloons in the sky at once, 0 to MAX_BONUS_ITEMS
  * @property {string} playerName - The human's name ('' for the default)
  * @property {number} difficulty - Game difficulty, 1 to 5
+ * @property {boolean} sound - Whether sound is on
  */
 
 /** @type {GameSettings} */
@@ -48,7 +49,8 @@ export const DEFAULT_SETTINGS = {
     planningTime: 45,
     bonusItems: 3,
     playerName: '',
-    difficulty: 3
+    difficulty: 3,
+    sound: false
 };
 
 /**
@@ -79,7 +81,8 @@ export function normaliseSettings(saved) {
         planningTime: wholeInRange(raw.planningTime, 20, 60, DEFAULT_SETTINGS.planningTime),
         bonusItems: wholeInRange(raw.bonusItems, 0, MAX_BONUS_ITEMS, DEFAULT_SETTINGS.bonusItems),
         playerName: name.trim().slice(0, 10),
-        difficulty: wholeInRange(raw.difficulty, 1, 5, DEFAULT_SETTINGS.difficulty)
+        difficulty: wholeInRange(raw.difficulty, 1, 5, DEFAULT_SETTINGS.difficulty),
+        sound: typeof raw.sound === 'boolean' ? raw.sound : DEFAULT_SETTINGS.sound
     };
 }
 

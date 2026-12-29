@@ -16,9 +16,10 @@ import { playResolution } from './resolutionPlayback.js';
 import { roundAsText } from './roundHistory.js';
 import { markTeleport, showRoundSummary, showTotalsNow } from './roundFlow.js';
 import { setSky } from './sky.js';
+import { isSoundOn, toggleSound } from './sound.js';
 import { createBaseSprite } from './base.js';
 import { showBanner } from './ui/banner.js';
-import { createEnvironmentPanel, createPlayerStatsPanel, createReplayPanel } from './ui/index.js';
+import { createEnvironmentPanel, createPlayerStatsPanel, createReplayPanel, createSoundButton } from './ui/index.js';
 import { updateGameUI } from './ui/updateUI.js';
 
 /** How long messages about the replay show. */
@@ -40,6 +41,7 @@ export function startReplay(scene, game) {
     const names = Object.keys(gameState.players).map(key => ({ name: gameState.players[key].name }));
     ui.environmentPanel = createEnvironmentPanel(ui, gameState);
     ui.playerStatsPanel = createPlayerStatsPanel(ui, gameState, names, ui.environmentPanel);
+    ui.soundButton = createSoundButton(ui, { isOn: isSoundOn, onToggle: toggleSound });
     /** Whether the round on screen is still as it started. */
     let isAtStart = false;
     const show = (/** @type {number} */ next) => {

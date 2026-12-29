@@ -10,7 +10,7 @@ describe('normaliseSettings', () => {
         assert.deepEqual(normaliseSettings({}), DEFAULT_SETTINGS);
     });
     it('keeps valid saved settings', () => {
-        const saved = { numCpus: 3, rounds: 8, planningTime: 45, bonusItems: 0, playerName: 'Pat', difficulty: 5 };
+        const saved = { numCpus: 3, rounds: 8, planningTime: 45, bonusItems: 0, playerName: 'Pat', difficulty: 5, sound: true };
         assert.deepEqual(normaliseSettings(saved), saved);
     });
     it('drops the wind and gravity saved by older versions', () => {
@@ -26,6 +26,11 @@ describe('normaliseSettings', () => {
         assert.equal(settings.difficulty, 1);
         assert.equal(normaliseSettings({ planningTime: 10 }).planningTime, 20);
         assert.equal(settings.playerName, 'A very lon');
+    });
+    it('has sound off unless it was turned on', () => {
+        assert.equal(normaliseSettings({}).sound, false);
+        assert.equal(normaliseSettings({ sound: 'yes' }).sound, false);
+        assert.equal(normaliseSettings({ sound: true }).sound, true);
     });
 });
 

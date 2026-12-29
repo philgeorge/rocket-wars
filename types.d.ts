@@ -73,6 +73,7 @@ declare global {
     updateDisplay: (gameState: GameState, now?: number, shownRound?: number | null) => void;
     updateTimer: (gameState: GameState, now?: number) => void;
     textElements: any;
+    panelHeight: number;
   }
   
   interface PlayerStatsPanel extends Phaser.GameObjects.Container {
@@ -144,6 +145,7 @@ declare global {
     aimReadout?: AimReadout;
     testPanel?: TestPanel;
     replayPanel?: ReplayPanel;
+    soundButton?: Phaser.GameObjects.Container;
   }
 
   // The game scene, with everything we add to it. Add new fields here.
@@ -181,6 +183,9 @@ declare global {
     enterTeleportMode?: () => boolean;
     exitTeleportMode?: () => boolean;
     isTeleportMode?: () => boolean;
+
+    // Seconds left on the planning clock at the last frame, for the sound it makes
+    secondsLeft?: number;
 
     // Test mode, if it is on (see src/testMode.js)
     testMode?: { isPaused: boolean; lastTime: number };

@@ -9,6 +9,7 @@ import { info, error } from './logger.js';
 import { closePage, setUpPageHistory, showPage } from './pageHistory.js';
 import { GAME_VERSION } from './constants.js';
 import { buildGameConfig, MAX_CPUS } from './core/settings.js';
+import { isSoundOn, playSample, setUpSound, toggleSound } from './sound.js';
 
 /**
  * Text shown for a difficulty, e.g. "3 (Medium)".
@@ -84,6 +85,14 @@ function initializeFormHandlers(onGameStart) {
     setupSliderListener(planningTimeSlider, planningTimeValue, val => `${val}s`);
     setupSliderListener(bonusItemsSlider, bonusItemsValue);
     
+    setUpSound();
+    showSoundChoice();
+    document.getElementById('sound-button')?.addEventListener('click', async () => {
+        const isReady = toggleSound();
+        showSoundChoice();
+        await isReady;
+        playSample();
+    });
     setUpPageHistory();
     setUpHowToPlay();
     document.getElementById('watch-last-game-button')?.addEventListener('click', () => {
@@ -156,6 +165,8 @@ export function showSetupPage() {
     if (gameContainer) {
         gameContainer.style.display = 'none';
     }
+    // It can change during a game
+    showSoundChoice();
     offerLastGame();
 }
 
@@ -211,7 +222,9 @@ function showPlayerNamesForm(settings, onGameStart) {
             ...settings,
             playerName: nameInput.value.trim(),
             numCpus: parseInt(numCpusSlider.value),
-            difficulty: parseInt(difficultySlider.value)
+            difficulty: parseInt(difficultySlider.value),
+            // This form can be opened again after a game in which it changed
+            sound: isSoundOn()
         };
         saveGameConfig(finalSettings);
 
@@ -243,6 +256,12 @@ function launchGame(config, onGameStart) {
     try {
         window.dispatchEvent(new window.CustomEvent('rocketwars:start-game', { detail: config }));
     } catch {}
+}
+
+/** Show whether sound is on, on its button. */
+function showSoundChoice() {
+    const button = document.getElementById('sound-button');
+    if (button) button.textContent = `Sound: ${isSoundOn() ? 'On' : 'Off'}`;
 }
 
 /**

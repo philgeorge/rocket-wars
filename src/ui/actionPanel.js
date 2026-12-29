@@ -11,7 +11,7 @@ import { elevationDegrees } from '../core/aim.js';
 export const FIRE_COLORS = { fill: 0xcc0000, stroke: 0xff6666, text: '#ffffff' };
 const FIRE_HOVER_COLORS = { fill: 0xee2222, stroke: 0xff9999, text: '#ffffff' };
 export const QUIET_COLORS = { fill: 0x333333, stroke: 0x777777, text: '#dddddd' };
-const QUIET_HOVER_COLORS = { fill: 0x555555, stroke: 0xaaaaaa, text: '#ffffff' };
+export const QUIET_HOVER_COLORS = { fill: 0x555555, stroke: 0xaaaaaa, text: '#ffffff' };
 
 /**
  * Create the action panel, hidden until the player can act.

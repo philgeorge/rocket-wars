@@ -63,9 +63,9 @@ function resultIcon(ranked, index) {
  * @param {UiScene} ui
  * @param {GameState} gameState
  * @param {ReturnType<typeof import('../core/gameState.js').getRankedPlayers>} ranked - Final order and points
- * @param {{ onFinished: () => void, onRestart: () => void }} callbacks
+ * @param {{ onSound: (name: 'count'|'shuffle'|'winner', options?: { pitch: number }) => void, onFinished: () => void, onRestart: () => void }} callbacks
  */
-export function playResultsSequence(ui, gameState, ranked, { onFinished, onRestart }) {
+export function playResultsSequence(ui, gameState, ranked, { onSound, onFinished, onRestart }) {
     const panel = ui.playerStatsPanel;
     const from = { x: panel.x, y: panel.y, width: panel.panelWidth, height: panel.panelHeight };
     const { Clamp, Linear, Easing } = Phaser.Math;
@@ -142,6 +142,31 @@ export function playResultsSequence(ui, gameState, ranked, { onFinished, onResta
         }
     };
 
+    /** When the trophy starts to appear: the winner's place comes last. */
+    const winnerAt = STEPS.icons.start + STEPS.icons.duration * (rows.length - 1) / rows.length;
+    /**
+     * Make the sounds for what happens from one time to another.
+     * @param {number} before - Milliseconds since the start
+     * @param {number} now
+     */
+    const makeSounds = (before, now) => {
+        /** The rows have just started to move noticeably, as they ease in. */
+        const SHUFFLE_AT = STEPS.reorder.start + 350;
+        /** So that small bonuses still sound like counting. */
+        const FEWEST_BLIPS = 12;
+
+        // One for each point of the biggest bonus, rising an octave by the end
+        const biggest = Math.max(...rows.map(({ bonusPoints }) => bonusPoints));
+        const blips = Math.max(FEWEST_BLIPS, biggest);
+        const blipsBy = (/** @type {number} */ time) =>
+            Math.round(blips * Easing.Sine.InOut(Clamp((time - STEPS.count.start) / STEPS.count.duration, 0, 1)));
+        if (biggest > 0 && blipsBy(now) > blipsBy(before)) onSound('count', { pitch: 2 ** (blipsBy(now) / blips) });
+
+        const isTimeFor = (/** @type {number} */ at) => before < at && now >= at;
+        if (isTimeFor(SHUFFLE_AT) && rows.some(({ startPlace, place }) => startPlace !== place)) onSound('shuffle');
+        if (isTimeFor(winnerAt)) onSound('winner');
+    };
+
     let finished = false;
     /** @type {(() => void) | undefined} */
     let stopSkipping;
@@ -150,6 +175,8 @@ export function playResultsSequence(ui, gameState, ranked, { onFinished, onResta
         finished = true;
         clock.remove();
         stopSkipping?.();
+        // Only the winner's, if it was skipped
+        if (drawnTime < winnerAt) onSound('winner');
         draw(SEQUENCE_MS);
         info('🏆 Results shown');
         onFinished();
@@ -174,7 +201,10 @@ export function playResultsSequence(ui, gameState, ranked, { onFinished, onResta
         from: 0,
         to: SEQUENCE_MS,
         duration: SEQUENCE_MS,
-        onUpdate: tween => draw(tween.getValue()),
+        onUpdate: tween => {
+            makeSounds(drawnTime, tween.getValue());
+            draw(tween.getValue());
+        },
         onComplete: finish
     });
 }

@@ -11,7 +11,7 @@ import { STEP_SECONDS } from './core/trajectory.js';
 import { finishGroundMoves, moveGround, GROUND_MOVE_MS } from './landscape.js';
 import { createProjectile, drawMissile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
 import { popBalloon } from './balloons.js';
-import { chooseFollowed, planFlights, planMoments, replaySpeed } from './replayPlan.js';
+import { chooseFollowed, planFlights, planMoments, realTimeToLanding, replaySpeed, WHISTLE_SECONDS, whistleState } from './replayPlan.js';
 import { scaleLerp } from './frameTime.js';
 import { showBanner } from './ui/banner.js';
 import { updateGameUI } from './ui/updateUI.js';
@@ -19,6 +19,8 @@ import { isTouchDevice } from './deviceDetection.js';
 import { GUN_BARREL_LENGTH, humanPlayerKey } from './core/players.js';
 import { clearLastShotPath, clearLastShotPathIfMoved, showLastShotPaths } from './lastShotPath.js';
 import { info, trace } from './logger.js';
+import { distantVolume } from './soundEffects.js';
+import { playSound, stopAllSound, stopWhistle, whistle } from './sound.js';
 
 /** Camera pan to a shooter before its shot. */
 const SHOOTER_PAN_MS = 500;
@@ -42,6 +44,7 @@ const HARM = '#ff4d4d';
  * @property {Set<any>} applied - Events already shown, so a skip doesn't apply them twice
  * @property {Set<Function>} waiting - Resolvers of the waits in progress, called on a skip
  * @property {Set<any>} timers - Delayed effects still to come, removed on a skip
+ * @property {Flight|null} following - The shot the camera is on
  */
 
 /**
@@ -89,6 +92,7 @@ function skip(playback) {
     if (playback.skipped) return;
     info('⏩ Skipping the rest of the round');
     playback.skipped = true;
+    stopAllSound();
     for (const timer of playback.timers) timer.remove(true);
     playback.timers.clear();
     for (const done of [...playback.waiting]) done();
@@ -120,7 +124,7 @@ function baseOf(scene, playerKey) {
  */
 export async function playResolution(scene, events) {
     /** @type {Playback} */
-    const playback = { scene, skipped: false, applied: new Set(), waiting: new Set(), timers: new Set() };
+    const playback = { scene, skipped: false, applied: new Set(), waiting: new Set(), timers: new Set(), following: null };
 
     // Any key or a tap skips to the end of the round
     const onSkip = () => skip(playback);
@@ -179,7 +183,7 @@ export async function playLeaderTeleports(scene, teleports) {
     const LOOK_MS = 1800;
 
     /** @type {Playback} */
-    const playback = { scene, skipped: false, applied: new Set(), waiting: new Set(), timers: new Set() };
+    const playback = { scene, skipped: false, applied: new Set(), waiting: new Set(), timers: new Set(), following: null };
     for (const event of teleports) {
         const by = scene.gameState.players[event.causedBy]?.name ?? event.causedBy;
         // From the point of view of whoever is playing here
@@ -237,6 +241,7 @@ async function playTeleport(playback, event, keepMarker = false) {
         scene.cameras.main.pan(event.toX, event.toY, SHOOTER_PAN_MS, 'Power2');
         await wait(playback, SHOOTER_PAN_MS);
     }
+    if (!playback.skipped) playSound('teleport');
     await fade(playback, base, 1);
 }
 
@@ -295,7 +300,7 @@ async function playShots(playback, shots) {
                 flight.projectile = undefined;
                 if (flight.state !== 'landed') {
                     aimBarrel(scene, flight.shot);
-                    playEffects(playback, flight.effects);
+                    playEffects(playback, flight, flight.effects);
                     flight.state = 'landed';
                 }
             }
@@ -328,6 +333,7 @@ async function playShots(playback, shots) {
                     const main = flight.pieces[0].projectile;
                     if (isSplitting && main) drawMissile(main, null);
                     flight.state = 'flying';
+                    playLaunch(playback, flight);
                 }
                 if (flight.state === 'flying') moveProjectile(playback, flight, clock);
             }
@@ -335,6 +341,8 @@ async function playShots(playback, shots) {
             // The camera: what to look at, and how far out
             const wasOn = followed;
             followed = chooseFollowed(flights, moments, clock, followed);
+            playback.following = followed.flight;
+            for (const flight of flights) updateWhistle(playback, flight, clock, moments);
             if (followed.flight !== wasOn.flight || !!followed.moment?.isOnBase !== !!wasOn.moment?.isOnBase) logCamera(followed, clock);
             const focus = followed.moment?.isOnBase ? baseOf(scene, humanKey) ?? cameraFocus(flights, followed.flight) : cameraFocus(flights, followed.flight);
             const targetZoom = followed.moment ? ZOOM_PICKUP
@@ -432,15 +440,82 @@ function moveProjectile(playback, flight, clock) {
     drawProjectileTrail(scene, projectile);
 
     // Balloons pop as the missile reaches them, before it lands
-    playEffects(playback, flight.effects.filter(event => event.type === 'bonus' && event.step <= position));
+    playEffects(playback, flight, flight.effects.filter(event => event.type === 'bonus' && event.step <= position));
 
     if (i >= path.length - 1) {
         cleanupProjectile(projectile);
         flight.projectile = undefined;
         flight.state = 'landed';
         flight.landedAt = clock;
-        playEffects(playback, flight.effects);
+        stopWhistle(flight);
+        playEffects(playback, flight, flight.effects);
     }
+}
+
+/**
+ * How loud a shot should be: quieter while the camera is on another, and more so the further away it is.
+ * @param {Playback} playback
+ * @param {Flight} flight
+ * @returns {number} 1 is normal
+ */
+function volumeOf({ scene, following }, flight) {
+    if (!following || following.pieces === flight.pieces) return 1;
+    const x = flight.projectile?.x ?? flight.shot.endX;
+    return distantVolume(Math.abs(x - scene.cameras.main.worldView.centerX));
+}
+
+/**
+ * The sound of a shot launching, or of a cluster shot splitting.
+ * @param {Playback} playback
+ * @param {Flight} flight - The missile that has just appeared
+ */
+function playLaunch(playback, flight) {
+    const volume = volumeOf(playback, flight);
+    const piece = flight.pieces.indexOf(flight);
+    if (piece === 0) playSound('launch', { volume, isHeavy: flight.shot.special === 'heavy' });
+    // The other two appear together
+    else if (piece === 1) playSound('split', { volume });
+}
+
+/**
+ * The sound of an explosion.
+ * @param {Flight} flight
+ * @param {any} event
+ * @param {number} volume
+ */
+function playExplosion(flight, { kind }, volume) {
+    /** An impact this fast makes the longest rumble, in pixels per second. */
+    const FULL_SPEED = 900;
+    /** Between those of a cluster shot, which can land together, so that each is heard. In seconds. */
+    const CLUSTER_GAP = 0.08;
+
+    playSound(kind === 'base' ? 'hit' : 'ground', {
+        volume, size: Phaser.Math.Clamp(flight.shot.speed / FULL_SPEED, 0.3, 1), isHeavy: flight.shot.special === 'heavy', delay: flight.pieces.indexOf(flight) * CLUSTER_GAP
+    });
+}
+
+/**
+ * Have a shot whistle as it is about to land. It goes by real time, so slow motion doesn't stretch it:
+ * it sounds as if the missile flew at full speed. A cluster shot has one, as three so alike would clash.
+ * @param {Playback} playback
+ * @param {Flight} flight
+ * @param {number} clock
+ * @param {import('./replayPlan.js').Moment[]} moments
+ */
+function updateWhistle(playback, flight, clock, moments) {
+    /** Share of a change in volume made per 60fps frame. */
+    const VOLUME_LERP = 0.1;
+
+    const { shot, launchAt, duration, state, pieces } = flight;
+    const hits = shot.outcome === 'terrain' || shot.outcome === 'base';
+    if (state !== 'flying' || !hits || flight !== pieces[0] || launchAt + duration - clock > WHISTLE_SECONDS * 1000) return;
+    const secondsLeft = realTimeToLanding(flight, clock, playback.following, moments) / 1000;
+    const whistling = whistleState(shot.path, secondsLeft);
+    if (!whistling) return;
+    // The camera can move to it from far away, so the volume catches up rather than jumping
+    const volume = volumeOf(playback, flight);
+    flight.whistleVolume = Phaser.Math.Linear(flight.whistleVolume ?? volume, volume, scaleLerp(VOLUME_LERP));
+    whistle(flight, whistling, flight.whistleVolume);
 }
 
 /**
@@ -485,16 +560,20 @@ function finalPause(flights) {
  * Show what a shot did: bonuses won on the way, then its explosion, crater and hits. Bases that
  * fall need nothing here: they ride on the ground as it sinks (see landscape.js).
  * @param {Playback} playback
- * @param {any[]} effects - The events after the shot, up to the next shot
+ * @param {Flight} flight
+ * @param {any[]} effects - Which of the events that follow from it to show
  */
-function playEffects(playback, effects) {
+function playEffects(playback, flight, effects) {
     const scene = playback.scene;
+    const volume = volumeOf(playback, flight);
     for (const event of effects) {
         if (playback.applied.has(event)) continue;
         playback.applied.add(event);
         switch (event.type) {
             case 'explosion':
-                if (!playback.skipped) createExplosion(scene, event.x, event.y, event.radius, event.kind);
+                if (playback.skipped) break;
+                createExplosion(scene, event.x, event.y, event.radius, event.kind);
+                playExplosion(flight, event, volume);
                 break;
             case 'terrain':
                 moveGround(scene, event);
@@ -511,7 +590,7 @@ function playEffects(playback, effects) {
                 break;
             }
             case 'bonus':
-                showBonus(playback, event);
+                showBonus(playback, event, volume);
                 break;
             case 'eliminated': {
                 if (event.killerKey) showPoints(scene, event.killerKey, event.points);
@@ -521,6 +600,7 @@ function playEffects(playback, effects) {
                     base.setAlpha(DESTROYED_ALPHA);
                 } else {
                     scene.tweens.add({ targets: base, alpha: DESTROYED_ALPHA, duration: 400, delay: GROUND_MOVE_MS });
+                    playSound('destroyed', { volume, delay: GROUND_MOVE_MS / 1000 });
                 }
                 break;
             }
@@ -532,8 +612,12 @@ function playEffects(playback, effects) {
  * Pop a balloon and show what winning it did.
  * @param {Playback} playback
  * @param {any} event
+ * @param {number} volume
  */
-function showBonus({ scene, skipped }, event) {
+function showBonus({ scene, skipped }, event, volume) {
+    /** Leaves time for the balloon's own sound, in seconds. */
+    const DRAIN_SOUND_DELAY = 0.45;
+
     popBalloon(scene, event.balloonId, !skipped);
     if (event.kind === 'points' || event.kind === 'smallPoints') showPoints(scene, event.playerKey, event.amount);
     if (event.kind === 'health') changeHealth(scene, event.playerKey, event.amount);
@@ -541,8 +625,11 @@ function showBonus({ scene, skipped }, event) {
         changeHealth(scene, playerKey, -amount);
         if (!skipped) showDamageNumber(scene, playerKey, amount);
     }
+    if (skipped) return;
+    playSound(event.wasted ? 'pop' : 'balloon', { volume });
+    if (event.drained.length > 0) playSound('drain', { volume, delay: DRAIN_SOUND_DELAY });
     // Starting below the balloon, so that it doesn't rise behind the panels
-    if (!skipped) showBonusMessage(scene, event, { x: event.x, y: event.y + 45 });
+    showBonusMessage(scene, event, { x: event.x, y: event.y + 45 });
 }
 
 /**

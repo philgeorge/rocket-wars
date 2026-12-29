@@ -31,7 +31,7 @@ Also considered:
 
 - **The Game:** the aim, what happens in a round, scoring, staying alive and winning.
 - **Bonuses:** each balloon with its name and what it does.
-- **Controls:** aiming, firing or teleporting, and looking around. The wording follows the device: "Tap" or "Click", and keyboard controls only where they are useful.
+- **Controls:** aiming, firing or teleporting, looking around, and turning sound on or off. The wording follows the device: "Tap" or "Click", and keyboard controls only where they are useful.
 
 The wording is in `index.html`, and in `src/helpText.js` for anything that uses numbers from the rules.
 

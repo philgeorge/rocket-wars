@@ -2,7 +2,7 @@
 // Entry point for Rocket Wars game logic
 
 import { setupLandscape, updateLandscape } from './landscape.js';
-import { createEnvironmentPanel, createPlayerStatsPanel, createActionPanel, createAimReadout, launchUiScene, uiSceneConfig } from './ui/index.js';
+import { createEnvironmentPanel, createPlayerStatsPanel, createActionPanel, createAimReadout, createSoundButton, launchUiScene, uiSceneConfig } from './ui/index.js';
 import { createGameState } from './core/gameState.js';
 import { updateAiming } from './aiming.js';
 import { setUpTestMode, updateTestMode } from './testMode.js';
@@ -18,6 +18,7 @@ import { setupCameraAndInput, updateKeyboardCamera, setupWorldBounds } from './c
 import { logDeviceInfo } from './deviceDetection.js';
 import { info, error } from './logger.js';
 import { setFrameDelta } from './frameTime.js';
+import { isSoundOn, toggleSound } from './sound.js';
 
 // Game configuration and world dimensions will be set from form
 let gameConfig = null;
@@ -145,6 +146,8 @@ function startGame() {
             mode: Phaser.Scale.NONE,
             autoCenter: Phaser.Scale.CENTER_BOTH
         },
+        // Our own sounds don't use Phaser's (see sound.js)
+        audio: { noAudio: true },
         input: {
             touch: {
                 // Enable multi-touch gestures
@@ -234,6 +237,7 @@ function create() {
         const ui = this.ui;
         ui.environmentPanel = createEnvironmentPanel(ui, this.gameState);
         ui.playerStatsPanel = createPlayerStatsPanel(ui, this.gameState, playerData, ui.environmentPanel);
+        ui.soundButton = createSoundButton(ui, { isOn: isSoundOn, onToggle: toggleSound });
 
         ui.actionPanel = createActionPanel(ui, { onFire: () => pressFire(this), onTeleport: () => toggleTeleportMode(this) });
         ui.aimReadout = createAimReadout(ui);

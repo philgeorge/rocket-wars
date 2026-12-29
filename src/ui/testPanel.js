@@ -5,6 +5,7 @@
 import { BALLOON_COLOUR, drawBonusIcon } from '../bonusIcons.js';
 import { BONUS_KINDS } from '../core/bonusItems.js';
 import { addPanelButton, createPanel } from './panelFactory.js';
+import { soundButtonBottom } from './soundButton.js';
 import { keepPlaced, topPanelsBottom } from './uiScene.js';
 
 const BONUS_COLORS = { fill: BALLOON_COLOUR, stroke: 0x777777, text: '#000000' };
@@ -67,7 +68,7 @@ export function createTestPanel(scene, { onBonus, onPause }) {
 
     keepPlaced(scene, panel, screenWidth => {
         // Worked out here, as the top panels have just been placed too
-        panel.setPosition(Math.round((screenWidth - width) / 2), topPanelsBottom(scene) + MARGIN);
+        panel.setPosition(Math.round((screenWidth - width) / 2), Math.max(topPanelsBottom(scene), soundButtonBottom(scene)) + MARGIN);
     });
     panel.setVisible(false);
     return panel;

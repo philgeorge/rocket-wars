@@ -10,9 +10,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 ## Next up
 
-| Feature | Description |
-|---------|-------------|
-| [Sound effects](features/SoundEffects.md) | Optional sounds for the main moments of a round, made in code. Off until the player turns them on. |
+Nothing at the moment.
 
 ## Future
 
@@ -51,6 +49,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | Mobile support | Touch controls, compact panels and a camera that follows each shot. |
 | [Points scoring](features/Scoring.md) | Score for damage to others, more for long shots, plus bonuses for kills and for surviving. |
 | [Bonus items](features/BonusItems.md) | Balloons carrying crates drift across the sky. Fly a shot through one to win health, points, a heavy or cluster shot, two shots in one round, a free teleport that still lets you fire, health drained from opponents, or the leader teleported. |
+| [Sound effects](features/SoundEffects.md) | Optional sounds for the main moments of a round, made in code. Off until the player turns them on. |
 | Round recording | Every game saves its rounds, and test mode (`?test`) can replay them or copy one as text to investigate. |
 | Results table | Survivors first, then destroyed players, each ranked by points. |
 

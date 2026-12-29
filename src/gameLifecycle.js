@@ -4,6 +4,7 @@
 import { getRankedPlayers } from './core/gameState.js';
 import { info } from './logger.js';
 import { closePage, stopAskingFirst } from './pageHistory.js';
+import { playSound } from './sound.js';
 import { playResultsSequence } from './ui/index.js';
 
 /**
@@ -23,6 +24,7 @@ export function handleGameEnd(scene, reason, summaryMs) {
     const ranked = getRankedPlayers(scene.gameState, scene.playerData);
     const winner = ranked[0];
     ui.time.delayedCall(summaryMs, () => playResultsSequence(ui, scene.gameState, ranked, {
+        onSound: playSound,
         onFinished: () => {
             const winnerBase = scene.bases.find(base => base.team === `player${winner.number}`);
             if (winnerBase) scene.cameras.main.pan(winnerBase.x, winnerBase.y - 100, 2000, 'Power2');

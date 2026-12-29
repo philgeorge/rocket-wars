@@ -5,7 +5,7 @@
 // plays it back, and the next round starts. The rules are all in core/rounds.js.
 
 import {
-    actionsLeft, endRound, finishPlanning, lockInAction, lockInDueCpus, roundSummary, shouldStartResolution, startPlanningClock,
+    actionsLeft, endRound, finishPlanning, lockInAction, lockInDueCpus, planningTimeRemaining, roundSummary, shouldStartResolution, startPlanningClock,
     startRound, teleportLeaders
 } from './core/rounds.js';
 import { resolveAndRecord } from './core/roundRecord.js';
@@ -25,6 +25,8 @@ import { updateBalloonSprites } from './balloons.js';
 import { playOpeningSweep } from './openingSweep.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { BANNER_FADE_MS, showBanner } from './ui/banner.js';
+import { clockSound } from './clockSounds.js';
+import { playSound } from './sound.js';
 import { info, trace, warn } from './logger.js';
 
 /**
@@ -123,12 +125,25 @@ export function updateRoundFlow(scene) {
     if (lockedCpus.length > 0) updateGameUI(scene, gameState, { updateEnvironment: false });
 
     const reason = shouldStartResolution(gameState, now);
+    playClock(scene, reason === 'timeout');
     if (!reason) return;
     // Out of time: fire the human's aim if they set one, at the last possible moment
     if (reason === 'timeout' && scene.aim.isSet && !gameState.teleportMode) {
         fireAim(scene, gameState.planningStartTime + gameState.planningTimeLimit * 1000 - 1);
     }
     beginResolution(scene, reason);
+}
+
+/**
+ * The sound of the planning clock running low, then out.
+ * @param {Scene} scene
+ * @param {boolean} isOut
+ */
+function playClock(scene, isOut) {
+    const secondsLeft = planningTimeRemaining(scene.gameState, scene.time.now);
+    const sound = isOut ? 'timeUp' : canHumanAct(scene) ? clockSound(scene.secondsLeft ?? secondsLeft, secondsLeft) : null;
+    if (sound) playSound(sound);
+    scene.secondsLeft = secondsLeft;
 }
 
 /**
@@ -164,7 +179,7 @@ export function pressFire(scene) {
     const key = humanPlayerKey(gameState);
     if (scene.aim && scene.time.now - scene.aim.firedAt < DOUBLE_PRESS_MS) return;
     if (!canOnlyFinish(scene)) {
-        fireAim(scene);
+        if (fireAim(scene)) playSound('armed');
     } else if (finishPlanning(gameState, key, scene.time.now)) {
         info(`TLM DONE player=${key} t=${planningSeconds(scene)}`);
         updateGameUI(scene, gameState);
@@ -175,13 +190,14 @@ export function pressFire(scene) {
  * Fire the human's aim: lock in the shot. Nothing launches until the resolution.
  * @param {Scene} scene
  * @param {number} [now] - Clock time to lock it in at
+ * @returns {boolean} Whether it was locked in
  */
 function fireAim(scene, now = scene.time.now) {
     const gameState = scene.gameState;
     const base = humanBase(scene);
     if (!base || gameState.teleportMode || !lockInAction(gameState, base.team, { type: 'fire', ...base.aim }, now)) {
         warn('🚫 Shot not locked in: the human cannot act now');
-        return;
+        return false;
     }
     // Pressing the base goes back to this
     base.lastShot = { ...base.aim };
@@ -190,6 +206,7 @@ function fireAim(scene, now = scene.time.now) {
     scene.aim.firedAt = scene.time.now;
     logLockIn(scene, base.team);
     updateGameUI(scene, gameState);
+    return true;
 }
 
 /**
@@ -263,6 +280,8 @@ function lockInHumanTeleport(scene, slot) {
     }
     logLockIn(scene, key);
     markTeleport(scene, slot, isFree);
+    // A free one happens straight away, so it has the sound of teleporting instead
+    playSound(isFree ? 'teleport' : 'teleportArmed');
     if (isFree) {
         // An aim from the old base shouldn't fire from the new one unless they adjust it
         cancelAim(scene);
