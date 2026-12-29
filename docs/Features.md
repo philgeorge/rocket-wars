@@ -35,15 +35,15 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 |---------|-------------|
 | [Single player against CPUs](features/SinglePlayerVsCpu.md) | One human against up to five CPU players, with five difficulty levels. |
 | [Plan-then-resolve rounds](features/SinglePlayerVsCpu.md) | Everyone locks in an action at the same time, then the round plays out in order. |
-| [Smooth landscape](features/SmoothLandscape.md) | One smooth ground line that explosions dig round craters in, with turrets that always sit on the ground. |
+| [Smooth landscape](features/SmoothLandscape.md) | One smooth ground line that explosions dig round craters in, with bases that always sit on the ground. |
 | [Base selection](features/BaseSelection.md) | Place your base almost anywhere on the landscape. |
 | [Player setup](features/PlayerSetup.md) | Enter your name and choose your base before the game starts. |
-| [Turret teleport](features/TurretTeleport.md) | Move your base to a new spot instead of firing. |
+| [Teleport](features/TurretTeleport.md) | Move your base to a new spot instead of firing. |
 | [Keyboard controls and instructions](features/Accessibility.md) | Choose a base, aim and fire with the keyboard, with a Game Controls page to explain how. |
 | Opening sweep | Before round 1, the camera sweeps the landscape to show every base, with its player's name, and every balloon. |
 | Projectile flight | Rockets affected by gravity and wind, landing in the same place at any frame rate. |
 | Generated landscapes | Random flat stretches and mountains, with the world sized to how far a shot can reach. |
-| Damage and explosions | Direct hits do 15 to 35 damage and near misses 3 to 15, depending on accuracy, and turrets crack and lose chunks as it adds up. |
+| Damage and explosions | Direct hits do 15 to 35 damage and near misses 3 to 15, depending on accuracy, and bases crack and lose chunks as it adds up. |
 | [Aiming](features/Aiming.md) | Drag to set your aim, with the angle and power in large numbers near the top, adjust it as often as you like, then press FIRE. A dotted line shows where your last shot went. |
 | [Animated results](features/AnimatedResults.md) | At the end of the game the player panel moves to the centre and becomes the results, counting health into points and re-ordering the players. |
 | [Separate UI scene](features/UiScene.md) | The panels are drawn in their own Phaser scene, so camera effects don't affect them. |

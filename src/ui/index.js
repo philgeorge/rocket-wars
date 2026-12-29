@@ -1,7 +1,7 @@
 // index.js
 // Main UI module exports
 
-export { createBasePanel, addPanelText, positionPanel, setupPanelInputDismissal } from './panelFactory.js';
+export { createPanel, addPanelText, positionPanel, setupPanelInputDismissal } from './panelFactory.js';
 export { createEnvironmentPanel } from './environmentPanel.js';
 export { createPlayerStatsPanel } from './playerStatsPanel.js';
 export { playResultsSequence } from './resultsSequence.js';

@@ -5,7 +5,7 @@ import { createSeededRandom } from '../../src/core/random.js';
 
 const WORLD_HEIGHT = 800;
 const options = (overrides = {}) => ({
-    width: 1600, worldHeight: WORLD_HEIGHT, baseY: 700, numPoints: 40, numSections: 4,
+    width: 1600, worldHeight: WORLD_HEIGHT, groundY: 700, numPoints: 40, numSections: 4,
     random: createSeededRandom(123), ...overrides
 });
 

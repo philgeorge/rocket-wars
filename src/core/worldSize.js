@@ -7,7 +7,7 @@
 // Plain JavaScript with no Phaser or browser dependencies.
 
 import { flightConditions, simulateShot } from './trajectory.js';
-import { SLOT_WIDTH, TURRET_HEIGHT_ABOVE_GROUND } from './terrain.js';
+import { SLOT_WIDTH, BASE_HEIGHT_ABOVE_GROUND } from './terrain.js';
 
 /**
  * How far a full-power shot travels across flat ground with no wind, at the best angle.
@@ -16,8 +16,8 @@ import { SLOT_WIDTH, TURRET_HEIGHT_ABOVE_GROUND } from './terrain.js';
  */
 export function shotReach(gravitySetting) {
     const groundY = 1000;
-    const launchY = groundY - TURRET_HEIGHT_ABOVE_GROUND;
-    const world = { terrain: null, turrets: [], width: Infinity, height: groundY };
+    const launchY = groundY - BASE_HEIGHT_ABOVE_GROUND;
+    const world = { terrain: null, bases: [], width: Infinity, height: groundY };
     const conditions = flightConditions(gravitySetting, 0);
     let best = 0;
     for (let degrees = 15; degrees <= 75; degrees++) {

@@ -1,7 +1,7 @@
 // banner.js
 // A short message centred across the screen, such as the skip hint or a round summary.
 
-import { createBasePanel } from './panelFactory.js';
+import { createPanel } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
 
 /** How long a timed banner takes to fade out, in milliseconds. */
@@ -17,7 +17,7 @@ export const BANNER_FADE_MS = 400;
  * @returns {Phaser.GameObjects.Container}
  */
 export function showBanner(scene, message, position, durationMs = undefined) {
-    const panel = createBasePanel(scene);
+    const panel = createPanel(scene);
     const padding = 10;
     /** Font sizes to try, in rem, largest first. */
     const fontSizes = position === 'top' ? [1.1, 1, 0.9, 0.8] : [0.9, 0.8];

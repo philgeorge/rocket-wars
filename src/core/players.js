@@ -1,19 +1,19 @@
 // core/players.js
 // Player helpers shared by the round rules and the CPU players: player keys, who is human,
-// turret positions and what a projectile can hit. Plain JavaScript with no Phaser or browser
+// base positions and what a projectile can hit. Plain JavaScript with no Phaser or browser
 // dependencies.
 
-import { levelPad, turretPositionForSlot } from './terrain.js';
+import { levelPad, basePositionForSlot } from './terrain.js';
 
-/** Length of a turret's gun barrel, in pixels. Matches the drawing in turret.js. */
+/** Length of a base's gun barrel, in pixels. Matches the drawing in base.js. */
 export const GUN_BARREL_LENGTH = 25;
 
-/** How far above the turret's centre the barrel pivots, in pixels. Matches turret.js. */
+/** How far above the base's centre the barrel pivots, in pixels. Matches base.js. */
 export const GUN_PIVOT_OFFSET_Y = 5;
 
 /**
- * Where a player's turret stands.
- * @typedef {Object} TurretState
+ * Where a player's base stands.
+ * @typedef {Object} PlacedBase
  * @property {number} x - Centre
  * @property {number} y
  * @property {number} slot - Base slot it stands in (see terrain.js)
@@ -58,52 +58,52 @@ export function isCpuPlayer(gameState, playerKey) {
 }
 
 /**
- * Stand a player's turret in a slot (base placement or a teleport), levelling the ground there.
+ * Stand a player's base in a slot (at the start or a teleport), levelling the ground there.
  * @param {Record<string, any>} gameState
  * @param {string} playerKey
  * @param {import('./terrain.js').Terrain} terrain - Changed in place
  * @param {number} slot
- * @returns {TurretState}
+ * @returns {PlacedBase}
  */
-export function placeTurret(gameState, playerKey, terrain, slot) {
+export function placeBase(gameState, playerKey, terrain, slot) {
     levelPad(terrain, slot);
-    /** @type {TurretState} */
-    const turret = { ...turretPositionForSlot(terrain, slot), slot };
-    gameState[playerKey].turret = turret;
+    /** @type {PlacedBase} */
+    const base = { ...basePositionForSlot(terrain, slot), slot };
+    gameState[playerKey].base = base;
     gameState[playerKey].slot = slot;
-    return turret;
+    return base;
 }
 
 /**
- * Where a shot leaves a turret's gun, matching turret.getGunTipPosition().
- * @param {{x: number, y: number}} turret - Turret centre
+ * Where a shot leaves a base's gun, matching base.getGunTipPosition().
+ * @param {{x: number, y: number}} base - Base centre
  * @param {number} angle - Radians
  * @returns {{x: number, y: number}}
  */
-export function gunTipPosition(turret, angle) {
+export function gunTipPosition(base, angle) {
     return {
-        x: turret.x + Math.cos(angle) * GUN_BARREL_LENGTH,
-        y: turret.y - GUN_PIVOT_OFFSET_Y + Math.sin(angle) * GUN_BARREL_LENGTH
+        x: base.x + Math.cos(angle) * GUN_BARREL_LENGTH,
+        y: base.y - GUN_PIVOT_OFFSET_Y + Math.sin(angle) * GUN_BARREL_LENGTH
     };
 }
 
 /**
- * Everything a projectile can hit this round: the terrain and every turret still on the map.
- * Turrets destroyed earlier in the round stay until the round ends.
+ * Everything a projectile can hit this round: the terrain and every base still on the map.
+ * Bases destroyed earlier in the round stay until the round ends.
  * @param {Record<string, any>} gameState
  * @param {import('./terrain.js').Terrain} terrain
- * @returns {{ world: import('./trajectory.js').FlightWorld, turrets: TurretState[], keyOfTurret: Map<TurretState, string> }}
+ * @returns {{ world: import('./trajectory.js').FlightWorld, bases: PlacedBase[], keyOfBase: Map<PlacedBase, string> }}
  */
 export function roundWorld(gameState, terrain) {
-    const keyOfTurret = new Map();
+    const keyOfBase = new Map();
     for (const key of alivePlayerKeys(gameState)) {
-        const turret = gameState[key]?.turret;
-        if (turret) keyOfTurret.set(turret, key);
+        const base = gameState[key]?.base;
+        if (base) keyOfBase.set(base, key);
     }
-    const turrets = [...keyOfTurret.keys()];
+    const bases = [...keyOfBase.keys()];
     return {
-        world: { terrain, turrets, width: terrain.width, height: terrain.height },
-        turrets,
-        keyOfTurret
+        world: { terrain, bases, width: terrain.width, height: terrain.height },
+        bases,
+        keyOfBase
     };
 }

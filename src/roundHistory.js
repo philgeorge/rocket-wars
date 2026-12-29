@@ -7,6 +7,9 @@ import { info, warn } from './logger.js';
 
 const STORAGE_KEY = 'lastGame';
 
+/** The way games are saved. Raise it when saved rounds change, so older ones, which can't be played, are ignored. */
+const FORMAT = 2;
+
 /**
  * A saved round: what happened, with the size of the screen it was seen on, as the camera depends on that.
  * @typedef {import('./core/roundRecord.js').RoundRecord & { screen: { width: number, height: number } }} SavedRound
@@ -14,6 +17,7 @@ const STORAGE_KEY = 'lastGame';
 
 /**
  * @typedef {Object} SavedGame
+ * @property {number} format - See FORMAT
  * @property {string} version - The game version it was played on, as the rules may have changed since
  * @property {SavedRound[]} rounds
  */
@@ -27,7 +31,7 @@ export function saveRound(record, { width, height }) {
     try {
         const round = record.start.state.currentRound;
         const rounds = (loadLastGame()?.rounds ?? []).filter(saved => saved.start.state.currentRound < round);
-        const game = { version: GAME_VERSION, rounds: round === 1 ? [] : rounds };
+        const game = { format: FORMAT, version: GAME_VERSION, rounds: round === 1 ? [] : rounds };
         game.rounds.push({ ...record, screen: { width, height } });
         const text = JSON.stringify(game);
         localStorage.setItem(STORAGE_KEY, text);
@@ -39,13 +43,13 @@ export function saveRound(record, { width, height }) {
 }
 
 /**
- * The latest game's rounds, or null if there are none.
+ * The latest game's rounds, or null if there are none that can still be played.
  * @returns {SavedGame|null}
  */
 export function loadLastGame() {
     try {
         const game = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-        return Array.isArray(game?.rounds) && game.rounds.length > 0 ? game : null;
+        return game?.format === FORMAT && Array.isArray(game.rounds) && game.rounds.length > 0 ? game : null;
     } catch (error) {
         warn('Failed to load the last game:', error);
         return null;

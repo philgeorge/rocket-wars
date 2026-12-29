@@ -2,10 +2,10 @@
 // Damage rules for Rocket Wars: direct hits, blast (area of effect) damage, explosion sizes,
 // and applying damage to players. Plain JavaScript with no Phaser or browser dependencies.
 
-/** Distance from a turret's centre within which a projectile counts as a direct hit, in pixels. */
-export const TURRET_HIT_RADIUS = 25;
+/** Distance from a base's centre within which a projectile counts as a direct hit, in pixels. */
+export const BASE_HIT_RADIUS = 25;
 
-/** Direct hit damage range, from the edge of the turret to its centre. */
+/** Direct hit damage range, from the edge of the base to its centre. */
 export const DIRECT_HIT_MIN_DAMAGE = 15;
 export const DIRECT_HIT_MAX_DAMAGE = 35;
 
@@ -40,7 +40,7 @@ export function velocityFactor(speed) {
 
 /**
  * Explosion radius for an impact: faster projectiles make bigger explosions.
- * @param {'terrain'|'turret'} kind - What the projectile hit
+ * @param {'terrain'|'base'} kind - What the projectile hit
  * @param {number} speedFactor - Result of velocityFactor(), 0 to 1
  * @param {number} [strength=1] - More than 1 for a heavy shot
  * @returns {number}
@@ -49,7 +49,7 @@ export function explosionRadius(kind, speedFactor, strength = 1) {
     /** Explosion radius ranges in pixels, from a slow projectile to one at full speed. */
     const EXPLOSION_RADIUS = {
         terrain: { min: 75, max: 150 },
-        turret: { min: 90, max: 180 }
+        base: { min: 90, max: 180 }
     };
 
     const { min, max } = EXPLOSION_RADIUS[kind];
@@ -58,8 +58,8 @@ export function explosionRadius(kind, speedFactor, strength = 1) {
 
 /**
  * Radius of the crater an impact digs. It is smaller than the explosion looks, and smaller again
- * for a direct hit, where the turret takes most of the blast.
- * @param {'terrain'|'turret'} kind - What the projectile hit
+ * for a direct hit, where the base takes most of the blast.
+ * @param {'terrain'|'base'} kind - What the projectile hit
  * @param {number} speedFactor - Result of velocityFactor(), 0 to 1
  * @param {number} [strength=1] - More than 1 for a heavy shot
  * @returns {number}
@@ -71,57 +71,57 @@ export function craterRadius(kind, speedFactor, strength = 1) {
     const DIRECT_HIT_SHARE = 0.55;
 
     const radius = CRATER_SHARE * explosionRadius('terrain', speedFactor, strength);
-    return kind === 'turret' ? radius * DIRECT_HIT_SHARE : radius;
+    return kind === 'base' ? radius * DIRECT_HIT_SHARE : radius;
 }
 
 /**
- * Damage for a direct hit on a turret, going only by accuracy: a fast shot is easy from close by.
+ * Damage for a direct hit on a base, going only by accuracy: a fast shot is easy from close by.
  * The square root makes it fall off gently, so hits away from the centre still hurt.
- * @param {number} distance - How close the projectile's path passes to the turret's centre
+ * @param {number} distance - How close the projectile's path passes to the base's centre
  * @returns {number} Whole-number damage from DIRECT_HIT_MIN_DAMAGE to DIRECT_HIT_MAX_DAMAGE
  */
 export function directHitDamage(distance) {
-    const accuracy = Math.sqrt(Math.max(0, 1 - distance / TURRET_HIT_RADIUS));
+    const accuracy = Math.sqrt(Math.max(0, 1 - distance / BASE_HIT_RADIUS));
     return Math.round(DIRECT_HIT_MIN_DAMAGE + (DIRECT_HIT_MAX_DAMAGE - DIRECT_HIT_MIN_DAMAGE) * accuracy);
 }
 
 /**
- * Find the turret a projectile has hit directly, if any: the nearest one within TURRET_HIT_RADIUS.
+ * Find the base a projectile has hit directly, if any: the nearest one within BASE_HIT_RADIUS.
  * @template {{x:number, y:number}} T
  * @param {number} x - Projectile position
  * @param {number} y
- * @param {T[]} turrets
- * @returns {{turret: T, distance: number} | null}
+ * @param {T[]} bases
+ * @returns {{base: T, distance: number} | null}
  */
-export function findDirectHit(x, y, turrets) {
+export function findDirectHit(x, y, bases) {
     let best = null;
-    for (const turret of turrets) {
-        const distance = distanceBetween(x, y, turret.x, turret.y);
-        if (distance < TURRET_HIT_RADIUS && (!best || distance < best.distance)) {
-            best = { turret, distance };
+    for (const base of bases) {
+        const distance = distanceBetween(x, y, base.x, base.y);
+        if (distance < BASE_HIT_RADIUS && (!best || distance < best.distance)) {
+            best = { base, distance };
         }
     }
     return best;
 }
 
 /**
- * Blast damage for every turret within an explosion. Damage falls off in a straight line
+ * Blast damage for every base within an explosion. Damage falls off in a straight line
  * from BLAST_MAX_DAMAGE at the centre to BLAST_MIN_DAMAGE at the edge.
  * @template {{x:number, y:number}} T
  * @param {number} x - Explosion centre
  * @param {number} y
  * @param {number} radius - Explosion radius
- * @param {T[]} turrets
- * @returns {Array<{turret: T, damage: number, distance: number}>}
+ * @param {T[]} bases
+ * @returns {Array<{base: T, damage: number, distance: number}>}
  */
-export function blastDamage(x, y, radius, turrets) {
+export function blastDamage(x, y, radius, bases) {
     const affected = [];
-    for (const turret of turrets) {
-        const distance = distanceBetween(x, y, turret.x, turret.y);
+    for (const base of bases) {
+        const distance = distanceBetween(x, y, base.x, base.y);
         if (distance <= radius) {
             const closeness = 1 - distance / radius;
             const damage = Math.round(BLAST_MIN_DAMAGE + (BLAST_MAX_DAMAGE - BLAST_MIN_DAMAGE) * closeness);
-            affected.push({ turret, damage, distance });
+            affected.push({ base, damage, distance });
         }
     }
     return affected;
@@ -138,7 +138,7 @@ export function blastDamage(x, y, radius, turrets) {
  */
 export function applyDamage(gameState, playerKey, damage, attackerKey = null) {
     const victim = gameState[playerKey];
-    // Already destroyed (turrets stay on screen until the turn ends): don't count the death twice
+    // Already destroyed (bases stay on screen until the turn ends): don't count the death twice
     if (!victim || victim.health <= 0) {
         return;
     }

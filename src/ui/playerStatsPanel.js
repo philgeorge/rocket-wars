@@ -2,7 +2,7 @@
 // Player statistics panel: one row per player with their name on a health bar, and their points
 
 import { isLockedIn } from '../core/rounds.js';
-import { createBasePanel, positionPanel } from './panelFactory.js';
+import { createPanel, positionPanel } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
 import { getTeamColorHex } from '../constants.js';
 
@@ -29,7 +29,7 @@ export function createPlayerStatsPanel(scene, gameState, playerData = null, envi
     /** Space between the health bar and the points, in pixels. */
     const GAP = 8;
 
-    const panel = createBasePanel(scene);
+    const panel = createPanel(scene);
     const panelAny = /** @type {any} */ (panel);
 
     const numPlayers = gameState.numPlayers || 2;

@@ -22,7 +22,7 @@ declare global {
     twoShots: number; // How many rounds they can fire twice in
     freeTeleports: number; // How many teleports they have that leave them their shot
     slot?: number | null; // Base slot (null if eliminated or not placed)
-    turret: import('./src/core/players.js').TurretState | null; // Null if eliminated or not placed
+    base: import('./src/core/players.js').PlacedBase | null; // Null if eliminated or not placed
   }
   
   interface GameState {
@@ -86,11 +86,11 @@ declare global {
     barWidth: number;
   }
   
-  // Custom Turret interface extending Phaser Container
-  interface TurretContainer extends Phaser.GameObjects.Container {
-    // Turret component references
-    base: Phaser.GameObjects.Graphics;
-    turretBody: Phaser.GameObjects.Graphics;
+  // A player's base on screen (see src/base.js)
+  interface BaseSprite extends Phaser.GameObjects.Container {
+    // Its parts
+    hull: Phaser.GameObjects.Graphics;
+    gunMount: Phaser.GameObjects.Graphics;
     cracks: Phaser.GameObjects.Graphics;
     barrel: Phaser.GameObjects.Graphics;
     team: string;
@@ -99,7 +99,7 @@ declare global {
     aim: import('./src/core/aim.js').Aim;
     lastShot: import('./src/core/aim.js').Aim | null;
     
-    // Player data properties (added when turret is placed on base)
+    // Player data properties (added when the base is placed)
     playerName?: string;
     playerId?: string;
     playerData?: any;
@@ -154,7 +154,7 @@ declare global {
     playerData?: PlayerData[];
 
     // Game objects and landscape
-    turrets?: TurretContainer[];
+    bases?: BaseSprite[];
     aim?: import('./src/aiming.js').AimState; // The human's aiming this round
     terrain?: import('./src/core/terrain.js').Terrain; // The ground as shown on screen
     landscapeGraphics?: Phaser.GameObjects.Graphics;
@@ -176,7 +176,7 @@ declare global {
     lastShotFrom?: { x: number; y: number } | null;
 
     // Teleporting
-    teleportMarker?: TurretContainer | null; // Shows where the human will land
+    teleportMarker?: BaseSprite | null; // Shows where the human will land
     activeBaseSelectionCleanup?: (() => void) | null;
     enterTeleportMode?: () => boolean;
     exitTeleportMode?: () => boolean;

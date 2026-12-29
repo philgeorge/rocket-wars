@@ -284,7 +284,7 @@ export function replaySpeed(flight, clock) {
     if (!flight) return 1;
     const windows = flight.pickups.map(at => ({ at, ...PICKUP_SLOW }));
     for (const piece of flight.pieces) {
-        const isBigHit = piece.shot.outcome === 'turret' || piece.effects.some(event => event.type === 'eliminated');
+        const isBigHit = piece.shot.outcome === 'base' || piece.effects.some(event => event.type === 'eliminated');
         if (isBigHit) windows.push({ at: landsAt(piece), ...IMPACT_SLOW });
     }
     // How far the time is outside the nearest window

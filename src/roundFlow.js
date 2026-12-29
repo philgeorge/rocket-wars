@@ -13,13 +13,13 @@ import { saveRound } from './roundHistory.js';
 import { setSky } from './sky.js';
 import { getRankedPlayers, shouldGameEnd } from './core/gameState.js';
 import { alivePlayerKeys, humanPlayerKey, isCpuPlayer } from './core/players.js';
-import { copyTerrain, levelPad, turretPositionForSlot } from './core/terrain.js';
-import { createGunTurret } from './turret.js';
+import { copyTerrain, levelPad, basePositionForSlot } from './core/terrain.js';
+import { createBaseSprite } from './base.js';
 import { initializeTeleportBaseSelection } from './baseSelection.js';
 import { playLeaderTeleports, playResolution } from './resolutionPlayback.js';
 import { handleGameEnd } from './gameLifecycle.js';
 import { drawLandscape, setGround } from './landscape.js';
-import { canHumanAct, canOnlyFinish, humanTurret } from './humanPlayer.js';
+import { canHumanAct, canOnlyFinish, humanBase } from './humanPlayer.js';
 import { cancelAim, resetAim } from './aiming.js';
 import { updateBalloonSprites } from './balloons.js';
 import { playOpeningSweep } from './openingSweep.js';
@@ -48,14 +48,14 @@ function planningSeconds(scene) {
 }
 
 /**
- * Pan the camera to a turret.
+ * Pan the camera to a base.
  * @param {Scene} scene
- * @param {any} turret
+ * @param {any} base
  * @param {number} [durationMs]
  */
-function panCameraToTurret(scene, turret, durationMs = 1200) {
-    if (!turret) return;
-    scene.cameras.main.pan(turret.x, turret.y, durationMs, 'Power2');
+function panCameraToBase(scene, base, durationMs = 1200) {
+    if (!base) return;
+    scene.cameras.main.pan(base.x, base.y, durationMs, 'Power2');
 }
 
 /**
@@ -80,7 +80,7 @@ export async function startRounds(scene) {
 function beginPlanning(scene) {
     prepareRound(scene);
     showPlanning(scene);
-    panCameraToTurret(scene, humanTurret(scene));
+    panCameraToBase(scene, humanBase(scene));
 }
 
 /**
@@ -178,17 +178,17 @@ export function pressFire(scene) {
  */
 function fireAim(scene, now = scene.time.now) {
     const gameState = scene.gameState;
-    const turret = humanTurret(scene);
-    if (!turret || gameState.teleportMode || !lockInAction(gameState, turret.team, { type: 'fire', ...turret.aim }, now)) {
+    const base = humanBase(scene);
+    if (!base || gameState.teleportMode || !lockInAction(gameState, base.team, { type: 'fire', ...base.aim }, now)) {
         warn('🚫 Shot not locked in: the human cannot act now');
         return;
     }
-    // Pressing the turret goes back to this
-    turret.lastShot = { ...turret.aim };
+    // Pressing the base goes back to this
+    base.lastShot = { ...base.aim };
     // With another shot to fire, running out of time only fires it if they aim again
     cancelAim(scene);
     scene.aim.firedAt = scene.time.now;
-    logLockIn(scene, turret.team);
+    logLockIn(scene, base.team);
     updateGameUI(scene, gameState);
 }
 
@@ -266,7 +266,7 @@ function lockInHumanTeleport(scene, slot) {
     if (isFree) {
         // An aim from the old base shouldn't fire from the new one unless they adjust it
         cancelAim(scene);
-        panCameraToTurret(scene, humanTurret(scene), 500);
+        panCameraToBase(scene, humanBase(scene), 500);
     }
     updateGameUI(scene, gameState);
 }
@@ -283,15 +283,15 @@ export function markTeleport(scene, slot, isFree) {
     /** How faded the marker for where they will be, or were, is. */
     const TELEPORT_MARKER_ALPHA = 0.35;
 
-    const turret = humanTurret(scene);
-    const { x, y } = turretPositionForSlot(scene.terrain, slot);
-    const marked = isFree ? { x: turret.x, y: turret.y } : { x, y };
-    scene.teleportMarker = createGunTurret(scene, marked.x, marked.y, turret.team);
+    const base = humanBase(scene);
+    const { x, y } = basePositionForSlot(scene.terrain, slot);
+    const marked = isFree ? { x: base.x, y: base.y } : { x, y };
+    scene.teleportMarker = createBaseSprite(scene, marked.x, marked.y, base.team);
     scene.teleportMarker.setAlpha(TELEPORT_MARKER_ALPHA);
     scene.teleportMarker.disableInteractive();
     if (isFree) {
-        scene.teleportMarker.barrel.rotation = turret.barrel.rotation;
-        turret.setPosition(x, y);
+        scene.teleportMarker.barrel.rotation = base.barrel.rotation;
+        base.setPosition(x, y);
         levelPad(scene.terrain, slot);
         drawLandscape(scene);
     }
@@ -416,10 +416,10 @@ async function finishRound(scene, plannedTerrain, roundStart, events) {
     scene.shownRound = round;
     const removed = endRound(gameState);
     for (const key of removed) {
-        const index = scene.turrets.findIndex(turret => turret.team === key);
+        const index = scene.bases.findIndex(base => base.team === key);
         if (index !== -1) {
-            scene.turrets[index].destroy();
-            scene.turrets.splice(index, 1);
+            scene.bases[index].destroy();
+            scene.bases.splice(index, 1);
         }
     }
     info(`TLM ROUND_END r=${round} duration=${((scene.time.now - roundStart) / 1000).toFixed(1)}`);
@@ -449,7 +449,7 @@ async function finishRound(scene, plannedTerrain, roundStart, events) {
         await playLeaderTeleports(scene, teleports);
         setGround(scene, nextTerrain);
         // Back to the player's own base before the planning clock starts
-        panCameraToTurret(scene, humanTurret(scene), HOME_PAN_MS);
+        panCameraToBase(scene, humanBase(scene), HOME_PAN_MS);
         await new Promise(resolve => scene.time.delayedCall(HOME_PAN_MS, resolve));
     }
     if (!scene.gameEnded) beginPlanning(scene);

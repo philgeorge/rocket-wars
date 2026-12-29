@@ -8,13 +8,13 @@
 import { applyDamage, blastDamage, craterRadius, directHitDamage, explosionRadius, velocityFactor } from './damage.js';
 import { updateWind } from './gameState.js';
 import { finishFlight, flightConditions, launch } from './trajectory.js';
-import { digCrater, fallDamage, groundChange, groundYAt, isSlotFree, listFreeSlots, levelPad, turretPositionForSlot } from './terrain.js';
+import { digCrater, fallDamage, groundChange, groundYAt, isSlotFree, listFreeSlots, levelPad, basePositionForSlot } from './terrain.js';
 import { isLongShot, KILL_POINTS, longShotMultiplier } from './scoring.js';
 import { applyBonus, balloonsTouched, HEAVY_STRENGTH, updateBalloons } from './bonusItems.js';
 import { CLUSTER_STRENGTH, simulateCluster } from './cluster.js';
 import { chooseCpuAction, plannedLockInTime } from './cpu.js';
 import { pickOne } from './random.js';
-import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurret, playerKeyOf, roundWorld } from './players.js';
+import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeBase, playerKeyOf, roundWorld } from './players.js';
 
 /**
  * An action as chosen during planning, before it is locked in.
@@ -51,7 +51,7 @@ import { alivePlayerKeys, gunTipPosition, humanPlayerKey, isCpuPlayer, placeTurr
  *       special: import('./bonusItems.js').SpecialShot|null, splitStep: number, missedBalloons: Array<{balloonId: number, step: number}> }
  *   | { type: 'bonus', playerKey: string, balloonId: number, x: number, y: number,
  *       step: number } & import('./bonusItems.js').BonusResult
- *   | { type: 'explosion', playerKey: string, kind: 'terrain'|'turret', x: number, y: number, radius: number }
+ *   | { type: 'explosion', playerKey: string, kind: 'terrain'|'base', x: number, y: number, radius: number }
  *   | { type: 'terrain' } & import('./terrain.js').GroundChange
  *   | { type: 'damage', playerKey: string, attackerKey: string|null, cause: 'direct'|'blast'|'fall', amount: number, health: number,
  *       points: number, multiplier: number }
@@ -170,7 +170,7 @@ export function actionsLeft(gameState, playerKey) {
  */
 function plannedSlot(gameState, playerKey) {
     const move = gameState.lockedActions?.[playerKey]?.find(({ type }) => type === 'teleport');
-    return move?.slot ?? gameState[playerKey].turret?.slot;
+    return move?.slot ?? gameState[playerKey].base?.slot;
 }
 
 /**
@@ -283,7 +283,7 @@ export function shouldStartResolution(gameState, now) {
  * Players score points for damage to others, including from falls their shots cause (see
  * scoring.js).
  *
- * Changes gameState (health, points, kills, deaths, turret positions) and the terrain to how they
+ * Changes gameState (health, points, kills, deaths, base positions) and the terrain to how they
  * are after the round. Pass copies if the scene still needs the state from before the round
  * to play back the timeline. Destroyed players stay in playersAlive: endRound removes them.
  * @param {Record<string, any>} gameState
@@ -314,9 +314,9 @@ export function resolveRound(gameState, terrain) {
     const blocked = {};
     for (const { key, action } of actions) {
         if (action.type !== 'teleport') continue;
-        const turret = gameState[key].turret;
-        const occupied = playerOrder.filter(other => other !== key && gameState[other].turret).map(other => gameState[other].turret.slot);
-        if (!turret || !isSlotFree(terrain, action.slot, occupied)) {
+        const base = gameState[key].base;
+        const occupied = playerOrder.filter(other => other !== key && gameState[other].base).map(other => gameState[other].base.slot);
+        if (!base || !isSlotFree(terrain, action.slot, occupied)) {
             events.push({ type: 'teleport-blocked', playerKey: key, slot: action.slot });
             blocked[key] = action.slot;
             continue;
@@ -329,11 +329,11 @@ export function resolveRound(gameState, terrain) {
     const shots = actions.flatMap(({ key, action }) => (action.type === 'fire'
         ? [{ key, action, special: gameState[key].specialShots.shift() ?? null }] : []));
     for (const { key, action, special } of shots) {
-        const { turret } = gameState[key];
-        if (!turret) continue;
-        const { fromSlot = turret.slot } = action;
-        const hasLeft = fromSlot !== turret.slot && fromSlot !== blocked[key];
-        const shooter = hasLeft ? { ...turretPositionForSlot(terrain, fromSlot), slot: fromSlot } : turret;
+        const { base } = gameState[key];
+        if (!base) continue;
+        const { fromSlot = base.slot } = action;
+        const hasLeft = fromSlot !== base.slot && fromSlot !== blocked[key];
+        const shooter = hasLeft ? { ...basePositionForSlot(terrain, fromSlot), slot: fromSlot } : base;
         resolveShot(gameState, terrain, { key, action, shooter, special, events, eliminated, balloonsAtStart });
     }
 
@@ -345,7 +345,7 @@ export function resolveRound(gameState, terrain) {
  * missiles, each with its own shot event followed by its effects.
  * @param {Record<string, any>} gameState
  * @param {import('./terrain.js').Terrain} terrain
- * @param {{ key: string, action: Extract<LockedAction, {type: 'fire'}>, shooter: import('./players.js').TurretState,
+ * @param {{ key: string, action: Extract<LockedAction, {type: 'fire'}>, shooter: import('./players.js').PlacedBase,
  *   special: import('./bonusItems.js').SpecialShot|null, events: RoundEvent[], eliminated: Set<string>,
  *   balloonsAtStart: import('./bonusItems.js').Balloon[] }} round - shooter: where it is fired from;
  *   eliminated: players destroyed so far, added to here
@@ -394,12 +394,12 @@ function resolveShot(gameState, terrain, { key, action, shooter, special, events
         missile.events.unshift({
             type: 'shot', playerKey: key, angle: action.angle, power: action.power, x: path[0].x, y: path[0].y,
             outcome: outcome.type, endX: outcome.x, endY: outcome.y, speed: outcome.speed, duration: outcome.time,
-            hitPlayerKey: outcome.type === 'turret' ? roundWorld(gameState, terrain).keyOfTurret.get(outcome.turret) ?? null : null, path, special, splitStep,
+            hitPlayerKey: outcome.type === 'base' ? roundWorld(gameState, terrain).keyOfBase.get(outcome.base) ?? null : null, path, special, splitStep,
             missedBalloons: missile.touched.filter(({ balloon }) => !wonHere.has(balloon) && !gameState.balloons.includes(balloon))
                 .map(({ balloon, step }) => ({ balloonId: balloon.id, step }))
         });
         landed.push(missile);
-        if (outcome.type === 'terrain' || outcome.type === 'turret') {
+        if (outcome.type === 'terrain' || outcome.type === 'base') {
             resolveImpact(gameState, terrain, {
                 key, slot: shooter.slot, outcome, strength, events: missile.events, eliminated
             });
@@ -422,8 +422,8 @@ function resolveShot(gameState, terrain, { key, action, shooter, special, events
  *   key and slot: the shooter, and the base they fired from
  */
 function resolveImpact(gameState, terrain, { key, slot, outcome, strength, events, eliminated }) {
-    const kind = /** @type {'terrain'|'turret'} */ (outcome.type);
-    const { turrets, keyOfTurret } = roundWorld(gameState, terrain);
+    const kind = /** @type {'terrain'|'base'} */ (outcome.type);
+    const { bases, keyOfBase } = roundWorld(gameState, terrain);
     const radius = explosionRadius(kind, velocityFactor(outcome.speed), strength);
     events.push({ type: 'explosion', playerKey: key, kind, x: outcome.x, y: outcome.y, radius });
 
@@ -436,38 +436,38 @@ function resolveImpact(gameState, terrain, { key, slot, outcome, strength, event
         // The bigger crater already makes falls longer, so they aren't multiplied
         applyDamage(gameState, victimKey, cause === 'fall' ? amount : Math.round(amount * strength), key);
         const done = before - victim.health;
-        const multiplier = longShotMultiplier(Math.abs(victim.turret.slot - slot));
+        const multiplier = longShotMultiplier(Math.abs(victim.base.slot - slot));
         const points = victimKey === key ? 0 : Math.round(done * multiplier);
         gameState[key].points += points;
         events.push({ type: 'damage', playerKey: victimKey, attackerKey: key, cause, amount: done, health: victim.health, points, multiplier });
         if (victim.health <= 0) fatalBy[victimKey] = victimKey === key ? null : key;
     };
 
-    if (kind === 'turret') {
-        hurt(keyOfTurret.get(outcome.turret), directHitDamage(outcome.distance ?? 0), 'direct');
+    if (kind === 'base') {
+        hurt(keyOfBase.get(outcome.base), directHitDamage(outcome.distance ?? 0), 'direct');
     }
-    const others = turrets.filter(t => t !== outcome.turret);
-    for (const { turret, damage } of blastDamage(outcome.x, outcome.y, radius, others)) {
-        hurt(keyOfTurret.get(turret), damage, 'blast');
+    const others = bases.filter(t => t !== outcome.base);
+    for (const { base, damage } of blastDamage(outcome.x, outcome.y, radius, others)) {
+        hurt(keyOfBase.get(base), damage, 'blast');
     }
 
     // Dig the crater. A direct hit lands above the ground, so its crater goes in the ground below
     const before = [...terrain.heights];
-    const craterY = kind === 'turret' ? groundYAt(terrain, outcome.x) : outcome.y;
+    const craterY = kind === 'base' ? groundYAt(terrain, outcome.x) : outcome.y;
     digCrater(terrain, outcome.x, craterY, craterRadius(kind, velocityFactor(outcome.speed), strength));
-    // Pads the crater reached settle level again, and their turrets drop with them
-    for (const turret of turrets) levelPad(terrain, turret.slot);
+    // Pads the crater reached settle level again, and their bases drop with them
+    for (const base of bases) levelPad(terrain, base.slot);
     const ground = groundChange(before, terrain.heights);
     if (ground) events.push({ type: 'terrain', ...ground });
 
-    for (const turret of turrets) {
-        const victimKey = keyOfTurret.get(turret);
-        const { y } = turretPositionForSlot(terrain, turret.slot);
-        if (y === turret.y) continue;
-        // A turret hit directly has already taken its damage: it drops without any more
-        const damage = turret === outcome.turret ? 0 : fallDamage(y - turret.y);
-        events.push({ type: 'fall', playerKey: victimKey, fromY: turret.y, toY: y });
-        turret.y = y;
+    for (const base of bases) {
+        const victimKey = keyOfBase.get(base);
+        const { y } = basePositionForSlot(terrain, base.slot);
+        if (y === base.y) continue;
+        // A base hit directly has already taken its damage: it drops without any more
+        const damage = base === outcome.base ? 0 : fallDamage(y - base.y);
+        events.push({ type: 'fall', playerKey: victimKey, fromY: base.y, toY: y });
+        base.y = y;
         if (damage > 0) hurt(victimKey, damage, 'fall');
     }
 
@@ -501,8 +501,8 @@ export function teleportLeaders(gameState, terrain, random = Math.random) {
         const most = Math.max(...others.map(key => gameState[key].points));
         const playerKey = pickOne(others.filter(key => gameState[key].points === most), random);
         if (playerKey === undefined) continue;
-        const from = gameState[playerKey].turret.slot;
-        const free = listFreeSlots(terrain, alivePlayerKeys(gameState).map(key => gameState[key].turret.slot));
+        const from = gameState[playerKey].base.slot;
+        const free = listFreeSlots(terrain, alivePlayerKeys(gameState).map(key => gameState[key].base.slot));
         const slot = pickOne(free.filter(other => Math.abs(other - from) >= MIN_SLOTS), random);
         if (slot === undefined) continue;
         // A CPU has to find its range again from a new base
@@ -522,9 +522,9 @@ export function teleportLeaders(gameState, terrain, random = Math.random) {
  * @returns {Extract<RoundEvent, {type: 'teleport'}>}
  */
 function teleport(gameState, terrain, playerKey, slot, causedBy) {
-    const { x: fromX, y: fromY } = gameState[playerKey].turret;
+    const { x: fromX, y: fromY } = gameState[playerKey].base;
     const before = [...terrain.heights];
-    const { x: toX, y: toY } = placeTurret(gameState, playerKey, terrain, slot);
+    const { x: toX, y: toY } = placeBase(gameState, playerKey, terrain, slot);
     return { type: 'teleport', playerKey, slot, fromX, fromY, toX, toY, ground: groundChange(before, terrain.heights), causedBy };
 }
 
@@ -538,7 +538,7 @@ export function endRound(gameState) {
     const removed = alivePlayerKeys(gameState).filter(key => !(gameState[key].health > 0));
     gameState.playersAlive = gameState.playersAlive.filter(num => gameState[playerKeyOf(num)].health > 0);
     for (const key of removed) {
-        gameState[key].turret = null;
+        gameState[key].base = null;
         gameState[key].slot = null;
     }
     gameState.lockedActions = {};

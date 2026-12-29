@@ -8,14 +8,14 @@
  * @param {Object} options
  * @param {number} options.width - World width in pixels
  * @param {number} options.worldHeight - World height in pixels
- * @param {number} options.baseY - Typical surface height of the flat sections (y grows downwards)
+ * @param {number} options.groundY - Typical surface height of the flat sections (y grows downwards)
  * @param {number} options.numPoints - Number of points to generate
  * @param {number} [options.numSections=5] - Flat and mountain sections in total
  * @param {import('./random.js').RandomSource} [options.random=Math.random] - Pass a seeded source
  *   to get the same landscape every time
  * @returns {Array<{x: number, y: number}>} Surface points from left to right
  */
-export function generateLandscapePoints({ width, worldHeight, baseY, numPoints, numSections = 5, random = Math.random }) {
+export function generateLandscapePoints({ width, worldHeight, groundY, numPoints, numSections = 5, random = Math.random }) {
     /** Largest height step allowed between neighbouring points before they are smoothed, in pixels. */
     const MAX_HEIGHT_STEP = 25;
 
@@ -44,10 +44,10 @@ export function generateLandscapePoints({ width, worldHeight, baseY, numPoints, 
         let y;
 
         if (sectionIndex % 2 === 0) {
-            y = baseY + Math.floor(random() * 40 - 20); // ±20px variation
+            y = groundY + Math.floor(random() * 40 - 20); // ±20px variation
         } else {
             const mountain = mountains[sectionIndex];
-            const mountainDepth = baseY - (worldHeight - mountain.height);
+            const mountainDepth = groundY - (worldHeight - mountain.height);
             // Stretch one side and squash the other so the peak sits at peakAt
             const t = sectionProgress < mountain.peakAt
                 ? 0.5 * sectionProgress / mountain.peakAt
@@ -56,7 +56,7 @@ export function generateLandscapePoints({ width, worldHeight, baseY, numPoints, 
             // A ripple along the slopes (gone at the foot and the peak), then rough noise on top
             const ripple = mountain.ripple * Math.sin(Math.PI * 2 * t) ** 2 * Math.sin(mountain.rippleWaves * Math.PI * t + mountain.ripplePhase);
             const roughness = rise * (random() * 0.12 - 0.06); // Up to ±6% of the height, most near the top
-            y = baseY - mountainDepth * Math.min(1, rise + ripple + roughness) + Math.floor(random() * 20 - 10); // ±10px noise
+            y = groundY - mountainDepth * Math.min(1, rise + ripple + roughness) + Math.floor(random() * 20 - 10); // ±10px noise
         }
 
         points.push({ x, y });

@@ -19,6 +19,7 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 - Make gameplay frame-rate independent: scale per-frame changes with `src/frameTime.js` rather than assuming 60fps.
 - Log through `src/logger.js` (`trace`, `info`, `warn`, `error`), not `console`.
 - Type the game scene as `Scene` and the UI scene as `UiScene`, both defined in `types.d.ts`. When you add a field to either, add it there too.
+- Say **base** for a player's base, in code and on screen. A **slot** is a position on the ground, whether or not a base is in it. Don't use "base" for anything else, such as a starting value or a shared parent: `createPanel`, not `createBasePanel`. Older design documents call a base a turret.
 - Style: 4-space indentation, JSDoc types on exported functions, plain functions rather than classes where practical. Reuse or extend existing helpers rather than duplicating them: search first.
 
 ## Gotchas
@@ -36,7 +37,7 @@ Node 24 is installed with fnm. If `node` or `npm` isn't found in a non-interacti
 ## Direction
 
 - Rounds are plan-then-resolve: everyone locks in an action at the same time, then the actions play out in order. The rules are in `src/core/rounds.js`; the scene side is `src/roundFlow.js` (planning) and `src/resolutionPlayback.js` (playback, with its timing and camera choices in `src/replayPlan.js`, which has no Phaser so it can be tested). See [docs/features/SinglePlayerVsCpu.md](docs/features/SinglePlayerVsCpu.md); its last step, play-testing and tuning, is still to do.
-- The ground is one list of heights in `src/core/terrain.js`, used by collisions, craters, turrets and drawing alike (`src/landscape.js` draws it). Don't add smoothing or offsets when drawing, or what players see stops matching what shots hit. See [docs/features/SmoothLandscape.md](docs/features/SmoothLandscape.md).
+- The ground is one list of heights in `src/core/terrain.js`, used by collisions, craters, bases and drawing alike (`src/landscape.js` draws it). Don't add smoothing or offsets when drawing, or what players see stops matching what shots hit. See [docs/features/SmoothLandscape.md](docs/features/SmoothLandscape.md).
 - Projectiles fly with `src/core/trajectory.js`, in fixed steps, so a shot lands in the same place at any frame rate and can be simulated in advance (CPU aiming, resolution playback, a future server). Arcade physics is only used for the world bounds. Don't move flight back into Phaser, and treat changes to the flight constants as gameplay changes.
 - Long term the game needs a server, so GitHub Pages hosting is temporary.
 - The panels are in their own Phaser scene, `scene.ui`, so the camera doesn't affect them. Create anything fixed to the screen there rather than with `setScrollFactor(0)`, and have panels call back to the game through functions they are given. See [docs/features/UiScene.md](docs/features/UiScene.md).

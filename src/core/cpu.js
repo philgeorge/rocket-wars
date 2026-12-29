@@ -9,7 +9,7 @@ import { distanceBetween } from './damage.js';
 import { pickOne } from './random.js';
 import { alivePlayerKeys, gunTipPosition, roundWorld } from './players.js';
 import { flightConditions, simulateShot } from './trajectory.js';
-import { listFreeSlots, slotAtX, slotGroundY, TURRET_HEIGHT_ABOVE_GROUND } from './terrain.js';
+import { listFreeSlots, slotAtX, slotGroundY, BASE_HEIGHT_ABOVE_GROUND } from './terrain.js';
 
 /** @typedef {1 | 2 | 3 | 4 | 5} Level */
 
@@ -223,13 +223,13 @@ export function targetWeights(gameState, cpuKey) {
     /** Starting target weights, shared among the choices that apply. */
     const TARGET_WEIGHTS = { lastTarget: 0.50, nearest: 0.25, weakest: 0.15, other: 0.10 };
 
-    const self = gameState[cpuKey].turret;
+    const self = gameState[cpuKey].base;
     const opponents = alivePlayerKeys(gameState).filter(key => key !== cpuKey && gameState[key].health > 0);
     if (opponents.length === 0) return {};
 
     const distance = key => {
-        const turret = gameState[key].turret;
-        return self && turret ? distanceBetween(self.x, self.y, turret.x, turret.y) : Infinity;
+        const base = gameState[key].base;
+        return self && base ? distanceBetween(self.x, self.y, base.x, base.y) : Infinity;
     };
     const nearest = opponents.reduce((best, key) => (distance(key) < distance(best) ? key : best));
     // Only a single opponent with the lowest health counts as the weakest
@@ -271,8 +271,8 @@ export function findIdealShot(gameState, cpuKey, targetKey, terrain) {
     const MIN_STEEP = 20;
     const MAX_STEEP = 80;
 
-    const self = gameState[cpuKey].turret;
-    const target = gameState[targetKey].turret;
+    const self = gameState[cpuKey].base;
+    const target = gameState[targetKey].base;
     const { world } = roundWorld(gameState, terrain);
     const conditions = flightConditions(gameState.gravity, gameState.wind.current);
 
@@ -282,7 +282,7 @@ export function findIdealShot(gameState, cpuKey, targetKey, terrain) {
 
         const angle = angleDeg * DEG;
         const outcome = simulateShot({ ...gunTipPosition(self, angle), angle, power }, conditions, world);
-        const miss = outcome.type === 'turret' && outcome.turret === target
+        const miss = outcome.type === 'base' && outcome.base === target
             ? 0
             : distanceBetween(outcome.x, outcome.y, target.x, target.y);
         const tooClose = distanceBetween(outcome.x, outcome.y, self.x, self.y) < SELF_SAFE_DISTANCE;
@@ -364,7 +364,7 @@ export function misjudgeHills(terrain, from, to, hillError) {
     const heights = terrain.heights.map((y, i) => {
         const x = i * terrain.spacing;
         if (x <= left || x >= right) return y;
-        const lineY = TURRET_HEIGHT_ABOVE_GROUND + from.y + (to.y - from.y) * (x - from.x) / (to.x - from.x);
+        const lineY = BASE_HEIGHT_ABOVE_GROUND + from.y + (to.y - from.y) * (x - from.x) / (to.x - from.x);
         return y < lineY ? lineY - (lineY - y) * (1 + hillError) : y;
     });
     return { ...terrain, heights };
@@ -385,7 +385,7 @@ export function chooseShot(gameState, cpuKey, targetKey, terrain, random = Math.
     /** Closest to the edge of the world a CPU aims, in pixels. */
     const EDGE = 20;
 
-    const target = gameState[targetKey].turret;
+    const target = gameState[targetKey].base;
     const aimError = updateAimError(gameState, cpuKey, targetKey, random);
     const isInside = (/** @type {number} */ x) => x >= EDGE && x <= terrain.width - EDGE;
     // Near the edge of the world, miss on the side that has room
@@ -393,11 +393,11 @@ export function chooseShot(gameState, cpuKey, targetKey, terrain, random = Math.
     const aimX = target.x + aimError.miss + spread(random, skillOf(gameState, cpuKey).wobble);
     const x = Math.max(EDGE, Math.min(terrain.width - EDGE, aimX));
     const slot = slotAtX(terrain, x);
-    const spot = { x, y: slotGroundY(terrain, slot) - TURRET_HEIGHT_ABOVE_GROUND, slot };
+    const spot = { x, y: slotGroundY(terrain, slot) - BASE_HEIGHT_ABOVE_GROUND, slot };
 
     // Plan as if the target were at the spot, over the hills as the CPU sees them
-    const imagined = { ...gameState, [targetKey]: { ...gameState[targetKey], turret: spot } };
-    const seen = misjudgeHills(terrain, gameState[cpuKey].turret, spot, aimError.hills);
+    const imagined = { ...gameState, [targetKey]: { ...gameState[targetKey], base: spot } };
+    const seen = misjudgeHills(terrain, gameState[cpuKey].base, spot, aimError.hills);
     const { angle, power } = findIdealShot(imagined, cpuKey, targetKey, seen);
     return { angle, power, spot };
 }
@@ -411,9 +411,9 @@ export function chooseShot(gameState, cpuKey, targetKey, terrain, random = Math.
  * @returns {{ type: 'fire', angle: number, power: number, targetKey: string } | null} Null if there is nobody to shoot at
  */
 export function chooseCpuAction(gameState, cpuKey, terrain, random = Math.random) {
-    if (!gameState[cpuKey]?.turret) return null;
+    if (!gameState[cpuKey]?.base) return null;
     const targetKey = chooseTarget(gameState, cpuKey, random);
-    if (!targetKey || !gameState[targetKey].turret) return null;
+    if (!targetKey || !gameState[targetKey].base) return null;
     const { angle, power } = chooseShot(gameState, cpuKey, targetKey, terrain, random);
     return { type: 'fire', angle, power, targetKey };
 }

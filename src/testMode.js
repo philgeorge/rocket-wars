@@ -60,7 +60,7 @@ function giveBonus(scene, kind) {
     if (!canHumanAct(scene)) return;
     const result = applyBonus(gameState, key, kind);
     info(`TLM TEST_BONUS player=${key} kind=${result.kind} amount=${result.amount}`);
-    for (const turret of scene.turrets) turret.updateHealthDisplay(gameState[turret.team].health);
+    for (const base of scene.bases) base.updateHealthDisplay(gameState[base.team].health);
     updateGameUI(scene, gameState);
     const { centerX: x, centerY: y } = scene.cameras.main.worldView;
     showBonusMessage(scene, result, { x, y });

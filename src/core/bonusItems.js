@@ -140,7 +140,7 @@ function balloonPosition(gameState, terrain, gone, random) {
     const GONE_DISTANCE = 300;
     const TRIES = 50;
 
-    const bases = alivePlayerKeys(gameState).map(key => gameState[key].turret?.x).filter(x => x !== undefined);
+    const bases = alivePlayerKeys(gameState).map(key => gameState[key].base?.x).filter(x => x !== undefined);
     const left = bases.length > 0 ? Math.min(...bases) : 0;
     const right = bases.length > 0 ? Math.max(...bases) : terrain.width;
     const lowest = Math.max(Math.min(...terrain.heights) - PEAK_CLEARANCE, ALWAYS_ALLOWED_Y);

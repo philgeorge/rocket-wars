@@ -14,7 +14,7 @@ The panels used to be in the game scene with `setScrollFactor(0)`. That stopped 
 - **Game to UI:** the game scene calls the functions in `src/ui/` with `scene.ui`, such as `showBanner(scene.ui, ...)`. `updateGameUI(scene, ...)` is the one place that takes the game scene, works out what the panels need, and passes it on.
 - **UI to game:** panels never reach into the game scene. They call a function they were given when created, such as the teleport button's `onTeleport`. The original plan used named events both ways, but plain function calls are easier to follow and can be type checked.
 - **Placing panels:** `keepPlaced(ui, panel, position)` puts a panel in its place and does so again whenever the window changes size.
-- Turrets, the aiming line, projectiles, damage numbers and the teleport marker stay in the game scene.
+- Bases, the aiming line, projectiles, damage numbers and the teleport marker stay in the game scene.
 
 ## Input
 

@@ -26,7 +26,7 @@ const SHOOTER_PAN_MS = 500;
 /** How far the camera zooms out in the middle of a flight. */
 export const REPLAY_ZOOM = 0.6;
 
-/** How faded a destroyed turret is until the round ends. */
+/** How faded a destroyed base is until the round ends. */
 const DESTROYED_ALPHA = 0.35;
 
 /** Colour of text about harm to somebody. */
@@ -95,21 +95,21 @@ function skip(playback) {
 
     // Fades already under way jump to where they end
     for (const event of playback.applied) {
-        const turret = turretOf(playback.scene, event.playerKey);
-        if (!turret || event.type !== 'eliminated') continue;
-        playback.scene.tweens.killTweensOf(turret);
-        turret.setAlpha(DESTROYED_ALPHA);
+        const base = baseOf(playback.scene, event.playerKey);
+        if (!base || event.type !== 'eliminated') continue;
+        playback.scene.tweens.killTweensOf(base);
+        base.setAlpha(DESTROYED_ALPHA);
     }
 }
 
 /**
- * A player's turret in the scene.
+ * A player's base in the scene.
  * @param {Scene} scene
  * @param {string} playerKey
  * @returns {any}
  */
-function turretOf(scene, playerKey) {
-    return scene.turrets?.find(turret => turret.team === playerKey) ?? null;
+function baseOf(scene, playerKey) {
+    return scene.bases?.find(base => base.team === playerKey) ?? null;
 }
 
 /**
@@ -161,10 +161,10 @@ export async function playResolution(scene, events) {
         hint.destroy();
         // Leave the human's shots on screen while they plan the next one, if they were from the base
         // they have now. Without a new shot the last ones stay, unless their base has moved.
-        const turret = turretOf(scene, humanKey);
-        const fromHere = humanShots.filter(shot => isFiredFrom(turret, shot));
-        if (fromHere.length > 0) showLastShotPaths(scene, fromHere, turret);
-        else clearLastShotPathIfMoved(scene, turret);
+        const base = baseOf(scene, humanKey);
+        const fromHere = humanShots.filter(shot => isFiredFrom(base, shot));
+        if (fromHere.length > 0) showLastShotPaths(scene, fromHere, base);
+        else clearLastShotPathIfMoved(scene, base);
     }
 }
 
@@ -188,21 +188,21 @@ export async function playLeaderTeleports(scene, teleports) {
         floatTextOver(scene, event.playerKey, message, HARM, 45, LOOK_MS);
         await wait(playback, LOOK_MS);
     }
-    clearLastShotPathIfMoved(scene, turretOf(scene, humanPlayerKey(scene.gameState)));
+    clearLastShotPathIfMoved(scene, baseOf(scene, humanPlayerKey(scene.gameState)));
 }
 
 /**
- * Whether a shot leaves from a turret, or the marker for one, going by where the end of its gun would be.
- * @param {any} turret
+ * Whether a shot leaves from a base, or the marker for one, going by where the end of its gun would be.
+ * @param {any} base
  * @param {any} shot
  * @returns {boolean}
  */
-function isFiredFrom(turret, shot) {
-    return !!turret && Math.abs(shot.x - Math.cos(shot.angle) * GUN_BARREL_LENGTH - turret.x) < SLOT_WIDTH / 2;
+function isFiredFrom(base, shot) {
+    return !!base && Math.abs(shot.x - Math.cos(shot.angle) * GUN_BARREL_LENGTH - base.x) < SLOT_WIDTH / 2;
 }
 
 /**
- * A teleport: the turret fades out and reappears at its new base. A free one was shown as the player
+ * A teleport: the base fades out and reappears in its new place. A free one was shown as the player
  * chose it, so there is nothing more to see.
  * @param {Playback} playback
  * @param {any} event
@@ -214,49 +214,49 @@ async function playTeleport(playback, event, keepMarker = false) {
         scene.teleportMarker.destroy();
         scene.teleportMarker = null;
     }
-    const turret = turretOf(scene, event.playerKey);
-    if (turret?.x === event.toX) {
+    const base = baseOf(scene, event.playerKey);
+    if (base?.x === event.toX) {
         if (event.ground) moveGround(scene, event.ground);
         return;
     }
-    if (!turret || event.type === 'teleport-blocked') {
+    if (!base || event.type === 'teleport-blocked') {
         trace(`🚫 ${event.playerKey}'s teleport to slot ${event.slot} was blocked`);
         // A free one had already been shown
-        const { x, y } = scene.gameState[event.playerKey].turret;
-        turret?.setPosition(x, y);
+        const { x, y } = scene.gameState[event.playerKey].base;
+        base?.setPosition(x, y);
         return;
     }
     if (!playback.skipped) {
         scene.cameras.main.pan(event.fromX, event.fromY, SHOOTER_PAN_MS, 'Power2');
         await wait(playback, SHOOTER_PAN_MS);
-        await fade(playback, turret, 0);
+        await fade(playback, base, 0);
     }
     if (event.ground) moveGround(scene, event.ground);
-    turret.setPosition(event.toX, event.toY);
+    base.setPosition(event.toX, event.toY);
     if (!playback.skipped) {
         scene.cameras.main.pan(event.toX, event.toY, SHOOTER_PAN_MS, 'Power2');
         await wait(playback, SHOOTER_PAN_MS);
     }
-    await fade(playback, turret, 1);
+    await fade(playback, base, 1);
 }
 
 /**
- * Fade a turret to an alpha, or set it straight away when skipped.
+ * Fade a base to an alpha, or set it straight away when skipped.
  * @param {Playback} playback
- * @param {any} turret
+ * @param {any} base
  * @param {number} alpha
  * @returns {Promise<void>}
  */
-function fade(playback, turret, alpha) {
+function fade(playback, base, alpha) {
     /** Teleport: fade out, move, fade in. */
     const TELEPORT_FADE_MS = 300;
 
     if (playback.skipped) {
-        turret.setAlpha(alpha);
+        base.setAlpha(alpha);
         return Promise.resolve();
     }
     return new Promise(resolve => playback.scene.tweens.add({
-        targets: turret, alpha, duration: TELEPORT_FADE_MS, onComplete: () => resolve()
+        targets: base, alpha, duration: TELEPORT_FADE_MS, onComplete: () => resolve()
     }));
 }
 
@@ -336,7 +336,7 @@ async function playShots(playback, shots) {
             const wasOn = followed;
             followed = chooseFollowed(flights, moments, clock, followed);
             if (followed.flight !== wasOn.flight || !!followed.moment?.isOnBase !== !!wasOn.moment?.isOnBase) logCamera(followed, clock);
-            const focus = followed.moment?.isOnBase ? turretOf(scene, humanKey) ?? cameraFocus(flights, followed.flight) : cameraFocus(flights, followed.flight);
+            const focus = followed.moment?.isOnBase ? baseOf(scene, humanKey) ?? cameraFocus(flights, followed.flight) : cameraFocus(flights, followed.flight);
             const targetZoom = followed.moment ? ZOOM_PICKUP
                 : followed.flight?.state === 'flying'
                     ? ZOOM_NEAR - (ZOOM_NEAR - ZOOM_FAR) * Math.sin(Math.PI * flightProgress(followed.flight, clock))
@@ -380,9 +380,9 @@ function logCamera({ flight, moment }, clock) {
  */
 function aimBarrel(scene, shot) {
     const { teleportMarker } = scene;
-    const turret = [turretOf(scene, shot.playerKey), teleportMarker?.team === shot.playerKey ? teleportMarker : null]
+    const base = [baseOf(scene, shot.playerKey), teleportMarker?.team === shot.playerKey ? teleportMarker : null]
         .find(gun => isFiredFrom(gun, shot));
-    if (turret) turret.barrel.rotation = shot.angle;
+    if (base) base.barrel.rotation = shot.angle;
 }
 
 /**
@@ -482,7 +482,7 @@ function finalPause(flights) {
 }
 
 /**
- * Show what a shot did: bonuses won on the way, then its explosion, crater and hits. Turrets that
+ * Show what a shot did: bonuses won on the way, then its explosion, crater and hits. Bases that
  * fall need nothing here: they ride on the ground as it sinks (see landscape.js).
  * @param {Playback} playback
  * @param {any[]} effects - The events after the shot, up to the next shot
@@ -515,12 +515,12 @@ function playEffects(playback, effects) {
                 break;
             case 'eliminated': {
                 if (event.killerKey) showPoints(scene, event.killerKey, event.points);
-                const turret = turretOf(scene, event.playerKey);
-                if (!turret) break;
+                const base = baseOf(scene, event.playerKey);
+                if (!base) break;
                 if (playback.skipped) {
-                    turret.setAlpha(DESTROYED_ALPHA);
+                    base.setAlpha(DESTROYED_ALPHA);
                 } else {
-                    scene.tweens.add({ targets: turret, alpha: DESTROYED_ALPHA, duration: 400, delay: GROUND_MOVE_MS });
+                    scene.tweens.add({ targets: base, alpha: DESTROYED_ALPHA, duration: 400, delay: GROUND_MOVE_MS });
                 }
                 break;
             }
@@ -565,7 +565,7 @@ export function showBonusMessage(scene, event, from) {
 }
 
 /**
- * Change a player's health as shown on their turret and in the player panel. Shots overlap on
+ * Change a player's health as shown on their base and in the player panel. Shots overlap on
  * screen, so changes can show in a different order from the one they were worked out in: adding
  * each one up still ends on the right total.
  * @param {Scene} scene
@@ -575,7 +575,7 @@ export function showBonusMessage(scene, event, from) {
 function changeHealth(scene, playerKey, change) {
     if (!scene.shownHealth) return;
     scene.shownHealth[playerKey] += change;
-    turretOf(scene, playerKey)?.updateHealthDisplay?.(scene.shownHealth[playerKey]);
+    baseOf(scene, playerKey)?.updateHealthDisplay?.(scene.shownHealth[playerKey]);
     updateGameUI(scene, scene.gameState, { updateEnvironment: false });
 }
 
@@ -592,7 +592,7 @@ function showPoints(scene, playerKey, points) {
 }
 
 /**
- * Announce a long shot over the turret it hit, such as "Long shot ×1.6".
+ * Announce a long shot over the base it hit, such as "Long shot ×1.6".
  * @param {Scene} scene
  * @param {string} playerKey - The player who was hit
  * @param {number} multiplier
@@ -602,7 +602,7 @@ function showLongShot(scene, playerKey, multiplier) {
 }
 
 /**
- * A damage number (such as "−24") that floats up from a turret and fades.
+ * A damage number (such as "−24") that floats up from a base and fades.
  * @param {Scene} scene
  * @param {string} playerKey
  * @param {number} amount
@@ -613,17 +613,17 @@ function showDamageNumber(scene, playerKey, amount) {
 }
 
 /**
- * Text that floats up from a turret and fades.
+ * Text that floats up from a base and fades.
  * @param {Scene} scene
  * @param {string} playerKey
  * @param {string} message
  * @param {string} color
- * @param {number} above - How far above the turret's centre it starts, in pixels
+ * @param {number} above - How far above the base's centre it starts, in pixels
  * @param {number} [durationMs]
  */
 function floatTextOver(scene, playerKey, message, color, above, durationMs) {
-    const turret = turretOf(scene, playerKey);
-    if (turret) floatText(scene, { x: turret.x, y: turret.y - above }, message, color, durationMs);
+    const base = baseOf(scene, playerKey);
+    if (base) floatText(scene, { x: base.x, y: base.y - above }, message, color, durationMs);
 }
 
 /**

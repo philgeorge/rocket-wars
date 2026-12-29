@@ -216,13 +216,13 @@ function create() {
     this.gameState = createGameState(gameConfig);
     info('🎮 Game state initialized:', this.gameState);
 
-    // Start base selection stage instead of immediately placing turrets
+    // Start base selection stage instead of immediately placing bases
     info('🎮 Starting base selection stage...');
     setSky(this, 'placement', 0);
-    launchUiScene(this).then(() => initializeBaseSelection(this)).then((turrets) => {
+    launchUiScene(this).then(() => initializeBaseSelection(this)).then((bases) => {
         info('✅ Base selection complete, starting combat phase...');
-        // Only set now, as the keys for playing start working once there are turrets
-        this.turrets = turrets;
+        // Only set now, as the keys for playing start working once there are bases
+        this.bases = bases;
         const playerData = Object.values(this.gameState.players).map(({ name }) => ({ name }));
         this.playerData = playerData;
 

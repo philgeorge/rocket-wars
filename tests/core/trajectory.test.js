@@ -11,13 +11,13 @@ const WORLD_HEIGHT = 800;
 const deg = (d) => (d * Math.PI) / 180;
 
 /** Flat ground with its surface at y=700 across the whole world. */
-function flatWorld(turrets = []) {
+function flatWorld(bases = []) {
     const terrain = createTerrain([{ x: 0, y: 700 }, { x: WORLD_WIDTH, y: 700 }], WORLD_WIDTH, WORLD_HEIGHT);
-    return { terrain, turrets, width: WORLD_WIDTH, height: WORLD_HEIGHT };
+    return { terrain, bases, width: WORLD_WIDTH, height: WORLD_HEIGHT };
 }
 
 /** A world with nothing to hit except its edges. */
-const emptyWorld = { terrain: null, turrets: [], width: 1e9, height: 1e9 };
+const emptyWorld = { terrain: null, bases: [], width: 1e9, height: 1e9 };
 
 /**
  * How shots flew before this module, with Phaser Arcade physics at 60fps: each frame Arcade
@@ -121,31 +121,31 @@ describe('simulateShot physics', () => {
 
 describe('what a shot hits', () => {
     it('reports how close a hit would pass to the centre, whatever its speed', () => {
-        const turret = { x: 500, y: 300 };
-        const world = { terrain: null, turrets: [turret], width: 1000, height: 800 };
+        const base = { x: 500, y: 300 };
+        const world = { terrain: null, bases: [base], width: 1000, height: 800 };
         for (const speed of [200, 700, 1900]) {
             for (const miss of [0, 10, 20]) {
                 // Diagonally down through a point this far from the centre
                 const along = speed * Math.SQRT1_2;
-                const from = { x: turret.x - 60 + miss * Math.SQRT1_2, y: turret.y - 60 - miss * Math.SQRT1_2 };
+                const from = { x: base.x - 60 + miss * Math.SQRT1_2, y: base.y - 60 - miss * Math.SQRT1_2 };
                 const flight = { ...from, vx: along, vy: along, prevX: from.x, prevY: from.y, time: 0, pendingSeconds: 0 };
                 const outcome = advanceFlight(flight, { gravity: 0, windAcceleration: 0 }, world, 1);
-                assert.equal(outcome.type, 'turret');
+                assert.equal(outcome.type, 'base');
                 assert.ok(Math.abs(outcome.distance - miss) < 0.01, `speed ${speed}, ${miss}px off: ${outcome.distance}`);
             }
         }
     });
 
-    it('hits a turret in its path, reporting the distance from its centre', () => {
+    it('hits a base in its path, reporting the distance from its centre', () => {
         const target = { team: 'player2', x: 1300, y: 675 };
         const world = flatWorld([target]);
-        // Find a power that lands near the target, then check the hit is reported as a turret
+        // Find a power that lands near the target, then check the hit is reported as a base
         let outcome = null;
-        for (let p = 0.1; p <= 0.7 && outcome?.type !== 'turret'; p += 0.002) {
+        for (let p = 0.1; p <= 0.7 && outcome?.type !== 'base'; p += 0.002) {
             outcome = simulateShot({ x: 1000, y: 690, angle: deg(-45), power: p }, flightConditions(60, 0), world);
         }
-        assert.equal(outcome.type, 'turret');
-        assert.equal(outcome.turret, target);
+        assert.equal(outcome.type, 'base');
+        assert.equal(outcome.base, target);
         assert.ok(outcome.distance < 25);
     });
 
@@ -173,8 +173,8 @@ describe('what a shot hits', () => {
         }
     });
 
-    it('checks terrain before turrets', () => {
-        const flight = launch(1000, 700, 0, 0.5); // already inside the ground, next to a turret
+    it('checks terrain before bases', () => {
+        const flight = launch(1000, 700, 0, 0.5); // already inside the ground, next to a base
         assert.equal(checkFlight(flight, flatWorld([{ x: 1010, y: 700 }])).type, 'terrain');
     });
 

@@ -4,7 +4,7 @@
 
 import { BALLOON_COLOUR, drawBonusIcon } from '../bonusIcons.js';
 import { BONUS_KINDS } from '../core/bonusItems.js';
-import { addPanelButton, createBasePanel } from './panelFactory.js';
+import { addPanelButton, createPanel } from './panelFactory.js';
 import { keepPlaced, topPanelsBottom } from './uiScene.js';
 
 const BONUS_COLORS = { fill: BALLOON_COLOUR, stroke: 0x777777, text: '#000000' };
@@ -26,7 +26,7 @@ export function createTestPanel(scene, { onBonus, onPause }) {
     /** Space between the panels at the top and this one. */
     const MARGIN = 8;
 
-    const panel = /** @type {TestPanel} */ (/** @type {any} */ (createBasePanel(scene)));
+    const panel = /** @type {TestPanel} */ (/** @type {any} */ (createPanel(scene)));
     const step = BUTTON_SIZE + GAP;
     const width = PADDING * 2 + step * (BONUS_KINDS.length + 1) - GAP;
     const height = PADDING * 2 + BUTTON_SIZE;

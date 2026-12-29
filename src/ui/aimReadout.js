@@ -3,7 +3,7 @@
 // action panel shows them too, but it is at the bottom, where a hand dragging on a touch screen covers it.
 
 import { elevationDegrees } from '../core/aim.js';
-import { createBasePanel } from './panelFactory.js';
+import { createPanel } from './panelFactory.js';
 import { keepPlaced, topPanelsBottom } from './uiScene.js';
 
 /**
@@ -19,7 +19,7 @@ export function createAimReadout(scene) {
     /** Space around it. */
     const MARGIN = 8;
 
-    const panel = /** @type {AimReadout} */ (/** @type {any} */ (createBasePanel(scene)));
+    const panel = /** @type {AimReadout} */ (/** @type {any} */ (createPanel(scene)));
     const width = COLUMN_WIDTH * 2 + PADDING * 2;
     panel.updateSize(width, HEIGHT);
 

@@ -81,14 +81,14 @@ export function setupMouseInput(scene) {
         momentumVelocityY = 0;
     };
     
-    // Mouse/touch controls for camera panning and turret interaction
+    // Mouse/touch controls for camera panning and base interaction
     scene.input.on('pointerdown', (pointer) => {
         // While aiming, other fingers do nothing. The same pointer pressing again means it was let
         // go outside the window.
         endAimDrag(scene, pointer);
         if (isDraggingAim(scene)) return;
 
-        // The turret and its aiming line move the aim. Anywhere else moves the camera. A second
+        // The base and its aiming line move the aim. Anywhere else moves the camera. A second
         // finger always pans, so it can't pick up the aim by accident.
         if (activePointers.size === 0 && startAimDrag(scene, pointer)) {
             // Stop momentum when starting to aim for precision

@@ -3,7 +3,7 @@
 // shows. While they choose where to teleport to, it offers to cancel instead, and once they have
 // fired with a free teleport still to use, to finish without it.
 
-import { addPanelButton, createBasePanel } from './panelFactory.js';
+import { addPanelButton, createPanel } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
 import { elevationDegrees } from '../core/aim.js';
 
@@ -27,7 +27,7 @@ export function createActionPanel(scene, { onFire, onTeleport }) {
     const BUTTON_HEIGHT = 44;
     const COLUMN_WIDTH = 64;
 
-    const panel = /** @type {ActionPanel} */ (/** @type {any} */ (createBasePanel(scene)));
+    const panel = /** @type {ActionPanel} */ (/** @type {any} */ (createPanel(scene)));
     const middle = PADDING + BUTTON_WIDTH;
     const fireX = middle + COLUMN_WIDTH * 2;
     const width = fireX + BUTTON_WIDTH + PADDING;

@@ -2,8 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     circleHitsTerrain, copyTerrain, createTerrain, digCrater, fallDamage, findGroundHit, groundChange, groundYAt,
-    isSlotFree, levelPad, listFreeSlots, slotAtX, slotCount, slotGroundY, turretPositionForSlot,
-    BEDROCK_HEIGHT, MAX_FALL_DAMAGE, TURRET_HEIGHT_ABOVE_GROUND
+    isSlotFree, levelPad, listFreeSlots, slotAtX, slotCount, slotGroundY, basePositionForSlot,
+    BEDROCK_HEIGHT, MAX_FALL_DAMAGE, BASE_HEIGHT_ABOVE_GROUND
 } from '../../src/core/terrain.js';
 import { createSeededRandom } from '../../src/core/random.js';
 
@@ -166,12 +166,12 @@ describe('levelPad', () => {
     it('levels a slope at its average height, only across the slot', () => {
         const terrain = makeTerrain(x => 700 - x);
         const before = [...terrain.heights];
-        const expected = turretPositionForSlot(terrain, 3);
+        const expected = basePositionForSlot(terrain, 3);
         levelPad(terrain, 3); // Points 15 to 20: x from 120 to 160
         assert.deepEqual(terrain.heights.slice(15, 21), Array(6).fill(560));
         assert.deepEqual(terrain.heights.slice(0, 15), before.slice(0, 15));
         assert.deepEqual(terrain.heights.slice(21), before.slice(21));
-        assert.deepEqual(expected, { x: 140, y: 560 - TURRET_HEIGHT_ABOVE_GROUND }, 'where the turret was shown beforehand');
+        assert.deepEqual(expected, { x: 140, y: 560 - BASE_HEIGHT_ABOVE_GROUND }, 'where the base was shown beforehand');
     });
     it('changes nothing when already level', () => {
         const terrain = makeTerrain(() => 700.1);

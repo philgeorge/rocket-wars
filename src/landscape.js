@@ -4,7 +4,7 @@
 // line, so what players see is what projectiles hit.
 
 import { generateLandscapePoints } from './core/landscape.js';
-import { copyTerrain, createTerrain, slotAtX, turretPositionForSlot, SLOT_WIDTH } from './core/terrain.js';
+import { copyTerrain, createTerrain, slotAtX, basePositionForSlot, SLOT_WIDTH } from './core/terrain.js';
 import { landscapeSectionCount } from './core/worldSize.js';
 import { info } from './logger.js';
 
@@ -30,7 +30,7 @@ export function setupLandscape(scene, worldWidth, worldHeight, terrain = undefin
     const numPoints = Math.floor(worldWidth / SLOT_WIDTH);
     const numSections = landscapeSectionCount(worldWidth);
     scene.terrain = terrain ? copyTerrain(terrain) : createTerrain(
-        generateLandscapePoints({ width: worldWidth, worldHeight, baseY: worldHeight - 100, numPoints, numSections }), worldWidth, worldHeight);
+        generateLandscapePoints({ width: worldWidth, worldHeight, groundY: worldHeight - 100, numPoints, numSections }), worldWidth, worldHeight);
     scene.landscapeGraphics = scene.add.graphics();
     /** @type {GroundMove[]} */
     scene.groundMoves = [];
@@ -67,7 +67,7 @@ export function moveGround(scene, change) {
 }
 
 /**
- * Called every frame: carry on any ground moves, with the turrets riding on the ground.
+ * Called every frame: carry on any ground moves, with the bases riding on the ground.
  * @param {Scene} scene
  */
 export function updateLandscape(scene) {
@@ -116,13 +116,13 @@ function applyMoves(scene, shareDone) {
 }
 
 /**
- * Redraw the ground and stand every turret on it.
+ * Redraw the ground and stand every base on it.
  * @param {Scene} scene
  */
 function groundChanged(scene) {
     drawLandscape(scene);
-    for (const turret of scene.turrets ?? []) {
-        const slot = slotAtX(scene.terrain, turret.x);
-        if (slot !== -1) turret.y = turretPositionForSlot(scene.terrain, slot).y;
+    for (const base of scene.bases ?? []) {
+        const slot = slotAtX(scene.terrain, base.x);
+        if (slot !== -1) base.y = basePositionForSlot(scene.terrain, slot).y;
     }
 }

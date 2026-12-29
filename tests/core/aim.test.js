@@ -26,7 +26,7 @@ describe('aimToPoint and pointToAim', () => {
         assert.equal(pointToAim({ x: 500, y: -500 }, REACH).power, 1);
     });
 
-    it('fire flat to the side of points below the turret', () => {
+    it('fire flat to the side of points below the base', () => {
         assert.equal(pointToAim({ x: 80, y: 40 }, REACH).angle, 0);
         assert.equal(pointToAim({ x: -80, y: 40 }, REACH).angle, -Math.PI);
         assert.equal(pointToAim({ x: -80, y: 0 }, REACH).angle, -Math.PI);

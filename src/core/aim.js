@@ -1,6 +1,6 @@
 // core/aim.js
 // Turning a point the player drags to into an aim (angle and power), and back. Points are
-// relative to the turret's pivot, in pixels, with y going down.
+// relative to the base's pivot, in pixels, with y going down.
 
 /** Shot power range: 10% at the shortest aiming line, 100% at the longest. */
 export const MIN_POWER = 0.1;
@@ -20,7 +20,7 @@ export const MAX_POWER = 1;
 export const DEFAULT_AIM = Object.freeze({ angle: -Math.PI / 4, power: 0.5 });
 
 /**
- * Keep an aim within the angles and powers a turret can fire.
+ * Keep an aim within the angles and powers a base can fire.
  * @param {Aim} aim
  * @returns {Aim}
  */
@@ -44,7 +44,7 @@ export function aimToPoint({ angle, power }, { min, max }) {
 
 /**
  * The aim that puts the end of the aiming line at a point, or as near as it can. Points below the
- * turret give a flat shot to that side.
+ * base give a flat shot to that side.
  * @param {{ x: number, y: number }} point
  * @param {AimReach} reach
  * @returns {Aim}

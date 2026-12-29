@@ -1,7 +1,7 @@
 // environmentPanel.js
 // Environment panel showing round, wind, gravity and a planning timer bar
 
-import { createBasePanel, addPanelText, positionPanel } from './panelFactory.js';
+import { createPanel, addPanelText, positionPanel } from './panelFactory.js';
 import { planningTimeRemaining } from '../core/rounds.js';
 import { keepPlaced } from './uiScene.js';
 
@@ -13,7 +13,7 @@ import { keepPlaced } from './uiScene.js';
  */
 export function createEnvironmentPanel(scene, gameState) {
     // Create base panel
-    const panel = createBasePanel(scene);
+    const panel = createPanel(scene);
     
     // Define text content
     const textItems = [

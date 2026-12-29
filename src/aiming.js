@@ -1,22 +1,22 @@
 // aiming.js
-// The human's aim while planning: a line from their turret that they drag, or move with the arrow
+// The human's aim while planning: a line from their base that they drag, or move with the arrow
 // keys, as often as they like. Letting go only sets it; firing is separate (see fireAim in
-// roundFlow.js). The aim carries over from round to round on the turret.
+// roundFlow.js). The aim carries over from round to round on the base.
 
 import { aimToPoint, clampAim, DEFAULT_AIM, distanceToLine, pointToAim } from './core/aim.js';
 import { humanPlayerKey } from './core/players.js';
 import { actionsLeft } from './core/rounds.js';
-import { turretPositionForSlot } from './core/terrain.js';
-import { canHumanAct, humanTurret } from './humanPlayer.js';
+import { basePositionForSlot } from './core/terrain.js';
+import { canHumanAct, humanBase } from './humanPlayer.js';
 import { info } from './logger.js';
 
 /** Length of the gun barrel, where the aiming line starts, in pixels. */
 const BARREL_LENGTH = 25;
 
-/** How far above the turret's centre the barrel pivots, in pixels. */
+/** How far above the base's centre the barrel pivots, in pixels. */
 const PIVOT_HEIGHT = 5;
 
-/** How close to the turret or its line a press has to be to move the aim, in pixels. */
+/** How close to the base or its line a press has to be to move the aim, in pixels. */
 const GRAB_DISTANCE = 30;
 
 /** How far the pointer moves before a press becomes a drag, in pixels. */
@@ -38,7 +38,7 @@ const DRAG_THRESHOLD = 4;
  * @property {number} x - Pointer's screen position when the drag started
  * @property {number} y
  * @property {{x: number, y: number}} point - End of the aiming line then, relative to the pivot
- * @property {boolean} onTurret - The press was on the turret itself
+ * @property {boolean} onBase - The press was on the base itself
  * @property {boolean} moved - It has moved far enough to be a drag
  */
 
@@ -52,14 +52,14 @@ export function resetAim(scene) {
 }
 
 /**
- * The human's turret if they can aim now, or null.
+ * The human's base if they can aim now, or null.
  * @param {Scene} scene
- * @returns {TurretContainer|null}
+ * @returns {BaseSprite|null}
  */
-function aimingTurret(scene) {
+function aimingBase(scene) {
     if (!scene.aim || !canHumanAct(scene) || scene.gameState.teleportMode) return null;
-    const turret = humanTurret(scene);
-    return turret && actionsLeft(scene.gameState, turret.team).shots > 0 ? turret : null;
+    const base = humanBase(scene);
+    return base && actionsLeft(scene.gameState, base.team).shots > 0 ? base : null;
 }
 
 /**
@@ -76,7 +76,7 @@ function powerColour(power) {
 /**
  * Draw an aiming line.
  * @param {Phaser.GameObjects.Graphics} line
- * @param {{x: number, y: number}} from - The turret's centre
+ * @param {{x: number, y: number}} from - The base's centre
  * @param {import('./core/aim.js').Aim} aim
  * @param {import('./core/aim.js').AimReach} reach
  * @param {number} alpha
@@ -105,11 +105,11 @@ function aimReach(scene) {
 /**
  * Change the aim.
  * @param {Scene} scene
- * @param {TurretContainer} turret
+ * @param {BaseSprite} base
  * @param {import('./core/aim.js').Aim} aim
  */
-function setAim(scene, turret, aim) {
-    turret.aim = clampAim(aim);
+function setAim(scene, base, aim) {
+    base.aim = clampAim(aim);
     scene.aim.isSet = true;
 }
 
@@ -121,9 +121,9 @@ function setAim(scene, turret, aim) {
 export function updateAiming(scene) {
     if (!scene.aim) return;
     const { line } = scene.aim;
-    const turret = aimingTurret(scene);
+    const base = aimingBase(scene);
     const { actionPanel: panel, aimReadout } = scene.ui;
-    line.setVisible(!!turret);
+    line.setVisible(!!base);
     // While choosing where to teleport, the panel stays up to cancel it
     const canAct = canHumanAct(scene);
     panel.setVisible(canAct);
@@ -133,8 +133,8 @@ export function updateAiming(scene) {
         const left = actionsLeft(gameState, key);
         panel.showActions({ choosing: gameState.teleportMode, special: gameState[key].specialShots[left.shotNumber - 1] ?? null, left });
     }
-    aimReadout.setVisible(!!turret && isMovingAim(scene));
-    if (!turret) {
+    aimReadout.setVisible(!!base && isMovingAim(scene));
+    if (!base) {
         scene.aim.drag = null;
         scene.aim.drawn = '';
         return;
@@ -143,40 +143,40 @@ export function updateAiming(scene) {
     /** How faded the line of a shot already fired this round is. */
     const FIRED_ALPHA = 0.35;
 
-    const { angle, power } = turret.aim;
+    const { angle, power } = base.aim;
     const reach = aimReach(scene);
-    const fired = (scene.gameState.lockedActions[turret.team] ?? []).flatMap(action => (action.type === 'fire' ? [action] : []));
-    const drawn = [angle, power, turret.x, turret.y, reach.min, reach.max, fired.length].join();
+    const fired = (scene.gameState.lockedActions[base.team] ?? []).flatMap(action => (action.type === 'fire' ? [action] : []));
+    const drawn = [angle, power, base.x, base.y, reach.min, reach.max, fired.length].join();
     if (drawn === scene.aim.drawn) return;
     scene.aim.drawn = drawn;
 
     line.clear();
-    for (const shot of fired) drawAim(line, turretPositionForSlot(scene.terrain, shot.fromSlot), shot, reach, FIRED_ALPHA);
-    drawAim(line, turret, turret.aim, reach, 0.9);
-    turret.setGunAngle(Phaser.Math.RadToDeg(angle));
-    panel.updateDisplay(turret.aim);
-    aimReadout.updateDisplay(turret.aim);
+    for (const shot of fired) drawAim(line, basePositionForSlot(scene.terrain, shot.fromSlot), shot, reach, FIRED_ALPHA);
+    drawAim(line, base, base.aim, reach, 0.9);
+    base.setGunAngle(Phaser.Math.RadToDeg(angle));
+    panel.updateDisplay(base.aim);
+    aimReadout.updateDisplay(base.aim);
 }
 
 /**
- * Start dragging the aim, if the pointer is on the turret or its aiming line.
+ * Start dragging the aim, if the pointer is on the base or its aiming line.
  * @param {Scene} scene
  * @param {Phaser.Input.Pointer} pointer
  * @returns {boolean} True if it was
  */
 export function startAimDrag(scene, pointer) {
-    const turret = aimingTurret(scene);
-    if (!turret) return false;
-    const point = aimToPoint(turret.aim, aimReach(scene));
-    const pressed = { x: pointer.worldX - turret.x, y: pointer.worldY - turret.y + PIVOT_HEIGHT };
+    const base = aimingBase(scene);
+    if (!base) return false;
+    const point = aimToPoint(base.aim, aimReach(scene));
+    const pressed = { x: pointer.worldX - base.x, y: pointer.worldY - base.y + PIVOT_HEIGHT };
     const pivot = { x: 0, y: 0 };
     if (distanceToLine(pressed, pivot, point) > GRAB_DISTANCE) return false;
 
-    // The camera may still be moving to the turret at the start of the round
+    // The camera may still be moving to the base at the start of the round
     scene.cameras.main.panEffect.reset();
     scene.aim.drag = {
         pointerId: pointer.id, x: pointer.x, y: pointer.y, point,
-        onTurret: distanceToLine(pressed, pivot, pivot) <= GRAB_DISTANCE, moved: false
+        onBase: distanceToLine(pressed, pivot, pivot) <= GRAB_DISTANCE, moved: false
     };
     return true;
 }
@@ -201,15 +201,15 @@ export function isMovingAim(scene) {
 
 /**
  * Move the aim with the pointer. The end of the line moves as far as the pointer does, wherever on
- * the line or turret it was picked up, so every drag carries on from the last.
+ * the line or base it was picked up, so every drag carries on from the last.
  * @param {Scene} scene
  * @param {Phaser.Input.Pointer} pointer
  */
 export function moveAimDrag(scene, pointer) {
     const { drag } = scene.aim;
-    const turret = aimingTurret(scene);
+    const base = aimingBase(scene);
     // Another finger doesn't move it
-    if (!drag || !turret || pointer.id !== drag.pointerId) return;
+    if (!drag || !base || pointer.id !== drag.pointerId) return;
     // Let go outside the window
     if (!pointer.isDown) {
         scene.aim.drag = null;
@@ -218,11 +218,11 @@ export function moveAimDrag(scene, pointer) {
     const dx = pointer.x - drag.x;
     const dy = pointer.y - drag.y;
     drag.moved ||= Math.hypot(dx, dy) >= DRAG_THRESHOLD;
-    if (drag.moved) setAim(scene, turret, pointToAim({ x: drag.point.x + dx, y: drag.point.y + dy }, aimReach(scene)));
+    if (drag.moved) setAim(scene, base, pointToAim({ x: drag.point.x + dx, y: drag.point.y + dy }, aimReach(scene)));
 }
 
 /**
- * Let go of the aim, leaving it where it is. A press on the turret without dragging goes back to
+ * Let go of the aim, leaving it where it is. A press on the base without dragging goes back to
  * the last shot's aim.
  * @param {Scene} scene
  * @param {Phaser.Input.Pointer} pointer
@@ -231,10 +231,10 @@ export function endAimDrag(scene, pointer) {
     const drag = scene.aim?.drag;
     if (!drag || pointer.id !== drag.pointerId) return;
     scene.aim.drag = null;
-    const turret = aimingTurret(scene);
-    if (turret && drag.onTurret && !drag.moved) {
+    const base = aimingBase(scene);
+    if (base && drag.onBase && !drag.moved) {
         info('↩️ Aim set back to the last shot');
-        setAim(scene, turret, turret.lastShot ?? DEFAULT_AIM);
+        setAim(scene, base, base.lastShot ?? DEFAULT_AIM);
     }
 }
 
@@ -243,7 +243,7 @@ export function endAimDrag(scene, pointer) {
  * @param {Scene} scene
  */
 export function startKeyboardAim(scene) {
-    if (!aimingTurret(scene)) return;
+    if (!aimingBase(scene)) return;
     info('⌨️ Aiming with the keyboard');
     scene.aim.isSet = true;
 }
@@ -254,7 +254,7 @@ export function startKeyboardAim(scene) {
  * @returns {boolean}
  */
 export function arrowKeysAim(scene) {
-    return !!scene.aim?.isSet && !!aimingTurret(scene);
+    return !!scene.aim?.isSet && !!aimingBase(scene);
 }
 
 /**
@@ -264,9 +264,9 @@ export function arrowKeysAim(scene) {
  * @param {number} power
  */
 export function nudgeAim(scene, degrees, power) {
-    const turret = aimingTurret(scene);
-    if (!turret) return;
-    setAim(scene, turret, { angle: turret.aim.angle + degrees * Math.PI / 180, power: turret.aim.power + power });
+    const base = aimingBase(scene);
+    if (!base) return;
+    setAim(scene, base, { angle: base.aim.angle + degrees * Math.PI / 180, power: base.aim.power + power });
 }
 
 /**

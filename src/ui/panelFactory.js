@@ -1,5 +1,5 @@
 // panelFactory.js
-// Base panel creation utilities for consistent UI panels
+// Panel creation utilities for consistent UI panels
 
 import { isTouchDevice } from '../deviceDetection.js';
 import { trace, warn } from '../logger.js';
@@ -13,7 +13,7 @@ import { trace, warn } from '../logger.js';
  * @param {Object} [options.styles] - Style overrides
  * @returns {Phaser.GameObjects.Container & {panelWidth?: number, panelHeight?: number, updateSize: Function}}
  */
-export function createBasePanel(scene, options = {}) {
+export function createPanel(scene, options = {}) {
     /**
      * Default panel styling options
      */

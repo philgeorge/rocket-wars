@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     applyDamage, blastDamage, craterRadius, directHitDamage, explosionRadius, findDirectHit, velocityFactor,
-    BLAST_MAX_DAMAGE, BLAST_MIN_DAMAGE, DIRECT_HIT_MAX_DAMAGE, DIRECT_HIT_MIN_DAMAGE, TURRET_HIT_RADIUS
+    BLAST_MAX_DAMAGE, BLAST_MIN_DAMAGE, DIRECT_HIT_MAX_DAMAGE, DIRECT_HIT_MIN_DAMAGE, BASE_HIT_RADIUS
 } from '../../src/core/damage.js';
 
 function players(...healths) {
@@ -25,11 +25,11 @@ describe('velocityFactor', () => {
 });
 
 describe('explosionRadius', () => {
-    it('grows with speed, bigger for turret hits', () => {
+    it('grows with speed, bigger for base hits', () => {
         assert.equal(explosionRadius('terrain', 0), 75);
         assert.equal(explosionRadius('terrain', 1), 150);
-        assert.equal(explosionRadius('turret', 0), 90);
-        assert.equal(explosionRadius('turret', 0.5), 135);
+        assert.equal(explosionRadius('base', 0), 90);
+        assert.equal(explosionRadius('base', 0.5), 135);
     });
 });
 
@@ -37,18 +37,18 @@ describe('craterRadius', () => {
     it('grows with speed, and is much smaller for a direct hit', () => {
         assert.equal(craterRadius('terrain', 0), 30);
         assert.equal(craterRadius('terrain', 1), 60);
-        assert.ok(Math.abs(craterRadius('turret', 1) - 33) < 1e-9);
+        assert.ok(Math.abs(craterRadius('base', 1) - 33) < 1e-9);
     });
 });
 
 describe('directHitDamage', () => {
-    it('goes from the least at the edge of the turret to the most at its centre', () => {
-        assert.equal(directHitDamage(TURRET_HIT_RADIUS), DIRECT_HIT_MIN_DAMAGE);
+    it('goes from the least at the edge of the base to the most at its centre', () => {
+        assert.equal(directHitDamage(BASE_HIT_RADIUS), DIRECT_HIT_MIN_DAMAGE);
         assert.equal(directHitDamage(0), DIRECT_HIT_MAX_DAMAGE);
     });
     it('falls off gently away from the centre', () => {
         // Three quarters of the way out still keeps half the accuracy (square root curve)
-        assert.equal(directHitDamage(TURRET_HIT_RADIUS * 0.75), 25);
+        assert.equal(directHitDamage(BASE_HIT_RADIUS * 0.75), 25);
     });
     it('is never less than a near miss does', () => {
         assert.ok(DIRECT_HIT_MIN_DAMAGE >= BLAST_MAX_DAMAGE);
@@ -56,31 +56,31 @@ describe('directHitDamage', () => {
 });
 
 describe('findDirectHit', () => {
-    const turrets = [{ id: 'a', x: 100, y: 100 }, { id: 'b', x: 140, y: 100 }];
-    it('returns nothing when no turret is close enough', () => {
-        assert.equal(findDirectHit(300, 100, turrets), null);
-        assert.equal(findDirectHit(100, 100 + TURRET_HIT_RADIUS, turrets), null);
+    const bases = [{ id: 'a', x: 100, y: 100 }, { id: 'b', x: 140, y: 100 }];
+    it('returns nothing when no base is close enough', () => {
+        assert.equal(findDirectHit(300, 100, bases), null);
+        assert.equal(findDirectHit(100, 100 + BASE_HIT_RADIUS, bases), null);
     });
-    it('returns the turret and the distance to its centre', () => {
-        const hit = findDirectHit(103, 104, turrets);
-        assert.equal(hit.turret.id, 'a');
+    it('returns the base and the distance to its centre', () => {
+        const hit = findDirectHit(103, 104, bases);
+        assert.equal(hit.base.id, 'a');
         assert.equal(hit.distance, 5);
     });
-    it('picks the nearer turret when the projectile is within range of two', () => {
-        assert.equal(findDirectHit(118, 100, turrets).turret.id, 'a');
-        assert.equal(findDirectHit(122, 100, turrets).turret.id, 'b');
+    it('picks the nearer base when the projectile is within range of two', () => {
+        assert.equal(findDirectHit(118, 100, bases).base.id, 'a');
+        assert.equal(findDirectHit(122, 100, bases).base.id, 'b');
     });
 });
 
 describe('blastDamage', () => {
-    const turrets = [{ id: 'centre', x: 0, y: 0 }, { id: 'half', x: 50, y: 0 }, { id: 'edge', x: 0, y: 100 }, { id: 'outside', x: 101, y: 0 }];
-    const byId = Object.fromEntries(blastDamage(0, 0, 100, turrets).map(r => [r.turret.id, r]));
+    const bases = [{ id: 'centre', x: 0, y: 0 }, { id: 'half', x: 50, y: 0 }, { id: 'edge', x: 0, y: 100 }, { id: 'outside', x: 101, y: 0 }];
+    const byId = Object.fromEntries(blastDamage(0, 0, 100, bases).map(r => [r.base.id, r]));
     it('hurts most at the centre and least at the edge', () => {
         assert.equal(byId.centre.damage, BLAST_MAX_DAMAGE);
         assert.equal(byId.half.damage, 9);
         assert.equal(byId.edge.damage, BLAST_MIN_DAMAGE);
     });
-    it('leaves turrets outside the radius alone', () => {
+    it('leaves bases outside the radius alone', () => {
         assert.equal(byId.outside, undefined);
     });
     it('reports the distance', () => {

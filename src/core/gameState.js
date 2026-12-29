@@ -77,7 +77,7 @@ export function createGameState(config = {}, random = Math.random) {
     };
 
     for (let i = 1; i <= numPlayers; i++) {
-        gameState[`player${i}`] = { health: 100, points: 0, kills: 0, deaths: 0, specialShots: [], twoShots: 0, freeTeleports: 0, turret: null };
+        gameState[`player${i}`] = { health: 100, points: 0, kills: 0, deaths: 0, specialShots: [], twoShots: 0, freeTeleports: 0, base: null };
         const player = config.players?.[i - 1];
         if (player) gameState.players[`player${i}`] = { ...player };
     }

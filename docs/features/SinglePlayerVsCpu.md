@@ -84,7 +84,7 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 - Pick randomly among the best few candidates rather than always the single best, so games vary.
 
 ## Planning Phase
-- Starts with the new wind shown and the camera centred on the human's turret. The human can then scroll freely.
+- Starts with the new wind shown and the camera centred on the human's base. The human can then scroll freely.
 - The human aims with mouse, touch or keyboard (see [Aiming](Aiming.md)). If time runs out, an aim they have set is fired. **Firing locks in the shot**: the angle and power are recorded, but nothing launches yet. Choosing a teleport destination locks in a teleport instead.
 - Each player gets **one** action per round, or more with a [bonus](BonusItems.md). Once locked in, it can't be changed.
 - Each CPU gets a **planned lock-in time** when the round starts: a random point in a window of the planning time that depends on its level, so stronger CPUs are quicker to decide. With a 30 second limit:
@@ -105,10 +105,10 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 
 ## Resolution Phase
 1. **Teleports first**: every locked-in teleport happens before any shot, so a teleport works as a dodge against shots aimed at your old position.
-2. **Then shots, one at a time, in lock-in order**: whoever locked in first fires first, which rewards decisiveness and adds tension to planning (ties, which are unlikely, go in player order). Each shot flies from its turret with the locked-in angle and power, the round's wind, and the terrain as earlier shots in the order have left it.
+2. **Then shots, one at a time, in lock-in order**: whoever locked in first fires first, which rewards decisiveness and adds tension to planning (ties, which are unlikely, go in player order). Each shot flies from its base with the locked-in angle and power, the round's wind, and the terrain as earlier shots in the order have left it.
 3. The camera follows each shot, then pauses briefly on the impact.
-4. **Floating damage numbers** (such as "−24") appear over turrets as they're hit.
-5. Turret falls and collapses are applied after each impact, as today.
+4. **Floating damage numbers** (such as "−24") appear over bases as they're hit.
+5. Base falls and collapses are applied after each impact, as today.
 6. **Every locked-in shot fires**, even if its player is destroyed by an earlier shot in the same resolution. Everyone committed at the same time, so it's fairest, and it allows dramatic last shots.
 7. At the end, a summary of up to three lines: who destroyed whom, then the other hits, with the points earned, for example "Hal🤖 destroyed Ava🤖: +56 points" and "Pat hit Hal🤖 from distance: +18 points". Lines about the human are always kept. It shows for 1 second plus 1 second per line, then the next round's planning starts.
 
@@ -193,7 +193,7 @@ The core functions take a random source, so these behaviours can be unit tested 
 Computing the whole round in core and playing back its timeline keeps the rules and the presentation separate. It's also exactly what a server would do online: compute the timeline once and send it to every player.
 
 ## Camera
-- Planning: starts centred on the human's turret, then the human can scroll freely.
+- Planning: starts centred on the human's base, then the human can scroll freely.
 - Resolution: follows each shot in turn, pausing briefly on each impact.
 - No dependency on `getCurrentPlayer()`.
 
@@ -252,7 +252,7 @@ TLM LOCK player=player2 type=fire t=1.42 angle=47 power=62 target=player1 level=
 TLM LOCK player=player1 type=teleport t=12.80 chunk=41
 TLM RESOLVE r=3 reason=human_locked t=12.80 order=player2,player3,player1
 TLM IMPACT type=terrain player=player2 x=1234 y=512 aoe=132 damaged=player1:20,player3:10
-TLM IMPACT type=turret player=player3 victim=player1 dmg=34 aoe=12 healthRemaining=66
+TLM IMPACT type=base player=player3 victim=player1 dmg=34 aoe=12 healthRemaining=66
 TLM ELIM player=player1 round=3 killers=player3
 TLM ROUND_END r=3 duration=21.4
 TLM GAME_END reason=last_player winner=player2 rounds=5

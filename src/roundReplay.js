@@ -7,7 +7,7 @@ import { alivePlayerKeys, humanPlayerKey } from './core/players.js';
 import { copyTerrain } from './core/terrain.js';
 import { resolveRound } from './core/rounds.js';
 import { updateBalloonSprites } from './balloons.js';
-import { humanTurret } from './humanPlayer.js';
+import { humanBase } from './humanPlayer.js';
 import { setGround } from './landscape.js';
 import { clearLastShotPath } from './lastShotPath.js';
 import { info, warn } from './logger.js';
@@ -15,7 +15,7 @@ import { playResolution } from './resolutionPlayback.js';
 import { roundAsText } from './roundHistory.js';
 import { markTeleport, showRoundSummary, showTotalsNow } from './roundFlow.js';
 import { setSky } from './sky.js';
-import { createGunTurret } from './turret.js';
+import { createBaseSprite } from './base.js';
 import { showBanner } from './ui/banner.js';
 import { createEnvironmentPanel, createPlayerStatsPanel, createReplayPanel } from './ui/index.js';
 import { updateGameUI } from './ui/updateUI.js';
@@ -79,19 +79,19 @@ function setUpRound(scene, saved) {
     clearLastRound(scene);
     scene.gameState = /** @type {any} */ (gameState);
     setGround(scene, terrain);
-    scene.turrets = alivePlayerKeys(gameState).map(key => {
-        const { x, y } = gameState[key].turret;
-        const turret = createGunTurret(scene, x, y, key);
-        turret.disableInteractive();
-        turret.updateHealthDisplay(gameState[key].health);
-        return turret;
+    scene.bases = alivePlayerKeys(gameState).map(key => {
+        const { x, y } = gameState[key].base;
+        const base = createBaseSprite(scene, x, y, key);
+        base.disableInteractive();
+        base.updateHealthDisplay(gameState[key].health);
+        return base;
     });
     updateBalloonSprites(scene, []);
     // Mark the player's move, as it was when they chose it
     const key = humanPlayerKey(gameState);
     const move = key && gameState.lockedActions[key]?.find((/** @type {any} */ action) => action.type === 'teleport');
     if (move) markTeleport(scene, move.slot, gameState[key].freeTeleports > 0);
-    const home = humanTurret(scene) ?? scene.turrets[0];
+    const home = humanBase(scene) ?? scene.bases[0];
     scene.cameras.main.setZoom(1).centerOn(home.x, home.y);
     showTotalsNow(scene);
     updateGameUI(scene, scene.gameState);
@@ -123,9 +123,9 @@ async function playRound(scene, saved) {
  * @param {Scene} scene
  */
 function clearLastRound(scene) {
-    for (const turret of scene.turrets ?? []) {
-        scene.tweens.killTweensOf(turret);
-        turret.destroy();
+    for (const base of scene.bases ?? []) {
+        scene.tweens.killTweensOf(base);
+        base.destroy();
     }
     for (const balloon of scene.balloonSprites?.values() ?? []) {
         scene.tweens.killTweensOf(balloon);

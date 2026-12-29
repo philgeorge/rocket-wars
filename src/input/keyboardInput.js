@@ -66,7 +66,7 @@ export function setupKeyboardInput(scene, cameraControls, onFire) {
         const name = pressNames[event.keyCode];
         // Choosing a teleport destination has its own Enter, which shouldn't then aim or fire as well
         if (name === 'enter' && scene.gameState?.teleportMode) return;
-        if (name && scene.gameState?.phase === 'planning' && scene.turrets) {
+        if (name && scene.gameState?.phase === 'planning' && scene.bases) {
             pressed.set(name, (pressed.get(name) || 0) + 1);
         }
     };
@@ -83,7 +83,7 @@ export function setupKeyboardInput(scene, cameraControls, onFire) {
      */
     const updateKeyboardInput = (scene) => {
         // Handle Enter key for keyboard aiming
-        if (enterKey && scene.input.keyboard.enabled && scene.gameState && scene.turrets) {
+        if (enterKey && scene.input.keyboard.enabled && scene.gameState && scene.bases) {
             // Check if Enter key was just pressed
             if (wasPressed('enter')) {
                 // Fire an aim that has been set, by mouse or keyboard. Otherwise start setting one.
@@ -93,7 +93,7 @@ export function setupKeyboardInput(scene, cameraControls, onFire) {
         }
         
         // Handle T key for teleportation toggle
-        if (tKey && scene.input.keyboard.enabled && scene.gameState && scene.turrets && !scene.gameEnded) {
+        if (tKey && scene.input.keyboard.enabled && scene.gameState && scene.bases && !scene.gameEnded) {
             // Check if T key was just pressed
             if (wasPressed('t')) {
                 info('🔄 T key pressed - toggling teleport mode');

@@ -4,7 +4,7 @@
 // simulated in advance (CPU aiming, round resolution, a future server).
 // Plain JavaScript with no Phaser or browser dependencies.
 
-import { findDirectHit, TURRET_HIT_RADIUS } from './damage.js';
+import { findDirectHit, BASE_HIT_RADIUS } from './damage.js';
 import { distanceToLine, findGroundHit } from './terrain.js';
 
 /** Launch speed at the lowest and highest power, in pixels per second. */
@@ -55,7 +55,7 @@ const AIR_RESISTANCE_PER_STEP = Math.pow(AIR_RESISTANCE_PER_SECOND, STEP_SECONDS
  * What a projectile can hit.
  * @typedef {Object} FlightWorld
  * @property {import('./terrain.js').Terrain|null} terrain - Null for none
- * @property {Array<{x: number, y: number}>} turrets
+ * @property {Array<{x: number, y: number}>} bases
  * @property {number} width - World width; leaving either side ends the flight
  * @property {number} height - World height; falling below it ends the flight (flying above the top is allowed)
  */
@@ -63,13 +63,13 @@ const AIR_RESISTANCE_PER_STEP = Math.pow(AIR_RESISTANCE_PER_SECOND, STEP_SECONDS
 /**
  * How a flight ended.
  * @typedef {Object} FlightOutcome
- * @property {'terrain'|'turret'|'out-of-bounds'|'timeout'} type
+ * @property {'terrain'|'base'|'out-of-bounds'|'timeout'} type
  * @property {number} x - Where it ended
  * @property {number} y
  * @property {number} speed - Speed at the end, pixels per second
  * @property {number} time - Seconds since launch
- * @property {any} [turret] - The turret hit, for type 'turret'
- * @property {number} [distance] - How close it would have passed to the turret's centre, for type 'turret'
+ * @property {any} [base] - The base hit, for type 'base'
+ * @property {number} [distance] - How close it would have passed to the base's centre, for type 'base'
  */
 
 /**
@@ -135,20 +135,20 @@ export function stepFlight(flight, conditions) {
 }
 
 /**
- * How close a flight that has just reached a turret would pass to its centre, going straight on. Where it is now
- * says little about its aim: a slow shot is always caught at the turret's edge, even on course for the middle.
+ * How close a flight that has just reached a base would pass to its centre, going straight on. Where it is now
+ * says little about its aim: a slow shot is always caught at the base's edge, even on course for the middle.
  * @param {Flight} flight
- * @param {{x: number, y: number}} turret
+ * @param {{x: number, y: number}} base
  * @returns {number}
  */
-function passingDistance({ x, y, vx, vy, prevX, prevY }, turret) {
-    const beyondSeconds = 2 * TURRET_HIT_RADIUS / Math.hypot(vx, vy);
-    return distanceToLine(turret.x, turret.y, prevX, prevY, x + vx * beyondSeconds, y + vy * beyondSeconds);
+function passingDistance({ x, y, vx, vy, prevX, prevY }, base) {
+    const beyondSeconds = 2 * BASE_HIT_RADIUS / Math.hypot(vx, vy);
+    return distanceToLine(base.x, base.y, prevX, prevY, x + vx * beyondSeconds, y + vy * beyondSeconds);
 }
 
 /**
  * Check whether a flight has ended during its latest step. Checked in this order: leaving the
- * world, hitting terrain (anywhere along the step), hitting a turret, running out of time.
+ * world, hitting terrain (anywhere along the step), hitting a base, running out of time.
  * @param {Flight} flight
  * @param {FlightWorld} world
  * @returns {FlightOutcome|null} Null while still flying
@@ -162,9 +162,9 @@ export function checkFlight(flight, world) {
     if (impact) {
         return { type: 'terrain', ...end, ...impact };
     }
-    const hit = findDirectHit(flight.x, flight.y, world.turrets);
+    const hit = findDirectHit(flight.x, flight.y, world.bases);
     if (hit) {
-        return { type: 'turret', ...end, turret: hit.turret, distance: passingDistance(flight, hit.turret) };
+        return { type: 'base', ...end, base: hit.base, distance: passingDistance(flight, hit.base) };
     }
     if (flight.time >= MAX_FLIGHT_SECONDS) {
         return { type: 'timeout', ...end };

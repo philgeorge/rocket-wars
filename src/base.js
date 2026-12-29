@@ -1,20 +1,20 @@
-// turret.js
-// Player gun turret graphics and logic for Rocket Wars
+// base.js
+// A player's base on screen: its hull, gun and damage
 
 import { getTeamColorHex } from './constants.js';
 import { DEFAULT_AIM } from './core/aim.js';
 
 /**
- * Create a gun turret
+ * Create a player's base on screen
  * @param {Phaser.Scene} scene - The Phaser scene instance
- * @param {number} x - X position for the turret
- * @param {number} y - Y position for the turret
+ * @param {number} x - X position for the base
+ * @param {number} y - Y position for the base
  * @param {string} [team='player1'] - Team identifier (player1, player2, etc.)
- * @returns {TurretContainer} The turret container with attached methods and properties
+ * @returns {BaseSprite} The base with attached methods and properties
  */
-export function createGunTurret(scene, x, y, team = 'player1') {
-    // Create a container to hold all turret parts
-    const turret = /** @type {TurretContainer} */ (scene.add.container(x, y));
+export function createBaseSprite(scene, x, y, team = 'player1') {
+    // Create a container to hold all its parts
+    const base = /** @type {BaseSprite} */ (scene.add.container(x, y));
     
     // Get team color from shared constants
     const color = getTeamColorHex(team);
@@ -27,13 +27,13 @@ export function createGunTurret(scene, x, y, team = 'player1') {
         b: Math.max(0, colorObj.blue - 40)
     }).color;
     
-    // Create the base (flat-bottomed platform)  
-    const base = scene.add.graphics();
+    // Create the hull (a dome on a box)
+    const hull = scene.add.graphics();
     
-    // Create the turret body (smaller circle on top)
-    const turretBody = scene.add.graphics();
+    // Create the gun mount (smaller circle on top)
+    const gunMount = scene.add.graphics();
     
-    // Cracks from damage, over the base and body but under the barrel
+    // Cracks from damage, over the hull and gun mount but under the barrel
     const cracks = scene.add.graphics();
     
     // Create the gun barrel (rectangle that will rotate)
@@ -43,37 +43,37 @@ export function createGunTurret(scene, x, y, team = 'player1') {
     barrel.lineStyle(1, 0x5d6d7e, 1); // Use same medium gray for outline
     barrel.strokeRect(0, -3, 25, 6);
     
-    // Position the barrel at the turret center
+    // Position the barrel at the base center
     barrel.x = 0;
     barrel.y = -5;
     
     // Add all parts to the container
-    turret.add([base, turretBody, cracks, barrel]);
+    base.add([hull, gunMount, cracks, barrel]);
     
-    turret.base = base;
-    turret.turretBody = turretBody;
-    turret.cracks = cracks;
-    turret.barrel = barrel;
-    turret.team = team;
-    drawTurret(turret, darkerColor, color, 100);
+    base.hull = hull;
+    base.gunMount = gunMount;
+    base.cracks = cracks;
+    base.barrel = barrel;
+    base.team = team;
+    drawBase(base, darkerColor, color, 100);
     
-    // Make the turret interactive (this works even with pointer-events: none on canvas)
-    turret.setInteractive(new Phaser.Geom.Circle(0, 0, 30), Phaser.Geom.Circle.Contains);
+    // Make the base interactive (this works even with pointer-events: none on canvas)
+    base.setInteractive(new Phaser.Geom.Circle(0, 0, 30), Phaser.Geom.Circle.Contains);
     
     // Where the human is aiming, and their last shot (see aiming.js)
-    turret.aim = { ...DEFAULT_AIM };
-    turret.lastShot = null;
+    base.aim = { ...DEFAULT_AIM };
+    base.lastShot = null;
 
     // Method to rotate the gun barrel
-    turret.setGunAngle = function(angleInDegrees) {
-        // Both turrets can aim from -180° to 0° (upper half-circle, left to right)
+    base.setGunAngle = function(angleInDegrees) {
+        // Bases can aim from -180° to 0° (upper half-circle, left to right)
         const clampedAngle = Math.max(-180, Math.min(0, angleInDegrees));
         this.barrel.rotation = Phaser.Math.DegToRad(clampedAngle);
         return clampedAngle;
     };
     
     // Method to get the gun tip position (for launching projectiles)
-    turret.getGunTipPosition = function() {
+    base.getGunTipPosition = function() {
         const barrelLength = 25;
         const angle = this.barrel.rotation;
         const tipX = this.x + Math.cos(angle) * barrelLength;
@@ -82,21 +82,21 @@ export function createGunTurret(scene, x, y, team = 'player1') {
     };
     
     // Method to show the damage taken, for a health of 0 to 100
-    turret.updateHealthDisplay = function(health) {
-        drawTurret(/** @type {TurretContainer} */ (this), darkerColor, color, Math.max(0, Math.min(100, health)));
+    base.updateHealthDisplay = function(health) {
+        drawBase(/** @type {BaseSprite} */ (this), darkerColor, color, Math.max(0, Math.min(100, health)));
     };
 
     // Set initial angle (pointing slightly upward)
-    turret.setGunAngle(-15);
+    base.setGunAngle(-15);
     
-    return turret;
+    return base;
 }
 
-/** Shape of the base, in pixels from the turret's centre: a dome on a box. */
-const BASE_RADIUS = 20;
-const BASE_BOTTOM = 20;
+/** Shape of the hull, in pixels from the base's centre: a dome on a box. */
+const HULL_RADIUS = 20;
+const HULL_BOTTOM = 20;
 
-/** Chunks that can break off the base's edge: the notch each leaves, going clockwise. */
+/** Chunks that can break off the hull's edge: the notch each leaves, going clockwise. */
 const CHUNKS = {
     leftWall: [[-20, 13], [-14, 10], [-16, 4], [-20, 1]],
     leftShoulder: [[-18, -8.7], [-13, -9], [-14, -14], [-9, -13], [-8, -18.3]],
@@ -107,7 +107,7 @@ const CHUNKS = {
 /** The order chunks break off in, which starts from a different one for each player. */
 const CHUNK_ORDER = ['rightShoulder', 'leftWall', 'leftShoulder', 'rightWall'];
 
-/** Health at which each chunk breaks off. The last goes when the turret is destroyed. */
+/** Health at which each chunk breaks off. The last goes when the base is destroyed. */
 const CHUNK_HEALTH = [65, 40, 20, 0];
 
 /** Cracks that can appear, clear of the notches the chunks leave. */
@@ -122,68 +122,68 @@ const CRACKS = [
 ];
 
 /**
- * Draw a turret with the damage it has taken: the first hit cracks it, then more cracks appear
+ * Draw a base with the damage it has taken: the first hit cracks it, then more cracks appear
  * and chunks break off its edge as its health falls.
- * @param {TurretContainer} turret
+ * @param {BaseSprite} base
  * @param {number} fillColor
  * @param {number} outlineColor
  * @param {number} health - 0 to 100
  */
-function drawTurret(turret, fillColor, outlineColor, health) {
+function drawBase(base, fillColor, outlineColor, health) {
     /** Cracks are nearly black, to show on every team colour. */
     const CRACK_COLOR = 0x0d1520;
 
-    // Each player's damage appears in a different order, so damaged turrets don't look alike
-    const playerNumber = Number(turret.team.replace('player', '')) || 1;
+    // Each player's damage appears in a different order, so damaged bases don't look alike
+    const playerNumber = Number(base.team.replace('player', '')) || 1;
     const lost = new Set(CHUNK_HEALTH.filter(limit => health <= limit)
         .map((_, i) => CHUNK_ORDER[(playerNumber + i) % CHUNK_ORDER.length]));
     const crackCount = Math.ceil((1 - health / 100) * CRACKS.length);
 
-    const outline = baseOutline(lost);
-    turret.base.clear();
-    turret.base.fillStyle(fillColor, 1);
-    turret.base.fillPoints(outline, true);
-    turret.base.lineStyle(3, outlineColor, 1);
-    turret.base.strokePoints(outline, true, true);
+    const outline = hullOutline(lost);
+    base.hull.clear();
+    base.hull.fillStyle(fillColor, 1);
+    base.hull.fillPoints(outline, true);
+    base.hull.lineStyle(3, outlineColor, 1);
+    base.hull.strokePoints(outline, true, true);
 
-    turret.turretBody.clear();
-    turret.turretBody.fillStyle(fillColor, 1);
-    turret.turretBody.fillCircle(0, -5, 12);
-    turret.turretBody.lineStyle(2, outlineColor, 1);
-    turret.turretBody.strokeCircle(0, -5, 12);
+    base.gunMount.clear();
+    base.gunMount.fillStyle(fillColor, 1);
+    base.gunMount.fillCircle(0, -5, 12);
+    base.gunMount.lineStyle(2, outlineColor, 1);
+    base.gunMount.strokeCircle(0, -5, 12);
 
-    turret.cracks.clear();
-    turret.cracks.lineStyle(1.5, CRACK_COLOR, 0.9);
+    base.cracks.clear();
+    base.cracks.lineStyle(1.5, CRACK_COLOR, 0.9);
     for (let i = 0; i < crackCount; i++) {
-        // Steps of 3 spread the cracks around the turret
-        turret.cracks.strokePoints(toPoints(CRACKS[(playerNumber + i * 3) % CRACKS.length]));
+        // Steps of 3 spread the cracks around the base
+        base.cracks.strokePoints(toPoints(CRACKS[(playerNumber + i * 3) % CRACKS.length]));
     }
 }
 
 /**
- * The outline of the base, clockwise from its bottom left corner, with notches for lost chunks.
+ * The outline of the hull, clockwise from its bottom left corner, with notches for lost chunks.
  * @param {Set<string>} lost - Keys of CHUNKS
  * @returns {Phaser.Math.Vector2[]}
  */
-function baseOutline(lost) {
+function hullOutline(lost) {
     /** Angle between points around the dome, in degrees. */
     const ARC_STEP = 6;
 
-    const points = [[-BASE_RADIUS, BASE_BOTTOM]];
+    const points = [[-HULL_RADIUS, HULL_BOTTOM]];
     if (lost.has('leftWall')) points.push(...CHUNKS.leftWall);
     for (let degrees = 180; degrees <= 360; degrees += ARC_STEP) {
         const angle = Phaser.Math.DegToRad(degrees);
-        const x = Math.cos(angle) * BASE_RADIUS;
+        const x = Math.cos(angle) * HULL_RADIUS;
         // A notch replaces the part of the dome between its ends
         const side = x < 0 ? 'leftShoulder' : 'rightShoulder';
         if (lost.has(side) && Math.abs(x) >= 8 && Math.abs(x) <= 18) {
             if (!points.includes(CHUNKS[side][0])) points.push(...CHUNKS[side]);
             continue;
         }
-        points.push([x, Math.sin(angle) * BASE_RADIUS]);
+        points.push([x, Math.sin(angle) * HULL_RADIUS]);
     }
     if (lost.has('rightWall')) points.push(...CHUNKS.rightWall);
-    points.push([BASE_RADIUS, BASE_BOTTOM]);
+    points.push([HULL_RADIUS, HULL_BOTTOM]);
     return toPoints(points);
 }
 

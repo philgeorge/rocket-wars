@@ -13,7 +13,7 @@ function planned() {
     gameState.bonusItems = 3;
     startRound(gameState, 1000, random, terrain);
     Object.assign(gameState.player1, { twoShots: 1, freeTeleports: 1, specialShots: ['cluster', 'heavy'] });
-    const taken = [1, 2, 3].map(n => gameState[`player${n}`].turret.slot);
+    const taken = [1, 2, 3].map(n => gameState[`player${n}`].base.slot);
     lockInAction(gameState, 'player1', { type: 'fire', angle: -0.9, power: 0.7 }, 3000);
     lockInAction(gameState, 'player1', { type: 'teleport', slot: listFreeSlots(terrain, taken)[5] }, 4000);
     lockInAction(gameState, 'player1', { type: 'fire', angle: -1.1, power: 0.8 }, 5000);

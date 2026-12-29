@@ -9,7 +9,7 @@ import { CLUSTER_SPREAD, CLUSTER_STRENGTH } from '../../src/core/cluster.js';
 import {
     finishPlanning, isLockedIn, lockInAction, resolveRound, roundSummary, shouldStartResolution, startRound, teleportLeaders
 } from '../../src/core/rounds.js';
-import { createTerrain, groundYAt, levelPad, turretPositionForSlot } from '../../src/core/terrain.js';
+import { createTerrain, groundYAt, levelPad, basePositionForSlot } from '../../src/core/terrain.js';
 import { GROUND_Y, makeGame, WORLD_HEIGHT, WORLD_WIDTH } from './roundFixtures.js';
 
 /** A game with balloons at the positions given, and CPU plans that do nothing. */
@@ -46,11 +46,11 @@ describe('updateBalloons', () => {
         for (let seed = 1; seed <= 60; seed++) {
             const random = createSeededRandom(seed);
             const { gameState } = makeGame();
-            const points = generateLandscapePoints({ width: WORLD_WIDTH, worldHeight: WORLD_HEIGHT, baseY: GROUND_Y, numPoints: 100, numSections: 7, random });
+            const points = generateLandscapePoints({ width: WORLD_WIDTH, worldHeight: WORLD_HEIGHT, groundY: GROUND_Y, numPoints: 100, numSections: 7, random });
             const terrain = createTerrain(points, WORLD_WIDTH, WORLD_HEIGHT);
             gameState.bonusItems = 5;
             updateBalloons(gameState, terrain, random);
-            const xs = ['player1', 'player2', 'player3'].map(key => gameState[key].turret.x);
+            const xs = ['player1', 'player2', 'player3'].map(key => gameState[key].base.x);
             for (const { id, x, y } of gameState.balloons) {
                 assert.ok(x >= Math.min(...xs) && x <= Math.max(...xs), `seed ${seed}: x=${x}`);
                 assert.ok(y >= BALLOON_MIN_Y, `seed ${seed}: y=${y}`);
@@ -91,11 +91,11 @@ describe('updateBalloons', () => {
 
     it('still finds a clear spot when the bases are too close together to keep away from a won balloon', () => {
         const { gameState, terrain } = gameWith([], { levels: [3], slots: [50, 53] });
-        gameState.wonBalloons = [{ id: 9, kind: 'points', x: gameState.player1.turret.x + 50, y: 260 }];
+        gameState.wonBalloons = [{ id: 9, kind: 'points', x: gameState.player1.base.x + 50, y: 260 }];
         gameState.bonusItems = 1;
         updateBalloons(gameState, terrain, createSeededRandom(1));
         const [{ x, y }] = gameState.balloons;
-        assert.ok(x >= gameState.player1.turret.x && x <= gameState.player2.turret.x);
+        assert.ok(x >= gameState.player1.base.x && x <= gameState.player2.base.x);
         assert.ok(y >= BALLOON_MIN_Y && GROUND_Y - y >= 80);
     });
 
@@ -201,7 +201,7 @@ describe('bonuses in a round', () => {
         for (const [first, second] of [['player1', 'player2'], ['player2', 'player1']]) {
             // Both bases fire steeply enough to cross: give player2 player1's place in the sky
             const { gameState, terrain } = gameWith([path[80]]);
-            gameState.player2.turret = { ...gameState.player1.turret };
+            gameState.player2.base = { ...gameState.player1.base };
             lockInAction(gameState, first, SHOT, 100);
             lockInAction(gameState, second, SHOT, 200);
             const events = resolveRound(gameState, terrain);
@@ -254,10 +254,10 @@ describe('bonuses in a round', () => {
 });
 
 /** Fire SHOT, or another shot, for player1 with bonuses loaded. */
-function fireWith(loaded, { balloons = [], options, shot = SHOT, turrets = {} } = {}) {
+function fireWith(loaded, { balloons = [], options, shot = SHOT, bases = {} } = {}) {
     const { gameState, terrain } = gameWith(balloons, options);
     Object.assign(gameState.player1, loaded);
-    for (const [key, health] of Object.entries(turrets)) gameState[key].health = health;
+    for (const [key, health] of Object.entries(bases)) gameState[key].health = health;
     lockInAction(gameState, 'player1', shot, 100);
     const events = resolveRound(gameState, terrain);
     return { gameState, terrain, events, shots: events.filter(event => event.type === 'shot') };
@@ -314,7 +314,7 @@ describe('cluster shots', () => {
     it('split after half a second when fired level', () => {
         const { gameState, terrain } = gameWith([]);
         gameState.player1.specialShots = ['cluster'];
-        gameState.player1.turret.y = 300;
+        gameState.player1.base.y = 300;
         lockInAction(gameState, 'player1', { type: 'fire', angle: 0, power: 0.3 }, 100);
         const sides = resolveRound(gameState, terrain).filter(event => event.type === 'shot').slice(1);
         assert.equal(sides.length, 2);
@@ -436,7 +436,7 @@ describe('free teleport', () => {
     it('moves, then fires from the new base', () => {
         const { gameState, terrain, accepted } = planRound({ freeTeleports: 1 }, [MOVE, FIRE(), FIRE()]);
         assert.deepEqual(accepted, [true, true, false]);
-        const newBase = turretPositionForSlot(terrain, 30);
+        const newBase = basePositionForSlot(terrain, 30);
         const [move, shot] = resolveRound(gameState, terrain);
         assert.deepEqual([move.type, shot.type], ['teleport', 'shot']);
         assert.ok(Math.abs(shot.x - newBase.x) < 30);
@@ -449,7 +449,7 @@ describe('free teleport', () => {
         const [move, shot] = resolveRound(gameState, terrain);
         assert.equal(move.type, 'teleport');
         assert.deepEqual(shot.path, pathOf());
-        assert.equal(gameState.player1.turret.slot, 30);
+        assert.equal(gameState.player1.base.slot, 30);
     });
 
     it('plays out the same if the ground at the new base was levelled when it was chosen', () => {
@@ -498,7 +498,7 @@ describe('free teleport', () => {
         const [blocked, shot] = resolveRound(gameState, terrain);
         assert.equal(blocked.type, 'teleport-blocked');
         assert.deepEqual(shot.path, pathOf());
-        assert.deepEqual([gameState.player1.turret.slot, gameState.player1.freeTeleports], [10, 1]);
+        assert.deepEqual([gameState.player1.base.slot, gameState.player1.freeTeleports], [10, 1]);
     });
 });
 
@@ -513,11 +513,11 @@ describe('teleportLeaders', () => {
     it('moves whoever has the most points, whether human or CPU, leaving out whoever won it', () => {
         for (const [points, winner, moved] of [[[50, 40, 30], 'player2', 'player1'], [[50, 40, 30], 'player1', 'player2'], [[0, 40, 90], 'player1', 'player3']]) {
             const { gameState, terrain } = won(points, winner);
-            const slots = [1, 2, 3].map(i => gameState[`player${i}`].turret.slot);
+            const slots = [1, 2, 3].map(i => gameState[`player${i}`].base.slot);
             const events = teleportLeaders(gameState, terrain, createSeededRandom(1));
             assert.deepEqual(events.map(event => [event.playerKey, event.causedBy]), [[moved, winner]]);
             assert.ok(!slots.includes(events[0].slot));
-            assert.equal(gameState[moved].turret.slot, events[0].slot);
+            assert.equal(gameState[moved].base.slot, events[0].slot);
             assert.equal(gameState[moved].health, 100);
             assert.deepEqual(gameState.leaderTeleports, []);
         }

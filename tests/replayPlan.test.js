@@ -192,7 +192,7 @@ describe('replaySpeed', () => {
         assert.ok(replaySpeed(winner, winner.pickups[0]) < 0.5);
         assert.equal(replaySpeed(winner, winner.pickups[0] - 600), 1);
         assert.equal(replaySpeed(winner, landing(winner)), 1);
-        const hit = plan({ outcome: 'turret' });
+        const hit = plan({ outcome: 'base' });
         assert.ok(replaySpeed(hit, landing(hit) - 50) < 0.5);
         const knockout = plan({ effects: [{ type: 'eliminated' }] });
         assert.ok(replaySpeed(knockout, landing(knockout) - 50) < 0.5);
@@ -234,7 +234,7 @@ describe('cluster shots in the replay', () => {
     });
 
     it('slows down when any of them hits a base', () => {
-        const flights = planFlights(cluster('player2', { outcome: 'turret' }), 'player1');
+        const flights = planFlights(cluster('player2', { outcome: 'base' }), 'player1');
         assert.ok(replaySpeed(flights[0], landing(flights[1]) - 100) < 0.5);
     });
 });

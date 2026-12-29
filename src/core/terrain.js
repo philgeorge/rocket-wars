@@ -1,28 +1,28 @@
 // core/terrain.js
 // Destructible terrain model: the ground is one line, stored as a list of evenly spaced heights
 // joined by straight lines, and everything below it is solid. Explosions dig round craters in
-// it, and every turret stands on a level pad. Collisions, turrets and drawing all use this same
+// it, and every base stands on a level pad. Collisions, bases and drawing all use this same
 // line. Plain JavaScript with no Phaser or browser dependencies; drawing lives in landscape.js.
 
 /** Distance between ground points, in pixels. A slot is a whole number of these wide. */
 export const POINT_SPACING = 8;
 
 /**
- * Width of a base slot in pixels, matching the turret width. Slots are only the positions a base
+ * Width of a base slot in pixels, matching the width of a base. Slots are only the positions a base
  * can be placed at: they hold no terrain.
  */
 export const SLOT_WIDTH = 40;
 
-/** Spaces between ground points across a slot, so a turret's pad has one more point than this. */
+/** Spaces between ground points across a slot, so a base's pad has one more point than this. */
 const SPACES_PER_SLOT = SLOT_WIDTH / POINT_SPACING;
 
-/** How far a turret's centre sits above the ground, in pixels: down to its drawn outline. */
-export const TURRET_HEIGHT_ABOVE_GROUND = 21;
+/** How far a base's centre sits above the ground, in pixels: down to its drawn outline. */
+export const BASE_HEIGHT_ABOVE_GROUND = 21;
 
 /** Ground this close to the bottom of the world can't be dug away, in pixels. */
 export const BEDROCK_HEIGHT = 15;
 
-/** Most damage a turret can take from dropping when the ground under it is dug away. */
+/** Most damage a base can take from dropping when the ground under it is dug away. */
 export const MAX_FALL_DAMAGE = 10;
 
 /**
@@ -230,18 +230,18 @@ export function slotGroundY(terrain, slot) {
 }
 
 /**
- * Where a turret's centre sits in a slot, once its pad is level.
+ * Where a base's centre sits in a slot, once its pad is level.
  * @param {Terrain} terrain
  * @param {number} slot
  * @returns {{x: number, y: number}}
  */
-export function turretPositionForSlot(terrain, slot) {
-    return { x: (slot + 0.5) * SLOT_WIDTH, y: slotGroundY(terrain, slot) - TURRET_HEIGHT_ABOVE_GROUND };
+export function basePositionForSlot(terrain, slot) {
+    return { x: (slot + 0.5) * SLOT_WIDTH, y: slotGroundY(terrain, slot) - BASE_HEIGHT_ABOVE_GROUND };
 }
 
 /**
  * Level the ground across a slot at its average height, cutting the high side and filling the
- * low side, so a turret stands flat on it.
+ * low side, so a base stands flat on it.
  * @param {Terrain} terrain - Changed in place
  * @param {number} slot
  */
@@ -254,7 +254,7 @@ export function levelPad(terrain, slot) {
 }
 
 /**
- * Damage a turret takes when the ground under it drops: more for a bigger drop, up to
+ * Damage a base takes when the ground under it drops: more for a bigger drop, up to
  * MAX_FALL_DAMAGE.
  * @param {number} drop - Pixels
  * @returns {number}

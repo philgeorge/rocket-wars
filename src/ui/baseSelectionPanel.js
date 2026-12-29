@@ -3,7 +3,7 @@
 
 import { getTeamColorName, getTeamColorCSS } from '../constants.js';
 import { info, trace } from '../logger.js';
-import { createBasePanel, addPanelText } from './panelFactory.js';
+import { createPanel, addPanelText } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
 import { shouldUseMobilePositioning } from '../deviceDetection.js';
 
@@ -48,7 +48,7 @@ export function createBaseSelectionPanel(scene, currentPlayer, isTeleportMode = 
     ];
     
     // Create base panel
-    const panel = createBasePanel(scene);
+    const panel = createPanel(scene);
     
     // Add text content and auto-size panel
     addPanelText(scene, panel, textItems, {

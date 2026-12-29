@@ -15,7 +15,7 @@
   <title>Rocket Wars</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='7' y='4' width='2' height='8' fill='%23cccccc'/%3E%3Cpath d='M8 2 L6 4 L10 4 Z' fill='%23ff4444'/%3E%3Crect x='6' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='9' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='7.5' y='6' width='1' height='1' fill='%2366ccff'/%3E%3Cpath d='M7.5 12 L8 14 L8.5 12 Z' fill='%23ff8800'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/style.css?v=20261229-1808">
+  <link rel="stylesheet" href="src/style.css?v=20261229-1826">
   <!-- Phaser.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js"></script>
   <style>
@@ -69,9 +69,9 @@
 
       <h2>Aiming and firing</h2>
       <ul>
-        <li>Drag your turret or its aiming line to set the angle and power.</li>
+        <li>Drag from your base or its aiming line to set the angle and power.</li>
         <li>Then press FIRE.</li>
-        <li><span class="mouse-word">Click</span> your turret to repeat your last aim.</li>
+        <li><span class="mouse-word">Click</span> your base to repeat your last aim.</li>
         <li class="keyboard-only">Keyboard: Enter to start aiming, ↑ ↓ ← → to adjust, Enter to fire. Esc to scroll with the keys again.</li>
       </ul>
 
@@ -130,68 +130,68 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/aiming.js": "./src/aiming.js?v=37da99bb",
+      "./src/aiming.js": "./src/aiming.js?v=c8413358",
       "./src/balloons.js": "./src/balloons.js?v=8cdddaad",
-      "./src/baseSelection.js": "./src/baseSelection.js?v=cdec30ad",
+      "./src/base.js": "./src/base.js?v=0bdd20ae",
+      "./src/baseSelection.js": "./src/baseSelection.js?v=96159405",
       "./src/bonusIcons.js": "./src/bonusIcons.js?v=ff6e961b",
       "./src/camera.js": "./src/camera.js?v=293577cf",
-      "./src/constants.js": "./src/constants.js?v=0bd0ed50",
-      "./src/core/aim.js": "./src/core/aim.js?v=cafb6031",
-      "./src/core/bonusItems.js": "./src/core/bonusItems.js?v=4cf4ce68",
+      "./src/constants.js": "./src/constants.js?v=d1fb6e6a",
+      "./src/core/aim.js": "./src/core/aim.js?v=3f3b8faa",
+      "./src/core/bonusItems.js": "./src/core/bonusItems.js?v=8e43363a",
       "./src/core/cluster.js": "./src/core/cluster.js?v=7a7517a4",
-      "./src/core/cpu.js": "./src/core/cpu.js?v=16abdbd6",
+      "./src/core/cpu.js": "./src/core/cpu.js?v=b320e92a",
       "./src/core/cpuNames.js": "./src/core/cpuNames.js?v=818afb05",
-      "./src/core/damage.js": "./src/core/damage.js?v=7fcafc9c",
-      "./src/core/gameState.js": "./src/core/gameState.js?v=a4997700",
-      "./src/core/landscape.js": "./src/core/landscape.js?v=b9188ee5",
-      "./src/core/players.js": "./src/core/players.js?v=d2613ef3",
+      "./src/core/damage.js": "./src/core/damage.js?v=c5bdc016",
+      "./src/core/gameState.js": "./src/core/gameState.js?v=dc06f487",
+      "./src/core/landscape.js": "./src/core/landscape.js?v=371f730a",
+      "./src/core/players.js": "./src/core/players.js?v=0ba03606",
       "./src/core/random.js": "./src/core/random.js?v=f15c87c6",
       "./src/core/roundRecord.js": "./src/core/roundRecord.js?v=9c98120d",
-      "./src/core/rounds.js": "./src/core/rounds.js?v=7a6f9253",
+      "./src/core/rounds.js": "./src/core/rounds.js?v=f1e8578e",
       "./src/core/scoring.js": "./src/core/scoring.js?v=e9d5ca26",
       "./src/core/settings.js": "./src/core/settings.js?v=05436a24",
-      "./src/core/terrain.js": "./src/core/terrain.js?v=2591504f",
-      "./src/core/trajectory.js": "./src/core/trajectory.js?v=578cd23c",
-      "./src/core/worldSize.js": "./src/core/worldSize.js?v=d3a438ba",
+      "./src/core/terrain.js": "./src/core/terrain.js?v=51028147",
+      "./src/core/trajectory.js": "./src/core/trajectory.js?v=8092fc10",
+      "./src/core/worldSize.js": "./src/core/worldSize.js?v=cb2c2f3f",
       "./src/debugSettings.js": "./src/debugSettings.js?v=3e947f32",
       "./src/deviceDetection.js": "./src/deviceDetection.js?v=b31c96a9",
       "./src/frameTime.js": "./src/frameTime.js?v=26b2ac06",
-      "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=bac5381a",
+      "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=33967629",
       "./src/gameSetup.js": "./src/gameSetup.js?v=3333dece",
-      "./src/humanPlayer.js": "./src/humanPlayer.js?v=011f72d7",
+      "./src/humanPlayer.js": "./src/humanPlayer.js?v=70e56f57",
       "./src/input/inputManager.js": "./src/input/inputManager.js?v=a0253952",
-      "./src/input/keyboardInput.js": "./src/input/keyboardInput.js?v=2a8bf524",
-      "./src/input/mouseInput.js": "./src/input/mouseInput.js?v=523ccf72",
-      "./src/landscape.js": "./src/landscape.js?v=b2a73716",
-      "./src/lastShotPath.js": "./src/lastShotPath.js?v=6f392159",
+      "./src/input/keyboardInput.js": "./src/input/keyboardInput.js?v=6ecfad1c",
+      "./src/input/mouseInput.js": "./src/input/mouseInput.js?v=55536f01",
+      "./src/landscape.js": "./src/landscape.js?v=4c0e2879",
+      "./src/lastShotPath.js": "./src/lastShotPath.js?v=500674f0",
       "./src/logger.js": "./src/logger.js?v=76fbc746",
-      "./src/openingSweep.js": "./src/openingSweep.js?v=6c65601f",
-      "./src/projectile.js": "./src/projectile.js?v=e079d527",
-      "./src/replayPlan.js": "./src/replayPlan.js?v=e0cde90b",
-      "./src/resolutionPlayback.js": "./src/resolutionPlayback.js?v=8797467c",
-      "./src/roundFlow.js": "./src/roundFlow.js?v=f0282318",
-      "./src/roundHistory.js": "./src/roundHistory.js?v=f0ca4a23",
-      "./src/roundReplay.js": "./src/roundReplay.js?v=b39b0c25",
+      "./src/openingSweep.js": "./src/openingSweep.js?v=48370168",
+      "./src/projectile.js": "./src/projectile.js?v=8870ab3a",
+      "./src/replayPlan.js": "./src/replayPlan.js?v=d8d80e75",
+      "./src/resolutionPlayback.js": "./src/resolutionPlayback.js?v=47b1cdd0",
+      "./src/roundFlow.js": "./src/roundFlow.js?v=94f210ba",
+      "./src/roundHistory.js": "./src/roundHistory.js?v=c5b7b1dc",
+      "./src/roundReplay.js": "./src/roundReplay.js?v=a10cc3cd",
       "./src/sky.js": "./src/sky.js?v=6110a8b8",
       "./src/storage.js": "./src/storage.js?v=ced33242",
-      "./src/testMode.js": "./src/testMode.js?v=2e3ca702",
-      "./src/turret.js": "./src/turret.js?v=28aaefb8",
-      "./src/ui/actionPanel.js": "./src/ui/actionPanel.js?v=a701e62b",
-      "./src/ui/aimReadout.js": "./src/ui/aimReadout.js?v=110f7f93",
-      "./src/ui/banner.js": "./src/ui/banner.js?v=3f798800",
-      "./src/ui/baseSelectionPanel.js": "./src/ui/baseSelectionPanel.js?v=0f6b8691",
-      "./src/ui/environmentPanel.js": "./src/ui/environmentPanel.js?v=6d0e83a4",
-      "./src/ui/index.js": "./src/ui/index.js?v=3bd8fdeb",
-      "./src/ui/panelFactory.js": "./src/ui/panelFactory.js?v=e43a8f3e",
-      "./src/ui/playerStatsPanel.js": "./src/ui/playerStatsPanel.js?v=69cd29ae",
-      "./src/ui/replayPanel.js": "./src/ui/replayPanel.js?v=ab5adede",
+      "./src/testMode.js": "./src/testMode.js?v=c9f13221",
+      "./src/ui/actionPanel.js": "./src/ui/actionPanel.js?v=b767fc03",
+      "./src/ui/aimReadout.js": "./src/ui/aimReadout.js?v=96bbe400",
+      "./src/ui/banner.js": "./src/ui/banner.js?v=1e6ed6e2",
+      "./src/ui/baseSelectionPanel.js": "./src/ui/baseSelectionPanel.js?v=05ef12c9",
+      "./src/ui/environmentPanel.js": "./src/ui/environmentPanel.js?v=ed59f192",
+      "./src/ui/index.js": "./src/ui/index.js?v=0adb1d13",
+      "./src/ui/panelFactory.js": "./src/ui/panelFactory.js?v=2832034a",
+      "./src/ui/playerStatsPanel.js": "./src/ui/playerStatsPanel.js?v=7c874ab6",
+      "./src/ui/replayPanel.js": "./src/ui/replayPanel.js?v=8371715f",
       "./src/ui/resultsSequence.js": "./src/ui/resultsSequence.js?v=7932e6d1",
-      "./src/ui/testPanel.js": "./src/ui/testPanel.js?v=b14365f8",
+      "./src/ui/testPanel.js": "./src/ui/testPanel.js?v=4b6dd38e",
       "./src/ui/uiScene.js": "./src/ui/uiScene.js?v=0aa277cf",
       "./src/ui/updateUI.js": "./src/ui/updateUI.js?v=b8c63181"
     }
   }
   </script>
-  <script type="module" src="src/main.js?v=20261229-1808"></script>
+  <script type="module" src="src/main.js?v=20261229-1826"></script>
 </body>
 </html>

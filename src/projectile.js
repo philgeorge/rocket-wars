@@ -12,16 +12,16 @@ import { launch, PROJECTILE_RADIUS } from './core/trajectory.js';
  * @param {number} startY - Starting Y position
  * @param {number} angle - Launch angle in radians
  * @param {number} power - Launch power (0.1 to 1.0)
- * @param {string} [team] - Team key of firing turret so projectile/trail use player colour
+ * @param {string} [team] - Team key of firing base so projectile/trail use player colour
  * @param {import('./core/bonusItems.js').SpecialShot|null} [special] - A heavy shot is drawn bigger, and a cluster shot as three together
- * @returns {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number, sizeScale?: number}}
+ * @returns {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingBase?: any, teamColor?: number, sizeScale?: number}}
  */
 export function createProjectile(scene, startX, startY, angle, power, team, special = null) {
     // Create projectile graphics (small rocket/bullet)
-    const projectile = /** @type {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingTurret?: any, baseColor?: number, sizeScale?: number}} */ (scene.add.graphics());
+    const projectile = /** @type {Phaser.GameObjects.Graphics & {flight: import('./core/trajectory.js').Flight, trail: Array<{x: number, y: number, time: number}>, maxTrailLength: number, isProjectile: boolean, startTime: number, trailGraphics?: Phaser.GameObjects.Graphics, firingBase?: any, teamColor?: number, sizeScale?: number}} */ (scene.add.graphics());
 
     // Team colour (red if not supplied)
-    projectile.baseColor = team ? getTeamColorHex(team) : 0xff6b6b;
+    projectile.teamColor = team ? getTeamColorHex(team) : 0xff6b6b;
     drawMissile(projectile, special);
 
     // Position at start location
@@ -44,7 +44,7 @@ export function createProjectile(scene, startX, startY, angle, power, team, spec
 
 /**
  * Draw a missile, replacing how it was drawn before.
- * @param {Phaser.GameObjects.Graphics & {baseColor?: number, sizeScale?: number}} projectile
+ * @param {Phaser.GameObjects.Graphics & {teamColor?: number, sizeScale?: number}} projectile
  * @param {import('./core/bonusItems.js').SpecialShot|null} special
  */
 export function drawMissile(projectile, special) {
@@ -58,7 +58,7 @@ export function drawMissile(projectile, special) {
     const centres = special === 'cluster' ? [[0, -radius * 1.15], [-radius, radius * 0.6], [radius, radius * 0.6]] : [[0, 0]];
 
     // Lighter and darker variants of the team colour for simple contrast
-    const { red, green, blue } = Phaser.Display.Color.ValueToColor(projectile.baseColor ?? 0xff6b6b);
+    const { red, green, blue } = Phaser.Display.Color.ValueToColor(projectile.teamColor ?? 0xff6b6b);
     const shade = (/** @type {number} */ change) => {
         const [r, g, b] = [red, green, blue].map(value => Math.max(0, Math.min(255, value + change)));
         return Phaser.Display.Color.GetColor(r, g, b);
@@ -98,7 +98,7 @@ export function updateProjectileTrail(projectile) {
 /**
  * Draw projectile trail as a single connected path with gradient effect
  * @param {Phaser.Scene} scene - The Phaser scene
- * @param {Phaser.GameObjects.Graphics & {trail: Array<{x: number, y: number, time: number}>, trailGraphics?: Phaser.GameObjects.Graphics, baseColor?: number, sizeScale?: number}} projectile
+ * @param {Phaser.GameObjects.Graphics & {trail: Array<{x: number, y: number, time: number}>, trailGraphics?: Phaser.GameObjects.Graphics, teamColor?: number, sizeScale?: number}} projectile
  */
 export function drawProjectileTrail(scene, projectile) {
     if (!projectile.trailGraphics) {
@@ -122,8 +122,8 @@ export function drawProjectileTrail(scene, projectile) {
         const alpha = (seg + 1) / numSegments; // Fade from 0 to 1
         const lineWidth = alpha * 2 * (projectile.sizeScale ?? 1); // Thicker lines at front of trail
         
-        // Use the stored baseColor (player colour). Slightly fade earlier segments.
-        projectile.trailGraphics.lineStyle(lineWidth, projectile.baseColor || 0xff6b6b, alpha * 0.6);
+        // Use the stored teamColor (player colour). Slightly fade earlier segments.
+        projectile.trailGraphics.lineStyle(lineWidth, projectile.teamColor || 0xff6b6b, alpha * 0.6);
         projectile.trailGraphics.beginPath();
         
         // Start the path
@@ -144,10 +144,10 @@ export function drawProjectileTrail(scene, projectile) {
  * @param {number} x - Explosion X coordinate
  * @param {number} y - Explosion Y coordinate
  * @param {number} [radius=80] - Maximum explosion radius
- * @param {string} [hitType='turret'] - Type of hit ('terrain' or 'turret') for shake intensity
+ * @param {string} [hitType='base'] - Type of hit ('terrain' or 'base') for shake intensity
  * @returns {null}
  */
-export function createExplosion(scene, x, y, radius = 80, hitType = 'turret') {
+export function createExplosion(scene, x, y, radius = 80, hitType = 'base') {
     info(`💥 Creating explosion at (${Math.round(x)}, ${Math.round(y)}) with radius ${radius}`);
     
     // Define explosion ring colors (from center outward)
@@ -214,8 +214,8 @@ export function createExplosion(scene, x, y, radius = 80, hitType = 'turret') {
     // Add screen shake effect for impact
     if (scene.cameras && scene.cameras.main) {
         // Reduce shake intensity for terrain hits
-        const baseShakeIntensity = Math.min(0.02, radius / 1000); // Scale shake with explosion size
-        const shakeIntensity = hitType === 'terrain' ? baseShakeIntensity * 0.5 : baseShakeIntensity;
+        const fullShakeIntensity = Math.min(0.02, radius / 1000); // Scale shake with explosion size
+        const shakeIntensity = hitType === 'terrain' ? fullShakeIntensity * 0.5 : fullShakeIntensity;
         scene.cameras.main.shake(200, shakeIntensity);
     }
     

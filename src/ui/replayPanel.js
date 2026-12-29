@@ -1,7 +1,7 @@
 // replayPanel.js
 // Buttons for watching the last game's rounds again (see src/roundReplay.js).
 
-import { addPanelButton, createBasePanel } from './panelFactory.js';
+import { addPanelButton, createPanel } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
 
 const COLORS = { fill: 0x333333, stroke: 0x777777, text: '#dddddd' };
@@ -19,7 +19,7 @@ export function createReplayPanel(scene, { onPrevious, onReplay, onNext, onCopy,
     const BUTTON_HEIGHT = 44;
     const GAP = 5;
 
-    const panel = /** @type {ReplayPanel} */ (/** @type {any} */ (createBasePanel(scene)));
+    const panel = /** @type {ReplayPanel} */ (/** @type {any} */ (createPanel(scene)));
     let right = PADDING;
     const addButton = (/** @type {string} */ text, /** @type {number} */ width, /** @type {() => void} */ onClick) => {
         const button = addPanelButton(scene, panel, {

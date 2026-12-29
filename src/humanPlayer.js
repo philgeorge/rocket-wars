@@ -1,17 +1,17 @@
 // humanPlayer.js
-// The human player in the scene: their turret, and whether they can act right now.
+// The human player in the scene: their base, and whether they can act right now.
 
 import { actionsLeft, canPlayerAct } from './core/rounds.js';
 import { humanPlayerKey } from './core/players.js';
 
 /**
- * The human player's turret, or null.
+ * The human player's base, or null.
  * @param {Scene} scene
  * @returns {any}
  */
-export function humanTurret(scene) {
+export function humanBase(scene) {
     const key = scene.gameState ? humanPlayerKey(scene.gameState) : null;
-    return (key && scene.turrets?.find(turret => turret.team === key)) || null;
+    return (key && scene.bases?.find(base => base.team === key)) || null;
 }
 
 /**

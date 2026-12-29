@@ -22,8 +22,8 @@ export function handleGameEnd(scene, reason, summaryMs) {
     const winner = ranked[0];
     ui.time.delayedCall(summaryMs, () => playResultsSequence(ui, scene.gameState, ranked, {
         onFinished: () => {
-            const winnerTurret = scene.turrets.find(turret => turret.team === `player${winner.number}`);
-            if (winnerTurret) scene.cameras.main.pan(winnerTurret.x, winnerTurret.y - 100, 2000, 'Power2');
+            const winnerBase = scene.bases.find(base => base.team === `player${winner.number}`);
+            if (winnerBase) scene.cameras.main.pan(winnerBase.x, winnerBase.y - 100, 2000, 'Power2');
         },
         onRestart: () => {
             info('🔄 Restarting to setup...');

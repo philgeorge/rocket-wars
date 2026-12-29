@@ -1,6 +1,6 @@
-// Shared set-up for the round and CPU tests: a flat world and a game with placed turrets.
+// Shared set-up for the round and CPU tests: a flat world and a game with placed bases.
 import { createGameState } from '../../src/core/gameState.js';
-import { placeTurret } from '../../src/core/players.js';
+import { placeBase } from '../../src/core/players.js';
 import { createTerrain } from '../../src/core/terrain.js';
 
 export const WORLD_WIDTH = 4000;
@@ -17,13 +17,13 @@ export function flatTerrain(surfaceY = () => GROUND_Y) {
 }
 
 /**
- * A game with a human (player1) and CPUs, no wind, and turrets placed in the given slots.
+ * A game with a human (player1) and CPUs, no wind, and bases placed in the given slots.
  * @param {{ levels?: number[], slots?: number[], planningTime?: number }} [options]
  */
 export function makeGame({ levels = [3, 3], slots = [10, 50, 90], planningTime = 30 } = {}) {
     const terrain = flatTerrain();
     const players = [{ kind: 'human', name: 'Pat' }, ...levels.map((level, i) => ({ kind: 'cpu', name: `Cpu${i}`, level }))];
     const gameState = createGameState({ players, planningTime, windVariation: 0 }, () => 0.5);
-    players.forEach((_, i) => placeTurret(gameState, `player${i + 1}`, terrain, slots[i]));
+    players.forEach((_, i) => placeBase(gameState, `player${i + 1}`, terrain, slots[i]));
     return { gameState, terrain };
 }

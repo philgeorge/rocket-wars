@@ -1,11 +1,11 @@
 // baseSelection.js
 // Choosing where bases go: everyone's first ones, and where the human teleports to.
 
-import { createGunTurret } from './turret.js';
+import { createBaseSprite } from './base.js';
 import { createBaseSelectionPanel, hideBaseSelectionPanel } from './ui/index.js';
-import { alivePlayerKeys, humanPlayerKey, isCpuPlayer, placeTurret } from './core/players.js';
+import { alivePlayerKeys, humanPlayerKey, isCpuPlayer, placeBase } from './core/players.js';
 import { info, trace, error as logError } from './logger.js';
-import { listFreeSlots, slotAtX, turretPositionForSlot } from './core/terrain.js';
+import { listFreeSlots, slotAtX, basePositionForSlot } from './core/terrain.js';
 import { chooseBaseSlot } from './core/cpu.js';
 import { drawLandscape } from './landscape.js';
 
@@ -23,21 +23,21 @@ function occupiedSlots(gameState, exceptKey = null) {
 /**
  * Place everyone's first base: the human chooses theirs, then the CPU players' all appear together.
  * @param {Scene} scene
- * @returns {Promise<TurretContainer[]>} Everyone's turrets
+ * @returns {Promise<BaseSprite[]>} Everyone's bases
  */
 export async function initializeBaseSelection(scene) {
     /** How long the human's new base is shown before the others appear, in milliseconds. */
     const BASE_PAUSE_MS = 500;
 
     const { gameState, terrain } = scene;
-    /** @type {TurretContainer[]} */
-    const turrets = [];
+    /** @type {BaseSprite[]} */
+    const bases = [];
 
     /** @param {string} key @param {number} slot */
-    function placeBase(key, slot) {
-        // Also levels the ground, to meet the turret where the preview showed it
-        const { x, y } = placeTurret(gameState, key, terrain, slot);
-        turrets.push(createGunTurret(scene, x, y, key));
+    function addBase(key, slot) {
+        // Also levels the ground, to meet the base where the preview showed it
+        const { x, y } = placeBase(gameState, key, terrain, slot);
+        bases.push(createBaseSprite(scene, x, y, key));
         info(`🎯 ${gameState.players[key].name}'s base is in slot ${slot}`);
     }
 
@@ -46,17 +46,17 @@ export async function initializeBaseSelection(scene) {
     const chosen = await new Promise(resolve => {
         startSinglePlayerSlotSelection(scene, human, listFreeSlots(terrain), { onBaseSelected: resolve });
     });
-    placeBase(human, chosen);
+    addBase(human, chosen);
     drawLandscape(scene);
     await new Promise(resolve => scene.time.delayedCall(BASE_PAUSE_MS, resolve));
 
     for (const key of alivePlayerKeys(gameState).filter(key => isCpuPlayer(gameState, key))) {
         const slot = chooseBaseSlot(terrain, occupiedSlots(gameState));
         if (slot === -1) logError(`❌ No free slot for ${key}'s base`);
-        else placeBase(key, slot);
+        else addBase(key, slot);
     }
     drawLandscape(scene);
-    return turrets;
+    return bases;
 }
 
 /**
@@ -73,7 +73,7 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
     // Track the currently highlighted slot (by mouse/keyboard)
     let highlightedSlot = -1;
     let currentPanel = createBaseSelectionPanel(scene.ui, { name, team: playerKey }, isTeleportMode);
-    let previewTurret = null;
+    let previewBase = null;
     let isSelectionActive = true;
     const keyboardHandlers = [];
     // Input listeners we must remove on cleanup
@@ -122,7 +122,7 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
         let bestIdx = availableSlots[0];
         let bestDist = Infinity;
         for (const idx of availableSlots) {
-            const d = Math.abs(turretPositionForSlot(terrain, idx).x - centerX);
+            const d = Math.abs(basePositionForSlot(terrain, idx).x - centerX);
             if (d < bestDist) { bestDist = d; bestIdx = idx; }
         }
         highlightedSlot = bestIdx;
@@ -143,9 +143,9 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
             // Over an occupied or invalid spot: keep the last valid selection so Enter still works
             if (idx === -1 || !availableSet.has(idx)) return;
             // Pointer moves fire constantly: only rebuild the preview when the slot actually changes
-            if (idx === highlightedSlot && previewTurret) return;
+            if (idx === highlightedSlot && previewBase) return;
             highlightedSlot = idx;
-            // update preview turret only
+            // update preview base only
             clearPreview();
             createPreview(idx);
         }
@@ -153,7 +153,7 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
         let downX = 0, downY = 0;
         let dragging = false;
         const DRAG_THRESHOLD = 10; // pixels
-        const ACCEPT_RADIUS = 35; // around turret preview position
+        const ACCEPT_RADIUS = 35; // around base preview position
 
         pointerMoveHandler = (pointer) => {
             if (!isSelectionActive) return;
@@ -184,11 +184,11 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
                 const idx = slotAtX(terrain, worldX);
                 updateHighlightToIndex(idx);
             }
-            // Update cursor only when actually over a selectable spot near turret position
+            // Update cursor only when actually over a selectable spot near base position
             if (scene.input?.setDefaultCursor) {
                 const idxForCursor = slotAtX(terrain, worldX);
                 if (idxForCursor !== -1 && availableSet.has(idxForCursor)) {
-                    const pos = turretPositionForSlot(terrain, idxForCursor);
+                    const pos = basePositionForSlot(terrain, idxForCursor);
                     const dist = Math.hypot(worldX - pos.x, worldY - pos.y);
                     if (dist <= ACCEPT_RADIUS) {
                         scene.input.setDefaultCursor('pointer');
@@ -217,7 +217,7 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
             const upY = pointer.worldY ?? (pointer.y + cam.scrollY);
             // If pointer moved too much, treat as drag/scroll: do not place
             if (Math.hypot(upX - downX, upY - downY) > DRAG_THRESHOLD) {
-                trace('🖱️ Drag detected during base selection; not placing turret');
+                trace('🖱️ Drag detected during base selection; not placing base');
                 dragging = false;
                 return;
             }
@@ -227,13 +227,13 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
                 trace(`🚫 Tap at x=${upX.toFixed(1)} did not hit an available slot`);
                 return;
             }
-            const pos = turretPositionForSlot(terrain, idx);
-            // Require tap near where turret would be drawn
+            const pos = basePositionForSlot(terrain, idx);
+            // Require tap near where base would be drawn
             const dist = Math.hypot(upX - pos.x, upY - pos.y);
             if (dist <= ACCEPT_RADIUS) {
                 finalize(idx);
             } else {
-                trace(`🚫 Tap (${upX.toFixed(1)},${upY.toFixed(1)}) too far from turret position (${pos.x.toFixed(1)},${pos.y.toFixed(1)}) (d=${dist.toFixed(1)})`);
+                trace(`🚫 Tap (${upX.toFixed(1)},${upY.toFixed(1)}) too far from base position (${pos.x.toFixed(1)},${pos.y.toFixed(1)}) (d=${dist.toFixed(1)})`);
             }
         };
         scene.input.on('pointerdown', pointerDownHandler);
@@ -338,7 +338,7 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
         const curPos = availableSlots.indexOf(highlightedSlot);
         const nextPos = (curPos + (dir < 0 ? -1 : 1) + availableSlots.length) % availableSlots.length;
         highlightedSlot = availableSlots[nextPos];
-        const pos = turretPositionForSlot(terrain, highlightedSlot);
+        const pos = basePositionForSlot(terrain, highlightedSlot);
         const cam = scene.cameras.main;
         keyboardPanActive = true;
         // Suppress center-preview for the duration of the pan (and a bit after)
@@ -367,15 +367,15 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
     }
 
     function createPreview(idx) {
-        const pos = turretPositionForSlot(terrain, idx);
-        previewTurret = createGunTurret(scene, pos.x, pos.y, playerKey);
-        previewTurret.setAlpha(0.5);
-        previewTurret.disableInteractive();
-        previewTurret.setDepth(900);
-        trace(`👁️ Showing preview turret at slot ${idx} (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`);
+        const pos = basePositionForSlot(terrain, idx);
+        previewBase = createBaseSprite(scene, pos.x, pos.y, playerKey);
+        previewBase.setAlpha(0.5);
+        previewBase.disableInteractive();
+        previewBase.setDepth(900);
+        trace(`👁️ Showing preview base at slot ${idx} (${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`);
     }
 
-    function clearPreview() { if (previewTurret) { previewTurret.destroy(); previewTurret = null; } }
+    function clearPreview() { if (previewBase) { previewBase.destroy(); previewBase = null; } }
 
     function finalize(idx) {
         if (!isSelectionActive) return;

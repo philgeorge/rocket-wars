@@ -5,7 +5,7 @@
 
 import { getTeamColorCSS } from './constants.js';
 import { isTouchDevice } from './deviceDetection.js';
-import { humanTurret } from './humanPlayer.js';
+import { humanBase } from './humanPlayer.js';
 import { REPLAY_ZOOM } from './resolutionPlayback.js';
 import { showBanner } from './ui/banner.js';
 import { info } from './logger.js';
@@ -23,7 +23,7 @@ export async function playOpeningSweep(scene) {
 
     const camera = scene.cameras.main;
     const { width: worldWidth, height: worldHeight } = camera.getBounds();
-    const home = humanTurret(scene) ?? { x: worldWidth / 2, y: worldHeight / 2 };
+    const home = humanBase(scene) ?? { x: worldWidth / 2, y: worldHeight / 2 };
     const names = addNames(scene);
     // The panels would hide the highest balloons, and the names show who is who
     const panels = [scene.ui.environmentPanel, scene.ui.playerStatsPanel];
@@ -99,10 +99,10 @@ function addNames(scene) {
 
     /** @type {Phaser.GameObjects.Text[]} */
     const names = [];
-    for (const turret of [...scene.turrets].sort((a, b) => a.x - b.x)) {
-        const name = scene.gameState.players[turret.team]?.name ?? turret.team;
-        const text = scene.add.text(turret.x, turret.y - ABOVE_BASE, name, {
-            fontSize: '1.1rem', fontStyle: 'bold', color: getTeamColorCSS(turret.team), stroke: '#000000', strokeThickness: 4
+    for (const base of [...scene.bases].sort((a, b) => a.x - b.x)) {
+        const name = scene.gameState.players[base.team]?.name ?? base.team;
+        const text = scene.add.text(base.x, base.y - ABOVE_BASE, name, {
+            fontSize: '1.1rem', fontStyle: 'bold', color: getTeamColorCSS(base.team), stroke: '#000000', strokeThickness: 4
         }).setOrigin(0.5, 1).setDepth(1000).setScale(1 / REPLAY_ZOOM); // Full size once zoomed out
         // The nearest base to the left is the only one that can be in the way, or a name stacked on it
         for (const other of names) {

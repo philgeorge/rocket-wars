@@ -9,9 +9,9 @@ import { getTeamColorHex } from './constants.js';
  * Draw the paths of shots as dotted lines, replacing any shown before.
  * @param {Scene} scene
  * @param {Array<{playerKey: string, path: Array<{x: number, y: number}>}>} shots - All by one player
- * @param {{x: number, y: number}} turret - The shooter's turret, to tell later if it has moved
+ * @param {{x: number, y: number}} base - The shooter's base, to tell later if it has moved
  */
-export function showLastShotPaths(scene, shots, turret) {
+export function showLastShotPaths(scene, shots, base) {
     /** How faded the dots are. */
     const DOT_ALPHA = 0.6;
 
@@ -20,7 +20,7 @@ export function showLastShotPaths(scene, shots, turret) {
     graphics.fillStyle(getTeamColorHex(shots[0].playerKey), DOT_ALPHA);
     for (const { path } of shots) drawDots(graphics, path);
     scene.lastShotPath = graphics;
-    scene.lastShotFrom = { x: turret.x, y: turret.y };
+    scene.lastShotFrom = { x: base.x, y: base.y };
 }
 
 /**
@@ -51,14 +51,14 @@ function drawDots(graphics, path) {
 }
 
 /**
- * Remove the last shot's path if the turret it was fired from has gone or moved, since it no
+ * Remove the last shot's path if the base it was fired from has gone or moved, since it no
  * longer shows where a shot from there would go.
  * @param {Scene} scene
- * @param {{x: number, y: number}|null} turret - The shooter's turret, if it is still there
+ * @param {{x: number, y: number}|null} base - The shooter's base, if it is still there
  */
-export function clearLastShotPathIfMoved(scene, turret) {
+export function clearLastShotPathIfMoved(scene, base) {
     const from = scene.lastShotFrom;
-    if (!turret || !from || Math.hypot(turret.x - from.x, turret.y - from.y) > 1) clearLastShotPath(scene);
+    if (!base || !from || Math.hypot(base.x - from.x, base.y - from.y) > 1) clearLastShotPath(scene);
 }
 
 /**

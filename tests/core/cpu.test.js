@@ -229,7 +229,7 @@ describe('aiming', () => {
             const random = createSeededRandom(10);
             for (let round = 0; round < 5; round++) {
                 const { spot } = chooseShot(gameState, 'player2', 'player1', terrain, random);
-                const strayed = spot.x - gameState.player1.turret.x - gameState.cpuMemory.player2.aimError.miss;
+                const strayed = spot.x - gameState.player1.base.x - gameState.cpuMemory.player2.aimError.miss;
                 assert.ok(Math.abs(strayed) <= CPU_SKILL[1].wobble + 1e-9, `slot ${slot}: ${strayed}`);
             }
         }
@@ -255,12 +255,12 @@ describe('aiming', () => {
         const { gameState } = makeGame();
         // A tall hill close to the CPU, which only a steep shot clears
         const terrain = flatTerrain(i => (i === 44 || i === 45 ? 400 : 700));
-        const target = gameState.player1.turret;
+        const target = gameState.player1.base;
         const { world } = roundWorld(gameState, terrain);
         const outcomeFor = (/** @type {number} */ error) => {
-            const seen = misjudgeHills(terrain, gameState.player2.turret, target, error);
+            const seen = misjudgeHills(terrain, gameState.player2.base, target, error);
             const { angle, power } = findIdealShot(gameState, 'player2', 'player1', seen);
-            return simulateShot({ ...gunTipPosition(gameState.player2.turret, angle), angle, power }, flightConditions(gameState.gravity, 0), world);
+            return simulateShot({ ...gunTipPosition(gameState.player2.base, angle), angle, power }, flightConditions(gameState.gravity, 0), world);
         };
         const low = outcomeFor(-0.8);
         assert.ok(low.type === 'terrain' && low.x > 1700 && low.x < 1860, `stopped at ${low.x}`);
@@ -270,12 +270,12 @@ describe('aiming', () => {
         const { gameState, terrain } = makeGame({ levels: [5, 5] });
         const random = createSeededRandom(11);
         const conditions = flightConditions(gameState.gravity, 0);
-        const world = { terrain, turrets: [], width: terrain.width, height: terrain.height };
+        const world = { terrain, bases: [], width: terrain.width, height: terrain.height };
         const misses = [];
         for (let round = 0; round < 6; round++) {
             const { angle, power } = chooseShot(gameState, 'player2', 'player1', terrain, random);
-            const outcome = simulateShot({ ...gunTipPosition(gameState.player2.turret, angle), angle, power }, conditions, world);
-            misses.push(Math.abs(outcome.x - gameState.player1.turret.x));
+            const outcome = simulateShot({ ...gunTipPosition(gameState.player2.base, angle), angle, power }, conditions, world);
+            misses.push(Math.abs(outcome.x - gameState.player1.base.x));
         }
         assert.ok(misses[5] < 150, `misses: ${misses.map(m => m.toFixed(0)).join(', ')}`);
     });
