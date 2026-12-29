@@ -8,7 +8,7 @@ Ranking by remaining health often rewarded whoever nobody had shot at. Points re
 
 - **Damage:** 1 point for each point of health taken from another player, multiplied for long shots. Only health the victim had left counts.
 - **Long shots:** ×1 up to 20 slots away, then 0.02 more for each slot, up to ×2 at 70 slots or more (45 slots gives ×1.5). Distance is measured between the two bases, and a slot is 40px. A full-power shot reaches about 69 slots at default gravity with no wind, and further in low gravity.
-- **Kills:** 25 points, on top of the damage. The long shot multiplier doesn't apply.
+- **Kills:** 15 points, on top of the damage. The long shot multiplier doesn't apply. It was 25 until the most a normal direct hit can do came down to 35.
 - **Falls:** damage from a fall belongs to the player whose shot dug the ground away, and so does the kill.
 - **Hurting yourself:** scores nothing.
 - **Shots from players destroyed earlier in the same round:** still score, as everyone locked in together.

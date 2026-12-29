@@ -4,7 +4,7 @@
 // with no Phaser or browser dependencies.
 
 /** Points for destroying an opponent, on top of the points for the damage. */
-export const KILL_POINTS = 25;
+export const KILL_POINTS = 15;
 
 /** Hits up to this many slots away score 1 point for each point of damage. */
 export const LONG_SHOT_FROM_SLOTS = 20;

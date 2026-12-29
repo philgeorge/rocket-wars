@@ -8,6 +8,7 @@ import {
     canPlayerAct, endRound, lockInAction, lockInDueCpus, planningTimeRemaining, resolveRound,
     roundSummary, shouldStartResolution, startRound
 } from '../../src/core/rounds.js';
+import { KILL_POINTS } from '../../src/core/scoring.js';
 import { makeGame } from './roundFixtures.js';
 
 const T0 = 100000; // Clock time when planning starts
@@ -228,7 +229,7 @@ describe('resolveRound', () => {
         gameState.lockedActions.player1 = [{ ...shotAt(gameState, terrain, 'player1', 'player2'), lockedAt: 2000 }];
         const events = resolveRound(gameState, terrain);
         const eliminated = events.findIndex(e => e.type === 'eliminated');
-        assert.deepEqual(events[eliminated], { type: 'eliminated', playerKey: 'player1', killerKey: 'player2', points: 25 });
+        assert.deepEqual(events[eliminated], { type: 'eliminated', playerKey: 'player1', killerKey: 'player2', points: KILL_POINTS });
         assert.equal(gameState.player2.kills, 1);
         assert.equal(gameState.player1.deaths, 1);
         const lastShot = events.findIndex(e => e.type === 'shot' && e.playerKey === 'player1');
@@ -246,7 +247,7 @@ describe('resolveRound', () => {
             const [hit] = events.filter(e => e.type === 'damage');
             assert.equal(hit.multiplier, multiplier);
             assert.equal(hit.points, Math.round(20 * multiplier), 'only the health there was to lose');
-            assert.equal(gameState.player2.points, hit.points + 25);
+            assert.equal(gameState.player2.points, hit.points + KILL_POINTS);
         }
     });
     it('scores nothing for hurting yourself', () => {
@@ -318,10 +319,10 @@ describe('roundSummary', () => {
             damage('player1', 'player1', 30),
             { type: 'eliminated', playerKey: 'player1', killerKey: null, points: 0 },
             damage('player3', 'player2', 20, 1.54),
-            { type: 'eliminated', playerKey: 'player3', killerKey: 'player2', points: 25 }
+            { type: 'eliminated', playerKey: 'player3', killerKey: 'player2', points: KILL_POINTS }
         ];
         assert.deepEqual(roundSummary(/** @type {any} */ (events), nameOf), 
-            ['Hal🤖 destroyed Ava🤖 from distance: +56 points', 'Pat destroyed themself: no points', 'Ava🤖 hit Hal🤖: +90 points']);
+            [`Hal🤖 destroyed Ava🤖 from distance: +${31 + KILL_POINTS} points`, 'Pat destroyed themself: no points', 'Ava🤖 hit Hal🤖: +90 points']);
     });
     it('then gives the points from hits, highest first, with none for self damage', () => {
         const events = [damage('player1', 'player2', 10), damage('player1', 'player2', 15), damage('player3', 'player1', 20, 1.5), damage('player2', 'player2', 40)];

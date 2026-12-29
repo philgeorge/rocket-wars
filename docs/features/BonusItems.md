@@ -42,7 +42,7 @@ Balloons, the setting for how many, and four bonuses. The amounts are starting p
 | Bonus | Effect | Amount |
 |---|---|---|
 | Health | Repairs some of your damage, up to full health. | 25 |
-| Points | Extra points straight away, the same as for destroying someone. | 25 |
+| Points | Extra points straight away. | 25 |
 | Drain opponents | Takes health from every other player still in the game. | 10 each |
 | Heavy shot | Your next shot does more damage, with a bigger explosion and crater. It flies the same way, so aiming doesn't change. | 1.5 times |
 
