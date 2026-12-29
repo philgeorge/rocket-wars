@@ -8,6 +8,8 @@ import { copyTerrain, createTerrain, slotAtX, basePositionForSlot, SLOT_WIDTH } 
 import { landscapeSectionCount } from './core/worldSize.js';
 import { info } from './logger.js';
 
+export const GROUND_COLOUR = 0x3a5c2c;
+
 /** How long the ground takes to sink into a crater, in milliseconds. */
 export const GROUND_MOVE_MS = 500;
 
@@ -43,7 +45,6 @@ export function setupLandscape(scene, worldWidth, worldHeight, terrain = undefin
  * @param {Scene} scene
  */
 export function drawLandscape(scene) {
-    const GROUND_COLOUR = 0x3a5c2c;
 
     const { heights, spacing, width, height } = scene.terrain;
     const graphics = scene.landscapeGraphics;

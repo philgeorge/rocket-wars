@@ -88,7 +88,7 @@ Two shots touched the same balloon in 4% of wins. In about a fifth of those, the
 - **Lean:** balloons lean downwind with the crate trailing behind, more in stronger wind. This shows the current wind, which affects shots, where the drift follows the wind of the round just played. Moving balloons during planning or playback was considered and left out: when a shot launches in the playback depends on everyone else's, so nobody could judge where a moving balloon would be.
 - **Heavy shot loaded:** the FIRE button says HEAVY instead. The missile and its trail are drawn bigger, which leaves room for a cluster shot to look like several missiles in stage 2.
 - **Round summary:** a line such as "Pat won +25 health", after the lines for hits on opponents. Draining is one line, not listed as separate hits. The three-line limit stays, and lines about the human are still kept first.
-- **Game Controls page:** has a line about shooting through balloons.
+- **[How to Play pages](HowToPlay.md):** the Bonuses tab shows every balloon and what it does.
 - **Before round 1:** the camera sweeps the landscape, so players see where the balloons are before the planning clock starts.
 - **In the replay:** the camera is always on the human's shot as it wins a balloon, zoomed in so that high balloons aren't behind the panels, and in slow motion. Nothing else lands around then. Hits you score from get the same treatment, without the slow motion unless they are direct hits or destroy someone. It shows other players' pickups only when nothing else is going on and they are close by. `src/replayPlan.js` decides all of this.
 

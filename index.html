@@ -15,7 +15,7 @@
   <title>Rocket Wars</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='7' y='4' width='2' height='8' fill='%23cccccc'/%3E%3Cpath d='M8 2 L6 4 L10 4 Z' fill='%23ff4444'/%3E%3Crect x='6' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='9' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='7.5' y='6' width='1' height='1' fill='%2366ccff'/%3E%3Cpath d='M7.5 12 L8 14 L8.5 12 Z' fill='%23ff8800'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/style.css?v=20261229-1826">
+  <link rel="stylesheet" href="src/style.css?v=20261229-1844">
   <!-- Phaser.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js"></script>
   <style>
@@ -47,7 +47,7 @@
       </div>
       
       <div class="form-buttons">
-        <button type="button" id="game-controls-button" class="secondary-button">Game Controls</button>
+        <button type="button" id="how-to-play-button" class="secondary-button">How to Play</button>
         <button type="submit">Set Up Players</button>
       </div>
       <button type="button" id="watch-last-game-button" class="secondary-button" hidden>Watch Last Game</button>
@@ -56,38 +56,79 @@
     </form>
   </div>
   
-  <!-- How to play - opened from the config form. Lines marked keyboard-only are hidden on touch devices -->
-  <div id="game-controls-container" style="display: none;">
-    <div id="game-controls">
-      <h1>Game Controls</h1>
+  <!-- How to Play - opened from the config form (src/howToPlay.js). Lines marked keyboard-only are hidden on touch devices -->
+  <div id="how-to-play-container" style="display: none;">
+    <div id="how-to-play">
+      <h1>How to Play</h1>
+      <div class="tabs" role="tablist" aria-label="How to Play">
+        <button type="button" role="tab" id="game-tab" aria-controls="game-page">The Game</button>
+        <button type="button" role="tab" id="bonuses-tab" aria-controls="bonuses-page">Bonuses</button>
+        <button type="button" role="tab" id="controls-tab" aria-controls="controls-page">Controls</button>
+      </div>
 
-      <h2>Looking around</h2>
-      <ul>
-        <li>Drag the landscape to scroll.</li>
-        <li class="keyboard-only">Or use the ← → arrow keys, or A and D.</li>
-      </ul>
+      <div role="tabpanel" id="game-page" aria-labelledby="game-tab">
+        <p>Be the highest-scoring player still standing at the end.</p>
+        <canvas data-picture="shot" role="img" aria-label="A shot flies over a hill, wins points from a balloon, then hits an opponent for a long shot"></canvas>
 
-      <h2>Aiming and firing</h2>
-      <ul>
-        <li>Drag from your base or its aiming line to set the angle and power.</li>
-        <li>Then press FIRE.</li>
-        <li><span class="mouse-word">Click</span> your base to repeat your last aim.</li>
-        <li class="keyboard-only">Keyboard: Enter to start aiming, ↑ ↓ ← → to adjust, Enter to fire. Esc to scroll with the keys again.</li>
-      </ul>
+        <h2>Each round</h2>
+        <ul>
+          <li>Everyone plans at the same time: fire a shot, or teleport to a new place.</li>
+          <li>Then it all plays out: teleports first, then shots in the order players locked in.</li>
+          <li>The wind changes every round. The arrow shows which way it blows.</li>
+        </ul>
 
-      <h2>Teleporting</h2>
-      <ul>
-        <li>Press TELEPORT to move to a new base instead of firing.<span class="keyboard-only"> The T key also works.</span></li>
-      </ul>
+        <h2>Scoring points</h2>
+        <ul>
+          <li>1 point for each point of damage. Hits near the centre of a base do the most.</li>
+          <li>Long shots score more, up to double.</li>
+          <li><span data-number="killPoints"></span> extra points for destroying an opponent.</li>
+        </ul>
 
-      <h2>Bonuses</h2>
-      <ul>
-        <li>Shoot through balloons to win what they carry. Your shot carries on.</li>
-        <li>A free teleport lets you move and fire in the same round, in either order.</li>
-      </ul>
+        <h2>Staying alive</h2>
+        <canvas data-picture="health" role="img" aria-label="A base cracks and loses chunks as its health falls from 100 to 60, then 25, then it is out"></canvas>
+        <ul>
+          <li>Lose all your health and you're out.</li>
+          <li>Explosions dig away the ground, and falling hurts too.</li>
+          <li>Survive, and a quarter of your remaining health is added to your points.</li>
+        </ul>
+
+        <h2>Winning</h2>
+        <ul>
+          <li>The game ends after the last round, or sooner if you're destroyed or are the only one left.</li>
+          <li>Survivors always finish above destroyed players. Then the most points wins.</li>
+        </ul>
+      </div>
+
+      <div role="tabpanel" id="bonuses-page" aria-labelledby="bonuses-tab" hidden>
+        <p>Shoot through a balloon to win what it carries. Your shot carries on, so it can still hit an opponent.</p>
+        <ul id="bonus-list"></ul>
+        <p>Balloons drift with the wind between rounds. Opponents can win them too, so you could be the leader who gets teleported!</p>
+      </div>
+
+      <div role="tabpanel" id="controls-page" aria-labelledby="controls-tab" hidden>
+        <h2>Aiming</h2>
+        <canvas data-picture="aim" role="img" aria-label="Dragging the end of the aiming line changes the angle and power. Dots show where the last shot went"></canvas>
+        <ul>
+          <li>Drag from your base or its aiming line to set the angle and power.</li>
+          <li>The dots show where your last shot went. <span class="mouse-word">Click</span> your base to repeat its aim.</li>
+          <li class="keyboard-only">Keyboard: Enter to start aiming, <span class="keys">↑ ↓ ← →</span> to adjust, Enter to fire. Esc to scroll with the keys again.</li>
+        </ul>
+
+        <h2>Firing or teleporting</h2>
+        <canvas data-picture="panel" role="img" aria-label="The panel at the bottom of the screen: TELEPORT moves your base instead of firing, and FIRE locks in your shot"></canvas>
+        <ul>
+          <li>If time runs out, the aim you've set is fired for you.</li>
+          <li class="keyboard-only">The T key also teleports.</li>
+        </ul>
+
+        <h2>Looking around</h2>
+        <ul>
+          <li>Drag the landscape to scroll.<span class="keyboard-only"> Or use the <span class="keys">← →</span> arrow keys, or A and D.</span></li>
+        </ul>
+      </div>
 
       <div class="form-buttons">
-        <button type="button" id="back-from-controls-button" class="secondary-button">Back</button>
+        <button type="button" id="back-from-how-to-play-button" class="secondary-button">Back</button>
       </div>
     </div>
   </div>
@@ -130,13 +171,14 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/aiming.js": "./src/aiming.js?v=c8413358",
-      "./src/balloons.js": "./src/balloons.js?v=8cdddaad",
-      "./src/base.js": "./src/base.js?v=0bdd20ae",
+      "./src/aiming.js": "./src/aiming.js?v=25d563ec",
+      "./src/balloons.js": "./src/balloons.js?v=a0fa77c9",
+      "./src/base.js": "./src/base.js?v=cd9a4dda",
       "./src/baseSelection.js": "./src/baseSelection.js?v=96159405",
       "./src/bonusIcons.js": "./src/bonusIcons.js?v=ff6e961b",
       "./src/camera.js": "./src/camera.js?v=293577cf",
-      "./src/constants.js": "./src/constants.js?v=d1fb6e6a",
+      "./src/canvasGraphics.js": "./src/canvasGraphics.js?v=ba0cd84b",
+      "./src/constants.js": "./src/constants.js?v=db841fe5",
       "./src/core/aim.js": "./src/core/aim.js?v=3f3b8faa",
       "./src/core/bonusItems.js": "./src/core/bonusItems.js?v=8e43363a",
       "./src/core/cluster.js": "./src/core/cluster.js?v=7a7517a4",
@@ -155,15 +197,18 @@
       "./src/core/trajectory.js": "./src/core/trajectory.js?v=8092fc10",
       "./src/core/worldSize.js": "./src/core/worldSize.js?v=cb2c2f3f",
       "./src/debugSettings.js": "./src/debugSettings.js?v=3e947f32",
-      "./src/deviceDetection.js": "./src/deviceDetection.js?v=b31c96a9",
+      "./src/deviceDetection.js": "./src/deviceDetection.js?v=e212489d",
       "./src/frameTime.js": "./src/frameTime.js?v=26b2ac06",
       "./src/gameLifecycle.js": "./src/gameLifecycle.js?v=33967629",
-      "./src/gameSetup.js": "./src/gameSetup.js?v=3333dece",
+      "./src/gameSetup.js": "./src/gameSetup.js?v=48ba5e62",
+      "./src/helpPictures.js": "./src/helpPictures.js?v=848804d1",
+      "./src/helpText.js": "./src/helpText.js?v=8141ac64",
+      "./src/howToPlay.js": "./src/howToPlay.js?v=84566694",
       "./src/humanPlayer.js": "./src/humanPlayer.js?v=70e56f57",
       "./src/input/inputManager.js": "./src/input/inputManager.js?v=a0253952",
       "./src/input/keyboardInput.js": "./src/input/keyboardInput.js?v=6ecfad1c",
       "./src/input/mouseInput.js": "./src/input/mouseInput.js?v=55536f01",
-      "./src/landscape.js": "./src/landscape.js?v=4c0e2879",
+      "./src/landscape.js": "./src/landscape.js?v=31b98b9e",
       "./src/lastShotPath.js": "./src/lastShotPath.js?v=500674f0",
       "./src/logger.js": "./src/logger.js?v=76fbc746",
       "./src/openingSweep.js": "./src/openingSweep.js?v=48370168",
@@ -173,10 +218,10 @@
       "./src/roundFlow.js": "./src/roundFlow.js?v=94f210ba",
       "./src/roundHistory.js": "./src/roundHistory.js?v=c5b7b1dc",
       "./src/roundReplay.js": "./src/roundReplay.js?v=a10cc3cd",
-      "./src/sky.js": "./src/sky.js?v=6110a8b8",
+      "./src/sky.js": "./src/sky.js?v=44c13425",
       "./src/storage.js": "./src/storage.js?v=ced33242",
       "./src/testMode.js": "./src/testMode.js?v=c9f13221",
-      "./src/ui/actionPanel.js": "./src/ui/actionPanel.js?v=b767fc03",
+      "./src/ui/actionPanel.js": "./src/ui/actionPanel.js?v=ee354bd7",
       "./src/ui/aimReadout.js": "./src/ui/aimReadout.js?v=96bbe400",
       "./src/ui/banner.js": "./src/ui/banner.js?v=1e6ed6e2",
       "./src/ui/baseSelectionPanel.js": "./src/ui/baseSelectionPanel.js?v=05ef12c9",
@@ -192,6 +237,6 @@
     }
   }
   </script>
-  <script type="module" src="src/main.js?v=20261229-1826"></script>
+  <script type="module" src="src/main.js?v=20261229-1844"></script>
 </body>
 </html>

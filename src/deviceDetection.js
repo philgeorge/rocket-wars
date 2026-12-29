@@ -78,6 +78,15 @@ function getPrimaryInputMethod() {
 }
 
 /**
+ * Whether players mainly use a finger, so there is no mouse or keyboard to explain. False for a
+ * laptop with a touch screen, which has both.
+ * @returns {boolean}
+ */
+export function isTouchMainInput() {
+    return getPrimaryInputMethod() === InputMethod.TOUCH;
+}
+
+/**
  * Get device category based on size and capabilities
  * @returns {DeviceCategoryValue} Device category
  */

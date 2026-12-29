@@ -67,7 +67,7 @@ function aimingBase(scene) {
  * @param {number} power
  * @returns {number}
  */
-function powerColour(power) {
+export function powerColour(power) {
     const { ValueToColor, Interpolate, GetColor } = Phaser.Display.Color;
     const { r, g, b } = Interpolate.ColorWithColor(ValueToColor(0xffff00), ValueToColor(0xff4444), 100, Math.floor(power * 100));
     return GetColor(r, g, b);

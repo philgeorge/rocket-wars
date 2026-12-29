@@ -33,13 +33,14 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
+| [How to Play pages](features/HowToPlay.md) | Three short optional pages before the game: the aim and scoring, what each balloon does, and the controls. |
 | [Single player against CPUs](features/SinglePlayerVsCpu.md) | One human against up to five CPU players, with five difficulty levels. |
 | [Plan-then-resolve rounds](features/SinglePlayerVsCpu.md) | Everyone locks in an action at the same time, then the round plays out in order. |
 | [Smooth landscape](features/SmoothLandscape.md) | One smooth ground line that explosions dig round craters in, with bases that always sit on the ground. |
 | [Base selection](features/BaseSelection.md) | Place your base almost anywhere on the landscape. |
 | [Player setup](features/PlayerSetup.md) | Enter your name and choose your base before the game starts. |
 | [Teleport](features/TurretTeleport.md) | Move your base to a new spot instead of firing. |
-| [Keyboard controls and instructions](features/Accessibility.md) | Choose a base, aim and fire with the keyboard, with a Game Controls page to explain how. |
+| [Keyboard controls and instructions](features/Accessibility.md) | Choose a base, aim and fire with the keyboard, with instructions for each device. |
 | Opening sweep | Before round 1, the camera sweeps the landscape to show every base, with its player's name, and every balloon. |
 | Projectile flight | Rockets affected by gravity and wind, landing in the same place at any frame rate. |
 | Generated landscapes | Random flat stretches and mountains, with the world sized to how far a shot can reach. |

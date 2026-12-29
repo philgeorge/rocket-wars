@@ -4,7 +4,7 @@
 import { loadGameConfig, saveGameConfig } from './storage.js';
 import { loadDebugSetting } from './debugSettings.js';
 import { loadLastGame } from './roundHistory.js';
-import { isTouchDevice } from './deviceDetection.js';
+import { setUpHowToPlay } from './howToPlay.js';
 import { info, error } from './logger.js';
 import { GAME_VERSION } from './constants.js';
 import { buildGameConfig, MAX_CPUS } from './core/settings.js';
@@ -83,7 +83,7 @@ function initializeFormHandlers(onGameStart) {
     setupSliderListener(planningTimeSlider, planningTimeValue, val => `${val}s`);
     setupSliderListener(bonusItemsSlider, bonusItemsValue);
     
-    setupGameControlsPage();
+    setUpHowToPlay();
     document.getElementById('watch-last-game-button')?.addEventListener('click', () => {
         const replay = loadLastGame();
         if (replay) launchGame({ replay }, onGameStart);
@@ -107,32 +107,6 @@ function initializeFormHandlers(onGameStart) {
         saveGameConfig(gameConfig);
         showPlayerNamesForm(gameConfig, onGameStart);
     });
-}
-
-/**
- * Set up the Game Controls page, opened from the configuration form
- */
-function setupGameControlsPage() {
-    const configPage = document.getElementById('config-form-container');
-    const controlsPage = document.getElementById('game-controls-container');
-    const openButton = document.getElementById('game-controls-button');
-    const backButton = document.getElementById('back-from-controls-button');
-    if (!configPage || !controlsPage || !openButton || !backButton) {
-        error('Could not find the Game Controls page');
-        return;
-    }
-
-    if (isTouchDevice()) {
-        controlsPage.classList.add('touch');
-        for (const word of controlsPage.querySelectorAll('.mouse-word')) word.textContent = 'Tap';
-    }
-    const show = (/** @type {boolean} */ showControls) => {
-        configPage.style.display = showControls ? 'none' : 'flex';
-        controlsPage.style.display = showControls ? 'flex' : 'none';
-        window.scrollTo(0, 0);
-    };
-    openButton.addEventListener('click', () => show(true));
-    backButton.addEventListener('click', () => show(false));
 }
 
 /**

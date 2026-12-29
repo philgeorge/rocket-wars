@@ -16,17 +16,6 @@ export function createBaseSprite(scene, x, y, team = 'player1') {
     // Create a container to hold all its parts
     const base = /** @type {BaseSprite} */ (scene.add.container(x, y));
     
-    // Get team color from shared constants
-    const color = getTeamColorHex(team);
-    
-    // Create slightly darker version of team color for fills
-    const colorObj = Phaser.Display.Color.ValueToColor(color);
-    const darkerColor = Phaser.Display.Color.ObjectToColor({
-        r: Math.max(0, colorObj.red - 40),
-        g: Math.max(0, colorObj.green - 40), 
-        b: Math.max(0, colorObj.blue - 40)
-    }).color;
-    
     // Create the hull (a dome on a box)
     const hull = scene.add.graphics();
     
@@ -38,10 +27,7 @@ export function createBaseSprite(scene, x, y, team = 'player1') {
     
     // Create the gun barrel (rectangle that will rotate)
     const barrel = scene.add.graphics();
-    barrel.fillStyle(0x34495e, 1); // Darker gray for barrel (unchanged)
-    barrel.fillRect(0, -3, 25, 6); // 25px long, 6px wide
-    barrel.lineStyle(1, 0x5d6d7e, 1); // Use same medium gray for outline
-    barrel.strokeRect(0, -3, 25, 6);
+    drawBarrel(barrel);
     
     // Position the barrel at the base center
     barrel.x = 0;
@@ -55,7 +41,7 @@ export function createBaseSprite(scene, x, y, team = 'player1') {
     base.cracks = cracks;
     base.barrel = barrel;
     base.team = team;
-    drawBase(base, darkerColor, color, 100);
+    drawBase(base, team, 100);
     
     // Make the base interactive (this works even with pointer-events: none on canvas)
     base.setInteractive(new Phaser.Geom.Circle(0, 0, 30), Phaser.Geom.Circle.Contains);
@@ -83,7 +69,7 @@ export function createBaseSprite(scene, x, y, team = 'player1') {
     
     // Method to show the damage taken, for a health of 0 to 100
     base.updateHealthDisplay = function(health) {
-        drawBase(/** @type {BaseSprite} */ (this), darkerColor, color, Math.max(0, Math.min(100, health)));
+        drawBase(/** @type {BaseSprite} */ (this), team, Math.max(0, Math.min(100, health)));
     };
 
     // Set initial angle (pointing slightly upward)
@@ -122,19 +108,34 @@ const CRACKS = [
 ];
 
 /**
+ * Draw a gun barrel pointing right, from its pivot.
+ * @param {Phaser.GameObjects.Graphics} graphics
+ */
+export function drawBarrel(graphics) {
+    graphics.fillStyle(0x34495e, 1); // Darker gray for barrel (unchanged)
+    graphics.fillRect(0, -3, 25, 6); // 25px long, 6px wide
+    graphics.lineStyle(1, 0x5d6d7e, 1); // Use same medium gray for outline
+    graphics.strokeRect(0, -3, 25, 6);
+}
+
+/**
  * Draw a base with the damage it has taken: the first hit cracks it, then more cracks appear
  * and chunks break off its edge as its health falls.
- * @param {BaseSprite} base
- * @param {number} fillColor
- * @param {number} outlineColor
+ * @param {Pick<BaseSprite, 'hull' | 'gunMount' | 'cracks'>} base
+ * @param {string} team
  * @param {number} health - 0 to 100
  */
-function drawBase(base, fillColor, outlineColor, health) {
+export function drawBase(base, team, health) {
     /** Cracks are nearly black, to show on every team colour. */
     const CRACK_COLOR = 0x0d1520;
 
+    // The team colour, filled with a slightly darker version of it
+    const outlineColor = getTeamColorHex(team);
+    const { red, green, blue } = Phaser.Display.Color.ValueToColor(outlineColor);
+    const fillColor = Phaser.Display.Color.GetColor(Math.max(0, red - 40), Math.max(0, green - 40), Math.max(0, blue - 40));
+
     // Each player's damage appears in a different order, so damaged bases don't look alike
-    const playerNumber = Number(base.team.replace('player', '')) || 1;
+    const playerNumber = Number(team.replace('player', '')) || 1;
     const lost = new Set(CHUNK_HEALTH.filter(limit => health <= limit)
         .map((_, i) => CHUNK_ORDER[(playerNumber + i) % CHUNK_ORDER.length]));
     const crackCount = Math.ceil((1 - health / 100) * CRACKS.length);

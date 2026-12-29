@@ -21,6 +21,8 @@ A browser-based artillery game where players fire rockets at each other's bases.
 
 ### Game Controls
 
+The **How to Play** button on the first page explains the rules, the bonuses and the controls.
+
 - **Desktop**: 
   - Drag from your base or its aiming line to aim, then press FIRE
   - Drag anywhere else to move camera

@@ -99,12 +99,31 @@ export function popBalloon(scene, id, animate) {
  * @returns {Phaser.GameObjects.Container}
  */
 function createBalloon(scene, kind, x, y) {
-    const OUTLINE = 0xb9ac8b;
     const BOB = 3;
     /** Sway either side of the lean, in degrees. */
     const SWAY = 2;
 
     const graphics = scene.add.graphics();
+    drawBalloon(graphics, kind);
+
+    const swing = { targets: graphics, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 };
+    const idle = [
+        scene.tweens.add({ ...swing, y: { from: -BOB, to: BOB }, duration: 1600 + Math.random() * 600 }),
+        scene.tweens.add({ ...swing, angle: { from: -SWAY, to: SWAY }, duration: 1100 + Math.random() * 500 })
+    ];
+    graphics.once('destroy', () => idle.forEach(tween => tween.remove()));
+    // Behind the aiming line and missiles
+    return scene.add.container(x, y, [graphics]).setDepth(-1).setName(kind);
+}
+
+/**
+ * Draw a balloon carrying a crate, with its bonus's icon on it, centred on the graphics' origin.
+ * @param {Phaser.GameObjects.Graphics} graphics
+ * @param {import('./core/bonusItems.js').BonusKind} kind
+ */
+export function drawBalloon(graphics, kind) {
+    const OUTLINE = 0xb9ac8b;
+
     // Strings and crate
     graphics.lineStyle(1, 0xbbbbbb, 1);
     graphics.lineBetween(-5, 20, -6, 30);
@@ -127,13 +146,4 @@ function createBalloon(scene, kind, x, y) {
     graphics.lineStyle(1.5, OUTLINE, 1);
     graphics.strokePoints(outline, true);
     drawBonusIcon(graphics, kind, 0, -7, 1.2);
-
-    const swing = { targets: graphics, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 };
-    const idle = [
-        scene.tweens.add({ ...swing, y: { from: -BOB, to: BOB }, duration: 1600 + Math.random() * 600 }),
-        scene.tweens.add({ ...swing, angle: { from: -SWAY, to: SWAY }, duration: 1100 + Math.random() * 500 })
-    ];
-    graphics.once('destroy', () => idle.forEach(tween => tween.remove()));
-    // Behind the aiming line and missiles
-    return scene.add.container(x, y, [graphics]).setDepth(-1).setName(kind);
 }

@@ -8,9 +8,9 @@ import { keepPlaced } from './uiScene.js';
 import { elevationDegrees } from '../core/aim.js';
 
 /** Firing is the main action, so it stands out: the same red as the timer bar's "FIRING!". */
-const FIRE_COLORS = { fill: 0xcc0000, stroke: 0xff6666, text: '#ffffff' };
+export const FIRE_COLORS = { fill: 0xcc0000, stroke: 0xff6666, text: '#ffffff' };
 const FIRE_HOVER_COLORS = { fill: 0xee2222, stroke: 0xff9999, text: '#ffffff' };
-const QUIET_COLORS = { fill: 0x333333, stroke: 0x777777, text: '#dddddd' };
+export const QUIET_COLORS = { fill: 0x333333, stroke: 0x777777, text: '#dddddd' };
 const QUIET_HOVER_COLORS = { fill: 0x555555, stroke: 0xaaaaaa, text: '#ffffff' };
 
 /**

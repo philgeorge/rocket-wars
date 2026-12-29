@@ -56,7 +56,7 @@ button:active {
 
 /* Configuration Form Styles */
 #config-form-container,
-#game-controls-container {
+#how-to-play-container {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -67,7 +67,7 @@ button:active {
 }
 
 #game-config-form,
-#game-controls {
+#how-to-play {
   background: #2a2a2a;
   border: 2px solid #4a4a4a;
   border-radius: 10px;
@@ -213,14 +213,52 @@ input, select {
   box-shadow: 0 0 5px rgba(0, 122, 204, 0.5);
 }
 
-/* Game Controls page */
-#game-controls h2 {
+/* How to Play pages */
+#how-to-play {
+  padding: 20px;
+  align-self: flex-start; /* Keeps the tabs in the same place on every page */
+}
+
+#how-to-play .tabs {
+  display: flex;
+  gap: 5px;
+  position: sticky; /* Stay in view as long pages scroll */
+  top: 0;
+  z-index: 1;
+  padding: 8px 0;
+  background: #2a2a2a;
+}
+
+#how-to-play .tabs button {
+  flex: 1;
+  margin: 0;
+  padding: 12px 0;
+  background: #444;
+  font-size: 0.85rem;
+}
+
+#how-to-play .tabs button[aria-selected="true"] {
+  background: #007acc;
+}
+
+#how-to-play button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+#how-to-play h2 {
   margin: 18px 0 6px;
   font-size: 1rem;
   color: #fff;
 }
 
-#game-controls ul {
+#how-to-play p {
+  margin: 8px 0 12px;
+  text-align: left;
+  color: #fff;
+}
+
+#how-to-play ul {
   margin: 0;
   padding-left: 20px;
   font-size: 0.9rem;
@@ -228,7 +266,41 @@ input, select {
   color: #ccc;
 }
 
-#game-controls-container.touch .keyboard-only {
+#how-to-play canvas[data-picture] {
+  width: 100%;
+  margin-bottom: 8px;
+  border-radius: 6px;
+}
+
+#how-to-play #bonus-list {
+  padding: 0;
+  list-style: none;
+}
+
+#bonus-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+  line-height: 1.35;
+}
+
+#bonus-list canvas {
+  flex: none;
+  width: 44px;
+  aspect-ratio: 58 / 78;
+}
+
+#bonus-list strong {
+  display: block;
+  color: #fff;
+}
+
+#how-to-play .keys {
+  white-space: nowrap;
+}
+
+#how-to-play-container.touch .keyboard-only {
   display: none;
 }
 
