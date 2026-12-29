@@ -444,7 +444,7 @@ function resolveImpact(gameState, terrain, { key, slot, outcome, strength, event
     };
 
     if (kind === 'turret') {
-        hurt(keyOfTurret.get(outcome.turret), directHitDamage(outcome.distance ?? 0, velocityFactor(outcome.speed)), 'direct');
+        hurt(keyOfTurret.get(outcome.turret), directHitDamage(outcome.distance ?? 0), 'direct');
     }
     const others = turrets.filter(t => t !== outcome.turret);
     for (const { turret, damage } of blastDamage(outcome.x, outcome.y, radius, others)) {

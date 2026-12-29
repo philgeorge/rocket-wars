@@ -5,9 +5,9 @@
 /** Distance from a turret's centre within which a projectile counts as a direct hit, in pixels. */
 export const TURRET_HIT_RADIUS = 25;
 
-/** Direct hit damage range. */
-export const DIRECT_HIT_MIN_DAMAGE = 20;
-export const DIRECT_HIT_MAX_DAMAGE = 50;
+/** Direct hit damage range, from the edge of the turret to its centre. */
+export const DIRECT_HIT_MIN_DAMAGE = 15;
+export const DIRECT_HIT_MAX_DAMAGE = 35;
 
 /** Blast damage range, from the edge of the explosion to its centre. */
 export const BLAST_MIN_DAMAGE = 3;
@@ -31,7 +31,7 @@ export function distanceBetween(x1, y1, x2, y2) {
  * @returns {number}
  */
 export function velocityFactor(speed) {
-    /** Projectile speed (pixels per second) that counts as full speed for damage and explosion size. */
+    /** Projectile speed (pixels per second) that counts as full speed for explosion size. */
     const FULL_SPEED = 1500;
 
     if (!(speed > 0)) return 0;
@@ -75,16 +75,14 @@ export function craterRadius(kind, speedFactor, strength = 1) {
 }
 
 /**
- * Damage for a direct hit on a turret. Accuracy counts for 60% and speed for 40%.
- * The square root makes accuracy fall off gently, so near misses still hurt.
- * @param {number} distance - Distance from the projectile to the turret's centre
- * @param {number} speedFactor - Result of velocityFactor(), 0 to 1
+ * Damage for a direct hit on a turret, going only by accuracy: a fast shot is easy from close by.
+ * The square root makes it fall off gently, so hits away from the centre still hurt.
+ * @param {number} distance - How close the projectile's path passes to the turret's centre
  * @returns {number} Whole-number damage from DIRECT_HIT_MIN_DAMAGE to DIRECT_HIT_MAX_DAMAGE
  */
-export function directHitDamage(distance, speedFactor) {
+export function directHitDamage(distance) {
     const accuracy = Math.sqrt(Math.max(0, 1 - distance / TURRET_HIT_RADIUS));
-    const combined = 0.6 * accuracy + 0.4 * speedFactor;
-    return Math.round(DIRECT_HIT_MIN_DAMAGE + (DIRECT_HIT_MAX_DAMAGE - DIRECT_HIT_MIN_DAMAGE) * combined);
+    return Math.round(DIRECT_HIT_MIN_DAMAGE + (DIRECT_HIT_MAX_DAMAGE - DIRECT_HIT_MIN_DAMAGE) * accuracy);
 }
 
 /**

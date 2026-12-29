@@ -273,7 +273,7 @@ export function fallDamage(drop) {
  * @param {number} y2
  * @returns {number}
  */
-function distanceToLine(x, y, x1, y1, x2, y2) {
+export function distanceToLine(x, y, x1, y1, x2, y2) {
     const dx = x2 - x1;
     const dy = y2 - y1;
     const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)));

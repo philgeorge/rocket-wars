@@ -120,6 +120,22 @@ describe('simulateShot physics', () => {
 });
 
 describe('what a shot hits', () => {
+    it('reports how close a hit would pass to the centre, whatever its speed', () => {
+        const turret = { x: 500, y: 300 };
+        const world = { terrain: null, turrets: [turret], width: 1000, height: 800 };
+        for (const speed of [200, 700, 1900]) {
+            for (const miss of [0, 10, 20]) {
+                // Diagonally down through a point this far from the centre
+                const along = speed * Math.SQRT1_2;
+                const from = { x: turret.x - 60 + miss * Math.SQRT1_2, y: turret.y - 60 - miss * Math.SQRT1_2 };
+                const flight = { ...from, vx: along, vy: along, prevX: from.x, prevY: from.y, time: 0, pendingSeconds: 0 };
+                const outcome = advanceFlight(flight, { gravity: 0, windAcceleration: 0 }, world, 1);
+                assert.equal(outcome.type, 'turret');
+                assert.ok(Math.abs(outcome.distance - miss) < 0.01, `speed ${speed}, ${miss}px off: ${outcome.distance}`);
+            }
+        }
+    });
+
     it('hits a turret in its path, reporting the distance from its centre', () => {
         const target = { team: 'player2', x: 1300, y: 675 };
         const world = flatWorld([target]);

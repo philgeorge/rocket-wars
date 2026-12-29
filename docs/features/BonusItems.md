@@ -60,7 +60,7 @@ Each kind is equally likely, apart from never replacing a balloon with the same 
 - **Order within a shot:** the bonus counts when the balloon is touched, before the shot lands. So health won mid-flight is there before any damage the shot does to its own player.
 - **Order within a round:** everything one shot does, bonuses included, counts before the next shot is worked out, as now.
 - **Heavy shot:** loads for the next shot the player fires, never the one that won it. Teleporting or missing a round keeps it. Winning more gives more heavy shots, one per shot fired.
-- **Heavy damage:** direct hits, blasts and the points for them are all 1.5 times. A direct hit then does at most 75, so nobody at full health is destroyed by one hit. Falls aren't multiplied, but the bigger crater can make them longer.
+- **Heavy damage:** direct hits, blasts and the points for them are all 1.5 times. A direct hit then does at most 53, so nobody at full health is destroyed by one hit. Falls aren't multiplied, but the bigger crater can make them longer.
 - **Players destroyed earlier in the round:** their shot still wins points and still damages others, but health and heavy shots are lost.
 - **Starting positions:** at least 160px from the top, to stay clear of the panels. At most 60px above the highest peak, or 360px from the top if that is lower down the screen. At least 80px above the ground below them and 120px from each other. Replacements also keep 300px from balloons that have just gone, if there is room between the bases. If no spot fits after 50 tries, the best one found is used.
 - **Drift:** 4px for each unit of wind, sideways only. Light wind moves a balloon about 60px a round, and the strongest wind 400px.

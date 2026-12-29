@@ -42,19 +42,16 @@ describe('craterRadius', () => {
 });
 
 describe('directHitDamage', () => {
-    it('gives full damage for a dead-centre hit at full speed', () => {
-        assert.equal(directHitDamage(0, 1), DIRECT_HIT_MAX_DAMAGE);
+    it('goes from the least at the edge of the turret to the most at its centre', () => {
+        assert.equal(directHitDamage(TURRET_HIT_RADIUS), DIRECT_HIT_MIN_DAMAGE);
+        assert.equal(directHitDamage(0), DIRECT_HIT_MAX_DAMAGE);
     });
-    it('gives minimum damage at the edge of the turret when barely moving', () => {
-        assert.equal(directHitDamage(TURRET_HIT_RADIUS, 0), DIRECT_HIT_MIN_DAMAGE);
-    });
-    it('weights accuracy at 60% and speed at 40%', () => {
-        assert.equal(directHitDamage(0, 0), 38); // 20 + 30 * 0.6
-        assert.equal(directHitDamage(TURRET_HIT_RADIUS, 1), 32); // 20 + 30 * 0.4
-    });
-    it('falls off gently for near misses', () => {
+    it('falls off gently away from the centre', () => {
         // Three quarters of the way out still keeps half the accuracy (square root curve)
-        assert.equal(directHitDamage(TURRET_HIT_RADIUS * 0.75, 0), 29);
+        assert.equal(directHitDamage(TURRET_HIT_RADIUS * 0.75), 25);
+    });
+    it('is never less than a near miss does', () => {
+        assert.ok(DIRECT_HIT_MIN_DAMAGE >= BLAST_MAX_DAMAGE);
     });
 });
 

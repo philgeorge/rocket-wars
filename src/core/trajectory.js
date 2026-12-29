@@ -4,8 +4,8 @@
 // simulated in advance (CPU aiming, round resolution, a future server).
 // Plain JavaScript with no Phaser or browser dependencies.
 
-import { findDirectHit } from './damage.js';
-import { findGroundHit } from './terrain.js';
+import { findDirectHit, TURRET_HIT_RADIUS } from './damage.js';
+import { distanceToLine, findGroundHit } from './terrain.js';
 
 /** Launch speed at the lowest and highest power, in pixels per second. */
 export const MIN_LAUNCH_SPEED = 100;
@@ -69,7 +69,7 @@ const AIR_RESISTANCE_PER_STEP = Math.pow(AIR_RESISTANCE_PER_SECOND, STEP_SECONDS
  * @property {number} speed - Speed at the end, pixels per second
  * @property {number} time - Seconds since launch
  * @property {any} [turret] - The turret hit, for type 'turret'
- * @property {number} [distance] - Distance from the turret's centre, for type 'turret'
+ * @property {number} [distance] - How close it would have passed to the turret's centre, for type 'turret'
  */
 
 /**
@@ -135,6 +135,18 @@ export function stepFlight(flight, conditions) {
 }
 
 /**
+ * How close a flight that has just reached a turret would pass to its centre, going straight on. Where it is now
+ * says little about its aim: a slow shot is always caught at the turret's edge, even on course for the middle.
+ * @param {Flight} flight
+ * @param {{x: number, y: number}} turret
+ * @returns {number}
+ */
+function passingDistance({ x, y, vx, vy, prevX, prevY }, turret) {
+    const beyondSeconds = 2 * TURRET_HIT_RADIUS / Math.hypot(vx, vy);
+    return distanceToLine(turret.x, turret.y, prevX, prevY, x + vx * beyondSeconds, y + vy * beyondSeconds);
+}
+
+/**
  * Check whether a flight has ended during its latest step. Checked in this order: leaving the
  * world, hitting terrain (anywhere along the step), hitting a turret, running out of time.
  * @param {Flight} flight
@@ -152,7 +164,7 @@ export function checkFlight(flight, world) {
     }
     const hit = findDirectHit(flight.x, flight.y, world.turrets);
     if (hit) {
-        return { type: 'turret', ...end, turret: hit.turret, distance: hit.distance };
+        return { type: 'turret', ...end, turret: hit.turret, distance: passingDistance(flight, hit.turret) };
     }
     if (flight.time >= MAX_FLIGHT_SECONDS) {
         return { type: 'timeout', ...end };

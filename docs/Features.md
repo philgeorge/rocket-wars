@@ -43,7 +43,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | Opening sweep | Before round 1, the camera sweeps the landscape to show every base, with its player's name, and every balloon. |
 | Projectile flight | Rockets affected by gravity and wind, landing in the same place at any frame rate. |
 | Generated landscapes | Random flat stretches and mountains, with the world sized to how far a shot can reach. |
-| Damage and explosions | Direct hits and near misses do damage based on accuracy and speed, and turrets crack and lose chunks as it adds up. |
+| Damage and explosions | Direct hits do 15 to 35 damage and near misses 3 to 15, depending on accuracy, and turrets crack and lose chunks as it adds up. |
 | [Aiming](features/Aiming.md) | Drag to set your aim, with the angle and power in large numbers near the top, adjust it as often as you like, then press FIRE. A dotted line shows where your last shot went. |
 | [Animated results](features/AnimatedResults.md) | At the end of the game the player panel moves to the centre and becomes the results, counting health into points and re-ordering the players. |
 | [Separate UI scene](features/UiScene.md) | The panels are drawn in their own Phaser scene, so camera effects don't affect them. |
