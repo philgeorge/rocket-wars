@@ -9,7 +9,7 @@ import { CLUSTER_SPREAD, CLUSTER_STRENGTH } from '../../src/core/cluster.js';
 import {
     finishPlanning, isLockedIn, lockInAction, resolveRound, roundSummary, shouldStartResolution, startRound, teleportLeaders
 } from '../../src/core/rounds.js';
-import { createTerrain, groundYAt, turretPositionForSlot } from '../../src/core/terrain.js';
+import { createTerrain, groundYAt, levelPad, turretPositionForSlot } from '../../src/core/terrain.js';
 import { GROUND_Y, makeGame, WORLD_HEIGHT, WORLD_WIDTH } from './roundFixtures.js';
 
 /** A game with balloons at the positions given, and CPU plans that do nothing. */
@@ -450,6 +450,18 @@ describe('free teleport', () => {
         assert.equal(move.type, 'teleport');
         assert.deepEqual(shot.path, pathOf());
         assert.equal(gameState.player1.turret.slot, 30);
+    });
+
+    it('plays out the same if the ground at the new base was levelled when it was chosen', () => {
+        const play = isLevelledEarly => {
+            const { gameState, terrain } = planRound({ freeTeleports: 1 }, [MOVE, FIRE()]);
+            terrain.heights = terrain.heights.map((y, i) => y - i * 0.7);
+            if (isLevelledEarly) levelPad(terrain, MOVE.slot);
+            const [move, ...rest] = resolveRound(gameState, terrain);
+            assert.equal(move.ground === null, isLevelledEarly);
+            return { rest, heights: terrain.heights, player: gameState.player1 };
+        };
+        assert.deepEqual(play(true), play(false));
     });
 
     it('measures a long shot from the base it was fired from', () => {

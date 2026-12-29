@@ -16,7 +16,7 @@ import { WORLD_HEIGHT } from './constants.js';
 import { worldWidthFor } from './core/worldSize.js';
 import { setupCameraAndInput, updateKeyboardCamera, setupWorldBounds } from './camera.js';
 import { logDeviceInfo } from './deviceDetection.js';
-import { info, trace, error } from './logger.js';
+import { info, error } from './logger.js';
 import { setFrameDelta } from './frameTime.js';
 
 // Game configuration and world dimensions will be set from form
@@ -213,39 +213,19 @@ function create() {
         return;
     }
 
+    this.gameState = createGameState(gameConfig);
+    info('🎮 Game state initialized:', this.gameState);
+
     // Start base selection stage instead of immediately placing turrets
     info('🎮 Starting base selection stage...');
     setSky(this, 'placement', 0);
-    launchUiScene(this).then(() => initializeBaseSelection(this, gameConfig)).then((setupResult) => {
+    launchUiScene(this).then(() => initializeBaseSelection(this)).then((turrets) => {
         info('✅ Base selection complete, starting combat phase...');
-
-        const { players: playerData, turrets } = setupResult;
-
-        const turretAny = /** @type {any} */ (turrets);
-        info(`Using ${turrets.length} turrets:`, turretAny.map(t => ({ team: t.team, x: t.x, y: t.y })));
-
-        // Store turrets for access in input handlers
+        // Only set now, as the keys for playing start working once there are turrets
         this.turrets = turrets;
+        const playerData = Object.values(this.gameState.players).map(({ name }) => ({ name }));
+        this.playerData = playerData;
 
-        // Store player data on scene for game-wide access
-        /** @type {any} */ (this).playerData = playerData;
-
-        // Initialize game state and UI (moved here to happen after player setup)
-        this.gameState = createGameState(gameConfig);
-        info('🎮 Game state initialized:', this.gameState);
-        
-        // Sync base slots from player data to game state
-        playerData.forEach((player, index) => {
-            if (player.slot !== null && player.slot !== undefined) {
-                const playerNum = index + 1;
-                const playerKey = `player${playerNum}`;
-                if (this.gameState[playerKey]) {
-                    this.gameState[playerKey].slot = player.slot;
-                    trace(`📍 Player ${playerNum} slot synced: ${player.slot}`);
-                }
-            }
-        });
-        
         // Add teleport management functions to scene for easy access
         /** @type {any} */ (this).enterTeleportMode = () => enterTeleportMode(this);
         /** @type {any} */ (this).exitTeleportMode = () => exitTeleportMode(this);

@@ -12,13 +12,13 @@ import { resolveAndRecord } from './core/roundRecord.js';
 import { saveRound } from './roundHistory.js';
 import { setSky } from './sky.js';
 import { getRankedPlayers, shouldGameEnd } from './core/gameState.js';
-import { alivePlayerKeys, humanPlayerKey, isCpuPlayer, placeTurret } from './core/players.js';
-import { copyTerrain, turretPositionForSlot } from './core/terrain.js';
+import { alivePlayerKeys, humanPlayerKey, isCpuPlayer } from './core/players.js';
+import { copyTerrain, levelPad, turretPositionForSlot } from './core/terrain.js';
 import { createGunTurret } from './turret.js';
 import { initializeTeleportBaseSelection } from './baseSelection.js';
 import { playLeaderTeleports, playResolution } from './resolutionPlayback.js';
 import { handleGameEnd } from './gameLifecycle.js';
-import { setGround } from './landscape.js';
+import { drawLandscape, setGround } from './landscape.js';
 import { canHumanAct, canOnlyFinish, humanTurret } from './humanPlayer.js';
 import { cancelAim, resetAim } from './aiming.js';
 import { updateBalloonSprites } from './balloons.js';
@@ -65,10 +65,6 @@ function panCameraToTurret(scene, turret, durationMs = 1200) {
  */
 export async function startRounds(scene) {
     const gameState = scene.gameState;
-    for (const key of alivePlayerKeys(gameState)) {
-        const slot = gameState[key].slot;
-        if (slot !== null && slot !== undefined) placeTurret(gameState, key, scene.terrain, slot);
-    }
     prepareRound(scene);
     gameState.phase = null; // Nobody can act yet
     updateGameUI(scene, gameState);
@@ -211,7 +207,7 @@ export function enterTeleportMode(scene) {
     info('🔄 Choosing a teleport destination');
 
     initializeTeleportBaseSelection(scene, gameState)
-        .then((selection) => lockInHumanTeleport(scene, selection.slot))
+        .then(slot => lockInHumanTeleport(scene, slot))
         .catch((err) => {
             info(`🚫 Teleport cancelled: ${err.message}`);
             exitTeleportMode(scene);
@@ -277,7 +273,8 @@ function lockInHumanTeleport(scene, slot) {
 
 /**
  * Mark where the human will teleport to. With a free teleport they move there now, so they can aim from
- * it, and the marker shows where they were.
+ * it, and the marker shows where they were. The ground there is levelled now too: even if the teleport is
+ * blocked, that is by somebody else's base in the same place or right beside it.
  * @param {Scene} scene
  * @param {number} slot
  * @param {boolean} isFree
@@ -295,6 +292,8 @@ export function markTeleport(scene, slot, isFree) {
     if (isFree) {
         scene.teleportMarker.barrel.rotation = turret.barrel.rotation;
         turret.setPosition(x, y);
+        levelPad(scene.terrain, slot);
+        drawLandscape(scene);
     }
 }
 

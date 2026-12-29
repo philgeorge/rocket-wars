@@ -215,13 +215,14 @@ Built. Two bonuses that let a player do more in one round, on the same groundwor
 
 ### 3. Free teleport
 
-- The TELEPORT button says FREE TELEPORT, over two lines. Using it doesn't end the player's planning: they choose a new base, then aim and fire from there in the same round. Their base moves straight away, with a faint one left where it was.
+- The TELEPORT button says FREE TELEPORT, over two lines. Using it doesn't end the player's planning: they choose a new base, then aim and fire from there in the same round. Their base moves straight away and the ground there is levelled, with a faint base left where it was.
 - As with other teleports, the move happens before any shots. Consider if it's possible to allow "FIRE" and "TELEPORT" in either order within the planning time?
   - Yes, either order works. A player who fires and then teleports has moved by the time any shots land, and their own shot still leaves from the old base. The faint base stays there in the replay until the shot has gone.
   - After firing, the button says DONE, to finish and keep the free teleport for a later round. If time runs out, it is kept as well.
   - An aim set before moving only fires on running out of time if the player adjusts it at the new base.
 - If someone else takes the selected spot first, the landscape should be updated immediately and the player can choose another spot. This should only be an issue in future multiplayer online games since CPU players never teleport.
   - **To build with multiplayer**, as it can't happen before then. If it did, the player would stay put, fire from there and keep the bonus. **To decide then:** showing a spot as taken while others are still planning also tells them where to aim. It could be marked as taken only when somebody tries to choose it.
+  - The ground stays level at the spot they chose, as whoever blocked them has their base there or right beside it.
 - With two shots as well, the player can move and fire twice in one round.
 - CPU players can win it, but never use it.
 - It changes to a small star in the last round, like the other bonuses for a later round.

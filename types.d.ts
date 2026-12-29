@@ -64,15 +64,8 @@ declare global {
   }
   
   interface PlayerData {
-    id?: string; // Player identifier (player1, player2, etc.)
     name: string; // User-entered name
-    kind?: 'human' | 'cpu'; // Who controls this player
-    color?: string; // Player color
-    team?: string; // Team identifier for colors
-    slot?: number | null; // Base slot chosen
-    basePosition?: { x: number; y: number }; // Calculated base center position
-    health?: number; // Player health
-    turret?: TurretContainer | null; // Turret object reference
+    team?: string; // Player key, for their colour
   }
   
   // UI Panel interfaces

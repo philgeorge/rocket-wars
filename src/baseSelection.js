@@ -1,137 +1,78 @@
 // baseSelection.js
-// Base selection stage logic for Rocket Wars
+// Choosing where bases go: everyone's first ones, and where the human teleports to.
 
 import { createGunTurret } from './turret.js';
 import { createBaseSelectionPanel, hideBaseSelectionPanel } from './ui/index.js';
-import { humanPlayerKey } from './core/players.js';
-import { info, trace, warn, error as logError } from './logger.js';
-import { levelPad, listFreeSlots, slotAtX, turretPositionForSlot } from './core/terrain.js';
+import { alivePlayerKeys, humanPlayerKey, isCpuPlayer, placeTurret } from './core/players.js';
+import { info, trace, error as logError } from './logger.js';
+import { listFreeSlots, slotAtX, turretPositionForSlot } from './core/terrain.js';
 import { chooseBaseSlot } from './core/cpu.js';
 import { drawLandscape } from './landscape.js';
 
 /**
- * Base selection stage state management
- * @typedef {Object} SetupState
- * @property {number} currentPlayerIndex - Current player being processed (0-based)
- * @property {PlayerData[]} players - Array of player data objects
- * @property {number[]} availableBases - Array of unused flat base indices
- * @property {boolean} isComplete - Whether all players have completed base selection
+ * The slots that living players' bases are in.
+ * @param {GameState} gameState
+ * @param {string|null} [exceptKey] - A player to leave out
+ * @returns {number[]}
  */
-
-/**
- * Initialize base selection for multiple players (full game setup)
- * @param {Scene} scene - The Phaser scene instance
- * @param {Object} gameConfig - Game configuration object
- * @returns {Promise<{players: PlayerData[], turrets: any[]}>} Promise that resolves with player selection data and created turrets
- */
-export function initializeBaseSelection(scene, gameConfig) {
-    info('🎮 Starting Phaser-based base selection stage...');
-    
-    // Camera controls remain enabled since we're using Phaser panels now
-    trace('🎮 Camera controls remain enabled for base selection');
-    
-    return new Promise((resolve) => {
-        // Initialize player data structures
-        const players = [];
-        for (let i = 1; i <= gameConfig.numPlayers; i++) {
-            const playerKey = `player${i}`;
-            /** @type {PlayerData} */
-            const playerData = {
-                id: playerKey,
-                name: gameConfig.playerNames?.[playerKey] || `Player ${i}`, // Use name from game config
-                kind: gameConfig.players?.[i - 1]?.kind ?? 'human',
-                team: playerKey,
-                slot: null,
-                health: 100,
-                turret: null
-            };
-            players.push(playerData);
-        }
-        
-        trace('🎮 Player data initialized with names from game config:', players.map(p => ({ id: p.id, name: p.name })));
-        
-        // Initialize base selection logic (no need to create panel upfront)
-        startBaseSelection(scene, players, resolve);
-    });
+function occupiedSlots(gameState, exceptKey = null) {
+    return alivePlayerKeys(gameState).filter(key => key !== exceptKey)
+        .flatMap(key => gameState[key].slot ?? []);
 }
 
 /**
- * Start the base selection process using Phaser panels
- * @param {Scene} scene - The Phaser scene with custom properties
- * @param {PlayerData[]} players - Array of player data
- * @param {Function} resolve - Promise resolve function
+ * Place everyone's first base: the human chooses theirs, then the CPU players' all appear together.
+ * @param {Scene} scene
+ * @returns {Promise<TurretContainer[]>} Everyone's turrets
  */
-function startBaseSelection(scene, players, resolve) {
+export async function initializeBaseSelection(scene) {
     /** How long the human's new base is shown before the others appear, in milliseconds. */
     const BASE_PAUSE_MS = 500;
 
-    const terrain = scene.terrain;
-    const setupTurrets = [];
-    
-    const occupiedSlots = () => players.filter(p => p.slot !== null && p.slot !== undefined).map(p => p.slot);
+    const { gameState, terrain } = scene;
+    /** @type {TurretContainer[]} */
+    const turrets = [];
 
-    /**
-     * Put a player's base on a slot.
-     * @param {PlayerData} player
-     * @param {number} slot
-     */
-    function placeBase(player, slot) {
-        info(`🎯 Player ${player.name} selected slot ${slot}`);
-        const position = turretPositionForSlot(terrain, slot);
-        player.slot = slot;
-        player.basePosition = position;
-        // The preview already showed the turret at this height: now level the ground to meet it
-        levelPad(terrain, slot);
-        const turret = createGunTurret(scene, position.x, position.y, player.team);
-        player.turret = turret;
-        setupTurrets.push(turret);
-        trace(`🏭 Placed turret for ${player.name} at slot ${slot} (${position.x}, ${position.y})`);
+    /** @param {string} key @param {number} slot */
+    function placeBase(key, slot) {
+        // Also levels the ground, to meet the turret where the preview showed it
+        const { x, y } = placeTurret(gameState, key, terrain, slot);
+        turrets.push(createGunTurret(scene, x, y, key));
+        info(`🎯 ${gameState.players[key].name}'s base is in slot ${slot}`);
     }
 
-    /** The CPUs choose their bases, which all appear together. */
-    function placeCpuBases() {
-        for (const player of players.filter(({ kind }) => kind === 'cpu')) {
-            const slot = chooseBaseSlot(terrain, occupiedSlots());
-            if (slot === -1) logError(`❌ No free slot for ${player.name}'s base`);
-            else placeBase(player, slot);
-        }
-        drawLandscape(scene);
-        completeSetup();
-    }
-
-    function completeSetup() {
-        info('🎯 Phaser-based base selection complete!', players);
-        trace('🏭 Turrets created during base selection:', setupTurrets.length);
-        
-        // Resolve the promise with player data and existing turrets
-        resolve({ players: players, turrets: setupTurrets });
-    }
-    
     // The human chooses first, with every slot still free
-    const human = players.find(({ kind }) => kind !== 'cpu');
-    startSinglePlayerSlotSelection(scene, human, terrain, listFreeSlots(terrain), {
-        onBaseSelected: slot => {
-            placeBase(human, slot);
-            drawLandscape(scene);
-            scene.time.delayedCall(BASE_PAUSE_MS, placeCpuBases);
-        },
-        onCancelled: () => warn('🚫 Base selection cancelled - this should not happen in initial setup')
-    }, false);
+    const human = humanPlayerKey(gameState);
+    const chosen = await new Promise(resolve => {
+        startSinglePlayerSlotSelection(scene, human, listFreeSlots(terrain), { onBaseSelected: resolve });
+    });
+    placeBase(human, chosen);
+    drawLandscape(scene);
+    await new Promise(resolve => scene.time.delayedCall(BASE_PAUSE_MS, resolve));
+
+    for (const key of alivePlayerKeys(gameState).filter(key => isCpuPlayer(gameState, key))) {
+        const slot = chooseBaseSlot(terrain, occupiedSlots(gameState));
+        if (slot === -1) logError(`❌ No free slot for ${key}'s base`);
+        else placeBase(key, slot);
+    }
+    drawLandscape(scene);
+    return turrets;
 }
 
 /**
  * Let one player choose a slot for their base
  * @param {Scene} scene
- * @param {PlayerData} player
- * @param {import('./core/terrain.js').Terrain} terrain
+ * @param {string} playerKey
  * @param {number[]} availableSlots
- * @param {{onBaseSelected:Function,onCancelled:Function}} callbacks
+ * @param {{ onBaseSelected: (slot: number) => void, onCancelled?: () => void }} callbacks
  * @param {boolean} isTeleportMode
  */
-function startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, callbacks, isTeleportMode = false) {
+function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callbacks, isTeleportMode = false) {
+    const { terrain } = scene;
+    const { name } = scene.gameState.players[playerKey];
     // Track the currently highlighted slot (by mouse/keyboard)
     let highlightedSlot = -1;
-    let currentPanel = createBaseSelectionPanel(scene.ui, player, isTeleportMode);
+    let currentPanel = createBaseSelectionPanel(scene.ui, { name, team: playerKey }, isTeleportMode);
     let previewTurret = null;
     let isSelectionActive = true;
     const keyboardHandlers = [];
@@ -157,14 +98,17 @@ function startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, 
 
     scene.activeBaseSelectionCleanup = cleanup;
 
-    const escKey = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
-    escKey.on('down', () => {
-        if (!isSelectionActive) return;
-        isSelectionActive = false;
-        cleanup();
-        callbacks.onCancelled();
-    });
-    keyboardHandlers.push(escKey);
+    // A first base has to be chosen, so only a teleport can be cancelled
+    if (isTeleportMode) {
+        const escKey = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+        escKey.on('down', () => {
+            if (!isSelectionActive) return;
+            isSelectionActive = false;
+            cleanup();
+            callbacks.onCancelled?.();
+        });
+        keyboardHandlers.push(escKey);
+    }
 
     setupPointerTracking();
     setupKeyboardHandlers();
@@ -390,23 +334,10 @@ function startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, 
     }
 
     function stepSelection(dir) {
-        if (availableSlots.length === 0) return;
-        // If nothing selected yet, pick nearest to camera center
-        if (highlightedSlot === -1) {
-            const cam = scene.cameras.main;
-            const centerX = cam.midPoint.x;
-            let bestIdx = availableSlots[0];
-            let bestDist = Math.abs(turretPositionForSlot(terrain, bestIdx).x - centerX);
-            for (const idx of availableSlots) {
-                const d = Math.abs(turretPositionForSlot(terrain, idx).x - centerX);
-                if (d < bestDist) { bestDist = d; bestIdx = idx; }
-            }
-            highlightedSlot = bestIdx;
-        } else {
-            const curPos = availableSlots.findIndex(i => i === highlightedSlot);
-            const nextPos = (curPos + (dir < 0 ? -1 : 1) + availableSlots.length) % availableSlots.length;
-            highlightedSlot = availableSlots[nextPos];
-        }
+        // Something is always selected, from when choosing starts
+        const curPos = availableSlots.indexOf(highlightedSlot);
+        const nextPos = (curPos + (dir < 0 ? -1 : 1) + availableSlots.length) % availableSlots.length;
+        highlightedSlot = availableSlots[nextPos];
         const pos = turretPositionForSlot(terrain, highlightedSlot);
         const cam = scene.cameras.main;
         keyboardPanActive = true;
@@ -430,14 +361,14 @@ function startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, 
 
     function confirm() {
         if (highlightedSlot === -1) { trace('⌨️ No slot selected'); return; }
-        info(`⌨️ Player ${player.name} confirmed slot ${highlightedSlot}`);
+        info(`⌨️ Player ${name} confirmed slot ${highlightedSlot}`);
         clearPreview();
         finalize(highlightedSlot);
     }
 
     function createPreview(idx) {
         const pos = turretPositionForSlot(terrain, idx);
-        previewTurret = createGunTurret(scene, pos.x, pos.y, player.team);
+        previewTurret = createGunTurret(scene, pos.x, pos.y, playerKey);
         previewTurret.setAlpha(0.5);
         previewTurret.disableInteractive();
         previewTurret.setDepth(900);
@@ -449,9 +380,8 @@ function startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, 
     function finalize(idx) {
         if (!isSelectionActive) return;
         isSelectionActive = false;
-        const pos = turretPositionForSlot(terrain, idx);
         cleanup();
-        callbacks.onBaseSelected(idx, pos);
+        callbacks.onBaseSelected(idx);
     }
 
     function cleanup() {
@@ -474,35 +404,24 @@ function startSinglePlayerSlotSelection(scene, player, terrain, availableSlots, 
 }
 
 /**
- * Initialize base selection for teleportation (single player)
- * @param {Scene} scene - The Phaser scene instance with custom properties
- * @param {GameState} gameState - Current game state
- * @returns {Promise<{slot: number, basePosition: Object}>} Promise that resolves with selected base data
+ * Let the human choose where to teleport to.
+ * @param {Scene} scene
+ * @param {GameState} gameState
+ * @returns {Promise<number>} The slot chosen. Rejects if they cancel.
  */
 export function initializeTeleportBaseSelection(scene, gameState) {
     info('🔄 Starting teleport base selection...');
     return new Promise((resolve, reject) => {
-        const terrain = scene.terrain;
-        const currentPlayerKey = humanPlayerKey(gameState);
-        const currentPlayerNum = Number(currentPlayerKey.replace('player', ''));
-        const playerName = scene.playerData?.[currentPlayerNum - 1]?.name || `Player ${currentPlayerNum}`;
-        /** @type {PlayerData} */
-        const mockPlayer = { id: currentPlayerKey, name: playerName, team: currentPlayerKey, slot: null, health: 100, turret: null };
-        const occupied = [];
-        for (let i = 1; i <= gameState.numPlayers; i++) {
-            const pKey = `player${i}`; const ps = gameState[pKey];
-            if (pKey === currentPlayerKey) continue; // Moving out, so only their own slot is taken
-            if (ps.health <= 0 || !gameState.playersAlive.includes(i)) continue;
-            if (ps.slot !== null && ps.slot !== undefined) occupied.push(ps.slot);
-        }
-        const availableSlots = listFreeSlots(terrain, occupied).filter(slot => slot !== gameState[currentPlayerKey].slot);
+        const key = humanPlayerKey(gameState);
+        // They are moving out, so they can go right beside their own base, but not where it is
+        const availableSlots = listFreeSlots(scene.terrain, occupiedSlots(gameState, key)).filter(slot => slot !== gameState[key].slot);
         if (availableSlots.length === 0) {
-            warn('🚫 No available slots for teleportation');
-            return reject(new Error('No available slots for teleportation'));
+            reject(new Error('No available slots for teleportation'));
+            return;
         }
-        startSinglePlayerSlotSelection(scene, mockPlayer, terrain, availableSlots, {
-            onBaseSelected: (slot, pos) => { info(`✅ Teleport slot selected: ${slot}`); resolve({ slot, basePosition: { x: pos.x, y: pos.y + 20 } }); },
-            onCancelled: () => { info('🚫 Teleport base selection cancelled'); reject(new Error('Teleport cancelled by user')); }
+        startSinglePlayerSlotSelection(scene, key, availableSlots, {
+            onBaseSelected: resolve,
+            onCancelled: () => reject(new Error('Teleport cancelled by user'))
         }, true);
     });
 }
