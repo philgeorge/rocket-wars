@@ -104,7 +104,8 @@ export function fitCamera(scene, width, height) {
     panEffect.reset();
     camera.zoomEffect.reset();
     camera.setSize(width, height);
-    camera.setBounds(0, 0, scene.terrain.width + spacePastWorld(width, height), WORLD_HEIGHT);
+    const { left, right } = spacePastWorld(width, height);
+    camera.setBounds(-left, 0, left + scene.terrain.width + right, WORLD_HEIGHT);
     camera.setZoom(fittedZoom(height)).centerOn(middle, WORLD_HEIGHT / 2);
     redrawLastShotPath(scene);
 }

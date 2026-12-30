@@ -187,11 +187,12 @@ function create() {
         resizeTimeout = setTimeout(() => {
             const { width: newWidth, height: newHeight } = getGameViewportSize();
 
+            // Fit the world's height to it. This comes first, as Phaser resizes the camera with the
+            // renderer, and fitCamera needs to know what was in view before.
+            fitCamera(this, newWidth, newHeight);
+
             // Resize the game renderer. The UI scene moves its panels to suit.
             this.scale.resize(newWidth, newHeight);
-
-            // Fit the world's height to it
-            fitCamera(this, newWidth, newHeight);
         }, 100); // Throttle resize events
     };
 
@@ -208,6 +209,9 @@ function create() {
     const { replay } = gameConfig;
     setupLandscape(this, WORLD_WIDTH, WORLD_HEIGHT, replay?.rounds[0].start.terrain);
     fitCamera(this, this.scale.width, this.scale.height);
+    // Start at the left-hand end of the world, rather than in the space past it
+    const { main: camera } = this.cameras;
+    camera.centerOnX(camera.width / camera.zoom / 2);
 
     // Set up camera controls and input BEFORE player setup so scrolling works during setup
     this.cameraControls = setupCameraAndInput(this, () => pressFire(this));

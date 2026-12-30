@@ -76,15 +76,22 @@ export function bottomPanelPosition(screenWidth, screenHeight, width, height) {
 }
 
 /**
- * How far past the right-hand end of the world the camera can go, so that a base there can be brought out
- * from behind the action panel.
+ * How far past each end of the world the camera can go, so that a base there can be brought out from
+ * behind the panels at the sides.
  * @param {number} screenWidth
  * @param {number} screenHeight
- * @returns {number} In world pixels
+ * @returns {{ left: number, right: number }} In world pixels
  */
 export function spacePastWorld(screenWidth, screenHeight) {
-    if (!hasSidePanels(screenWidth, screenHeight)) return 0;
-    return (SIDE_ACTION_PANEL.width + SIDE_MARGIN * 2) / fittedZoom(screenHeight);
+    /** Width of the round and wind panel, which is the widest on the left, with a little to spare. */
+    const LEFT_PANEL_WIDTH = 140;
+
+    if (!hasSidePanels(screenWidth, screenHeight)) return { left: 0, right: 0 };
+    const zoom = fittedZoom(screenHeight);
+    return {
+        left: (LEFT_PANEL_WIDTH + SIDE_MARGIN * 2) / zoom,
+        right: (SIDE_ACTION_PANEL.width + SIDE_MARGIN * 2) / zoom
+    };
 }
 
 /**

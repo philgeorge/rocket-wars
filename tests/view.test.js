@@ -41,10 +41,12 @@ describe('panels', () => {
         assert.deepEqual(bottomPanelPosition(900, 340, 192, 112), { x: 698, y: 218 });
     });
 
-    it('lets the end of the world clear the action panel', () => {
+    it('lets each end of the world clear the panels at the sides', () => {
         const { width, height } = SIDEWAYS;
-        assert.equal(spacePastWorld(width, height) * fittedZoom(height), SIDE_ACTION_PANEL.width + SIDE_MARGIN * 2);
-        assert.equal(spacePastWorld(LAPTOP.width, LAPTOP.height), 0);
+        const { left, right } = spacePastWorld(width, height);
+        assert.equal(Math.round(left * fittedZoom(height)), 160);
+        assert.equal(Math.round(right * fittedZoom(height)), SIDE_ACTION_PANEL.width + SIDE_MARGIN * 2);
+        assert.deepEqual(spacePastWorld(LAPTOP.width, LAPTOP.height), { left: 0, right: 0 });
     });
 });
 
