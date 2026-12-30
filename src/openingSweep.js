@@ -82,10 +82,15 @@ export async function playOpeningSweep(scene) {
     const halfView = () => Math.min(worldWidth, camera.width / farZoom(camera.height)) / 2;
     const isHomeOnLeft = home.x < worldWidth / 2;
     /** @param {boolean} isLeft */
-    const end = isLeft => ({ x: isLeft ? halfView() : worldWidth - halfView(), y: worldHeight / 2, zoom: farZoom(camera.height) });
+    const end = isLeft => {
+        const zoom = farZoom(camera.height);
+        // Clear of a phone's camera
+        const { left, right } = scene.safeArea;
+        return { x: isLeft ? halfView() - left / zoom : worldWidth - halfView() + right / zoom, y: worldHeight / 2, zoom };
+    };
     info('🔭 Sweeping the landscape before round 1');
     await move(() => end(!isHomeOnLeft), START_MS, 'Sine.easeInOut');
-    const sweepMs = Math.max(MIN_SWEEP_MS, (worldWidth - halfView() * 2) / SWEEP_SPEED * 1000);
+    const sweepMs = Math.max(MIN_SWEEP_MS, Math.abs(end(true).x - end(false).x) / SWEEP_SPEED * 1000);
     await move(() => end(isHomeOnLeft), sweepMs, 'Linear');
     await move(() => ({ x: home.x, y: home.y, zoom: fittedZoom(camera.height) }), RETURN_MS, 'Sine.easeInOut');
 

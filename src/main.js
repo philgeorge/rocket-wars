@@ -2,7 +2,7 @@
 // Entry point for Rocket Wars game logic
 
 import { setupLandscape, updateLandscape } from './landscape.js';
-import { createEnvironmentPanel, createPlayerStatsPanel, createActionPanel, createAimReadout, createSoundButton, launchUiScene, uiSceneConfig } from './ui/index.js';
+import { createEnvironmentPanel, createPlayerStatsPanel, createActionPanel, createAimReadout, createSoundButton, fitUi, launchUiScene, uiSceneConfig } from './ui/index.js';
 import { createGameState } from './core/gameState.js';
 import { updateAiming } from './aiming.js';
 import { setUpTestMode, updateTestMode } from './testMode.js';
@@ -10,6 +10,7 @@ import { startRounds, updateRoundFlow, pressFire, enterTeleportMode, exitTelepor
 import { startReplay } from './roundReplay.js';
 import { updateGameUI } from './ui/updateUI.js';
 import { initializeGameSetup, showSetupPage } from './gameSetup.js';
+import { readSafeArea } from './safeArea.js';
 import { setSky } from './sky.js';
 import { initializeBaseSelection } from './baseSelection.js';
 import { WORLD_HEIGHT } from './constants.js';
@@ -75,18 +76,15 @@ function useConfig(config) {
 }
 
 /**
- * The drawable area for the game: the game container's size inside its safe-area padding.
- * Sizing the canvas to this (rather than the whole window) avoids the browser scaling it to fit.
+ * The size of the game container, which is the whole page. Sizing the canvas to this avoids the browser
+ * scaling it to fit. The panels keep clear of the phone's camera by themselves (see safeArea.js).
  * Falls back to the window size if the container is hidden or not yet laid out.
  * @returns {{width: number, height: number}}
  */
 function getGameViewportSize() {
     const container = document.getElementById('game-container');
     if (container && container.clientWidth > 0 && container.clientHeight > 0) {
-        const style = window.getComputedStyle(container);
-        const width = container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        const height = container.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-        return { width: Math.floor(width), height: Math.floor(height) };
+        return { width: container.clientWidth, height: container.clientHeight };
     }
     return { width: window.innerWidth, height: window.innerHeight };
 }
@@ -144,7 +142,8 @@ function startGame() {
         },
         scale: {
             mode: Phaser.Scale.NONE,
-            autoCenter: Phaser.Scale.CENTER_BOTH
+            // The page's CSS centres it: doing it here as well would push it to one side
+            autoCenter: Phaser.Scale.NO_CENTER
         },
         // Our own sounds don't use Phaser's (see sound.js)
         audio: { noAudio: true },
@@ -189,10 +188,12 @@ function create() {
 
             // Fit the world's height to it. This comes first, as Phaser resizes the camera with the
             // renderer, and fitCamera needs to know what was in view before.
-            fitCamera(this, newWidth, newHeight);
+            const safeArea = readSafeArea();
+            fitCamera(this, newWidth, newHeight, safeArea);
 
-            // Resize the game renderer. The UI scene moves its panels to suit.
+            // Resize the game renderer, and move the panels to suit
             this.scale.resize(newWidth, newHeight);
+            if (this.ui) fitUi(this.ui, safeArea);
         }, 100); // Throttle resize events
     };
 
@@ -201,17 +202,24 @@ function create() {
 
     // Listen for window resize events
     window.addEventListener('resize', handleResize);
+    // Turning a phone right over keeps the same size, but moves its camera to the other side
+    window.addEventListener('orientationchange', handleResize);
     // Ensure we remove the listener when the scene shuts down (on game destroy)
-    this.events.once('shutdown', () => window.removeEventListener('resize', handleResize));
-    this.events.once('destroy', () => window.removeEventListener('resize', handleResize));
+    const stopListening = () => {
+        clearTimeout(resizeTimeout);
+        window.removeEventListener('resize', handleResize);
+        window.removeEventListener('orientationchange', handleResize);
+    };
+    this.events.once('shutdown', stopListening);
+    this.events.once('destroy', stopListening);
 
     // Set up world landscape (generation, drawing, and boundaries)
     const { replay } = gameConfig;
     setupLandscape(this, WORLD_WIDTH, WORLD_HEIGHT, replay?.rounds[0].start.terrain);
-    fitCamera(this, this.scale.width, this.scale.height);
+    fitCamera(this, this.scale.width, this.scale.height, readSafeArea());
     // Start at the left-hand end of the world, rather than in the space past it
     const { main: camera } = this.cameras;
-    camera.centerOnX(camera.width / camera.zoom / 2);
+    camera.centerOnX((camera.width / 2 - this.safeArea.left) / camera.zoom);
 
     // Set up camera controls and input BEFORE player setup so scrolling works during setup
     this.cameraControls = setupCameraAndInput(this, () => pressFire(this));

@@ -53,7 +53,7 @@ export function createBaseSelectionPanel(scene, currentPlayer, isTeleportMode = 
     ];
     
     // Only before the game, as there is a clock running when choosing where to teleport
-    const { width: startWidth, height: startHeight } = scene.scale;
+    const { width: startWidth, height: startHeight } = scene.cameras.main;
     const tip = !isTeleportMode && isTouchMainInput() ? rotateTip(startWidth, startHeight) : null;
     if (tip) textItems.push({ key: 'tip', text: tip, style: { fontSize: '1rem', color: '#ffffff' } });
 

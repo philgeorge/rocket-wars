@@ -88,8 +88,10 @@ export function setupWorldBounds(scene, worldWidth, worldHeight) {
  * @param {Scene} scene
  * @param {number} width - Of the screen
  * @param {number} height
+ * @param {import('./safeArea.js').SafeArea} safeArea
  */
-export function fitCamera(scene, width, height) {
+export function fitCamera(scene, width, height, safeArea) {
+    scene.safeArea = safeArea;
     const camera = scene.cameras.main;
     const { panEffect } = camera;
     // Where it was going, if it was on its way somewhere
@@ -104,7 +106,7 @@ export function fitCamera(scene, width, height) {
     panEffect.reset();
     camera.zoomEffect.reset();
     camera.setSize(width, height);
-    const { left, right } = spacePastWorld(width, height);
+    const { left, right } = spacePastWorld(width, height, safeArea);
     camera.setBounds(-left, 0, left + scene.terrain.width + right, WORLD_HEIGHT);
     camera.setZoom(fittedZoom(height)).centerOn(middle, WORLD_HEIGHT / 2);
     redrawLastShotPath(scene);

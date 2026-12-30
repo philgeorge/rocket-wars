@@ -77,20 +77,22 @@ export function bottomPanelPosition(screenWidth, screenHeight, width, height) {
 
 /**
  * How far past each end of the world the camera can go, so that a base there can be brought out from
- * behind the panels at the sides.
+ * behind the panels at the sides, or the phone's own camera.
  * @param {number} screenWidth
  * @param {number} screenHeight
+ * @param {import('./safeArea.js').SafeArea} safeArea
  * @returns {{ left: number, right: number }} In world pixels
  */
-export function spacePastWorld(screenWidth, screenHeight) {
+export function spacePastWorld(screenWidth, screenHeight, { left, right, top, bottom }) {
     /** Width of the round and wind panel, which is the widest on the left, with a little to spare. */
     const LEFT_PANEL_WIDTH = 140;
 
-    if (!hasSidePanels(screenWidth, screenHeight)) return { left: 0, right: 0 };
     const zoom = fittedZoom(screenHeight);
+    // The panels are laid out within the safe area
+    const isAtSides = hasSidePanels(screenWidth - left - right, screenHeight - top - bottom);
     return {
-        left: (LEFT_PANEL_WIDTH + SIDE_MARGIN * 2) / zoom,
-        right: (SIDE_ACTION_PANEL.width + SIDE_MARGIN * 2) / zoom
+        left: (left + (isAtSides ? LEFT_PANEL_WIDTH + SIDE_MARGIN * 2 : 0)) / zoom,
+        right: (right + (isAtSides ? SIDE_ACTION_PANEL.width + SIDE_MARGIN * 2 : 0)) / zoom
     };
 }
 

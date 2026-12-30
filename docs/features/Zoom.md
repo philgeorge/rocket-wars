@@ -52,6 +52,14 @@ So on short, wide screens (wider than tall, and less than about 500 pixels tall)
 
 Panels are already placed again on every resize by `keepPlaced` in `src/ui/uiScene.js`. The action panel and `src/ui/testPanel.js` also rearrange what is inside them.
 
+## Phone cameras and rounded corners
+
+The landscape is drawn right to the edges of the screen, including behind a phone's camera. Only the panels keep clear of it.
+
+- The browser gives the size of the edges to avoid as `env(safe-area-inset-...)` in CSS, which works on Android and iPhones. `src/safeArea.js` reads them.
+- The UI scene's camera covers only the rest of the screen, so every panel is placed within it without knowing about the edges.
+- The game can scroll past each end of the world by the width of the edge as well, so a base is never stuck behind the camera.
+
 ## Aiming
 
 The aiming line stays the same size on screen at every zoom, so the same finger movement always changes the power by the same amount. If it shrank with the world, the same movement on a sideways phone would change the power more than twice as much.

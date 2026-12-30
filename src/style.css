@@ -1,3 +1,11 @@
+/* The edges a phone's camera or gesture bar can cover, for src/safeArea.js */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
 html {
   font-size: 18px; /* Root font size for rem calculations */
   -webkit-overflow-scrolling: touch;
@@ -408,11 +416,6 @@ input, select {
   position: fixed; /* Fix to viewport to avoid address bar issues */
   top: 0;
   left: 0;
-  /* Handle safe areas on devices with notches */
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
   box-sizing: border-box;
 }
 

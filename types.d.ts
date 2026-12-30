@@ -192,6 +192,7 @@ declare global {
     testMode?: { isPaused: boolean; lastTime: number };
 
     // Camera and input
+    safeArea?: import('./src/safeArea.js').SafeArea; // Edges of the screen the panels keep out of
     cameraControls?: any;
     keyHoldState?: Record<string, any>; // How long arrow keys have been held
   }

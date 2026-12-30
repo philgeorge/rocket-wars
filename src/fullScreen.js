@@ -10,7 +10,8 @@ import { info } from './logger.js';
 let isWanted = false;
 
 /**
- * Do something when the player leaves full screen, as by swiping back. Call once.
+ * Do something when the player leaves full screen, as by swiping back. Chrome on Android also leaves
+ * it when they switch to another app. Call once.
  * @param {() => void} onLeft
  */
 export function setUpFullScreen(onLeft) {
@@ -18,8 +19,7 @@ export function setUpFullScreen(onLeft) {
         if (document.fullscreenElement || !isWanted) return;
         isWanted = false;
         info('📱 The player left full screen');
-        // Switching to another app isn't going back
-        if (!document.hidden) onLeft();
+        onLeft();
     });
 }
 

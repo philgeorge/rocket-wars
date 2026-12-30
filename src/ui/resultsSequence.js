@@ -120,8 +120,8 @@ export function playResultsSequence(ui, gameState, ranked, { onSound, onFinished
         const height = from.height + top + CAPTION_HEIGHT * move;
         panel.updateSize(width, height);
         panel.setPosition(
-            Math.round(Linear(from.x, (ui.scale.width - width) / 2, move)),
-            Math.round(Linear(from.y, (ui.scale.height - height) / 2, move))
+            Math.round(Linear(from.x, (ui.cameras.main.width - width) / 2, move)),
+            Math.round(Linear(from.y, (ui.cameras.main.height - height) / 2, move))
         );
         title.setX(width / 2).setAlpha(move);
         const current = captions.find(({ start, end }) => time >= start && time < end);

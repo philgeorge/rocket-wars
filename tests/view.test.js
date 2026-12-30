@@ -5,6 +5,7 @@ import {
     bottomPanelPosition, closeZoom, farZoom, fittedZoom, hasSidePanels, rotateTip, SIDE_ACTION_PANEL, SIDE_MARGIN, spacePastWorld
 } from '../src/view.js';
 
+const NO_EDGES = { left: 0, right: 0, top: 0, bottom: 0 };
 const PHONE = { width: 412, height: 780 };
 const SIDEWAYS = { width: 915, height: 340 };
 const TABLET = { width: 1180, height: 750 };
@@ -43,10 +44,19 @@ describe('panels', () => {
 
     it('lets each end of the world clear the panels at the sides', () => {
         const { width, height } = SIDEWAYS;
-        const { left, right } = spacePastWorld(width, height);
+        const { left, right } = spacePastWorld(width, height, NO_EDGES);
         assert.equal(Math.round(left * fittedZoom(height)), 160);
         assert.equal(Math.round(right * fittedZoom(height)), SIDE_ACTION_PANEL.width + SIDE_MARGIN * 2);
-        assert.deepEqual(spacePastWorld(LAPTOP.width, LAPTOP.height), { left: 0, right: 0 });
+        assert.deepEqual(spacePastWorld(LAPTOP.width, LAPTOP.height, NO_EDGES), { left: 0, right: 0 });
+    });
+
+    it('lets each end of the world clear the phone\'s camera as well', () => {
+        const { width, height } = SIDEWAYS;
+        const plain = spacePastWorld(width, height, NO_EDGES);
+        const withCamera = spacePastWorld(width, height, { ...NO_EDGES, left: 66 });
+        assert.equal(Math.round((withCamera.left - plain.left) * fittedZoom(height)), 66);
+        assert.equal(withCamera.right, plain.right);
+        assert.deepEqual(spacePastWorld(TABLET.width, TABLET.height, { ...NO_EDGES, left: 75 }), { left: 80, right: 0 });
     });
 });
 
