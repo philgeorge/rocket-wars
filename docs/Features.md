@@ -39,6 +39,7 @@ Nothing at the moment.
 | [Teleport](features/TurretTeleport.md) | Move your base to a new spot instead of firing. |
 | [Keyboard controls and instructions](features/Accessibility.md) | Choose a base, aim and fire with the keyboard, with instructions for each device. |
 | [Zoom to fit](features/Zoom.md) | The full height of the world always fits on the screen, whatever its size or rotation, with a tip to rotate a phone to see more. |
+| Full screen on phones | Starting a game on a phone hides the browser's address bar, where the browser allows it (not Safari on an iPhone), and returning to the setup page brings it back. Swiping back asks "Leave this game?", and staying goes full screen again. |
 | Opening sweep | Before round 1, the camera sweeps the landscape to show every base, with its player's name, and every balloon. |
 | Projectile flight | Rockets affected by gravity and wind, landing in the same place at any frame rate. |
 | Generated landscapes | Random flat stretches and mountains, with the world sized to how far a shot can reach. |

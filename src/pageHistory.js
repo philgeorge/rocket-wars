@@ -10,6 +10,7 @@ import { stopAllSound } from './sound.js';
  * @property {() => void} open
  * @property {() => void} close - Has to put the setup page back
  * @property {boolean} [asksFirst] - Going back asks "Leave this game?" before closing it
+ * @property {() => void} [onStay] - The player was asked, and is staying
  * @property {string} [reopenAs] - The page to show instead when the browser goes forward to this one
  */
 
@@ -38,9 +39,15 @@ export function setUpPageHistory() {
     // Keys pressed in the dialog aren't for the game behind it
     for (const type of ['keydown', 'keyup']) dialog.addEventListener(type, event => event.stopPropagation());
     dialog.addEventListener('close', () => {
-        if (dialog.returnValue === 'leave') closeShown();
+        if (dialog.returnValue === 'leave') {
+            closeShown();
+            // Asked without going back, so its history entry is still there
+            if (historyPage()) goBack();
+            return;
+        }
         // Going back has already left its history entry, so staying needs another
-        else if (historyPage() !== shown) window.history.pushState({ page: shown }, '');
+        if (historyPage() !== shown) window.history.pushState({ page: shown }, '');
+        if (shown) pages[shown].onStay?.();
     });
     // Reloading always starts at the setup page, so leave the entry of the page that was open
     if (historyPage()) goBack();
@@ -66,6 +73,16 @@ export function showPage(name, page) {
 export function closePage() {
     stopAskingFirst();
     goBack();
+}
+
+/**
+ * Ask whether to leave the open page, if it asks first, as going back from it does.
+ */
+export function askToLeave() {
+    const dialog = leaveDialog();
+    if (!shown || !pages[shown].asksFirst || dialog.open) return;
+    dialog.returnValue = '';
+    dialog.showModal();
 }
 
 /**
@@ -105,12 +122,8 @@ function followHistory() {
     const dialog = leaveDialog();
     const name = historyPage();
     if (!name) {
-        if (shown && pages[shown].asksFirst) {
-            dialog.returnValue = '';
-            dialog.showModal();
-        } else {
-            closeShown();
-        }
+        if (shown && pages[shown].asksFirst) askToLeave();
+        else closeShown();
         return;
     }
     if (shown) {

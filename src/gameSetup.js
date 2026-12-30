@@ -6,7 +6,8 @@ import { loadDebugSetting } from './debugSettings.js';
 import { loadLastGame } from './roundHistory.js';
 import { setUpHowToPlay } from './howToPlay.js';
 import { info, error } from './logger.js';
-import { closePage, setUpPageHistory, showPage } from './pageHistory.js';
+import { enterFullScreen, leaveFullScreen, setUpFullScreen } from './fullScreen.js';
+import { askToLeave, closePage, setUpPageHistory, showPage } from './pageHistory.js';
 import { GAME_VERSION } from './constants.js';
 import { buildGameConfig, MAX_CPUS } from './core/settings.js';
 import { isSoundOn, playSample, setUpSound, toggleSound } from './sound.js';
@@ -97,6 +98,8 @@ function initializeFormHandlers(onGameStart) {
         });
     }
     setUpPageHistory();
+    // Swiping back from full screen only leaves full screen, so ask what going back would
+    setUpFullScreen(askToLeave);
     setUpHowToPlay();
     setUpSoundTest();
     document.getElementById('watch-last-game-button')?.addEventListener('click', () => {
@@ -247,9 +250,17 @@ function showPlayerNamesForm(settings, onGameStart) {
  */
 function launchGame(config, onGameStart) {
     showPage('game', {
-        open: hideFormShowGame,
+        open: () => {
+            hideFormShowGame();
+            enterFullScreen();
+        },
         // main.js tears down Phaser and shows the setup page
-        close: () => window.dispatchEvent(new window.CustomEvent('rocketwars:restart-to-setup')),
+        close: () => {
+            leaveFullScreen();
+            window.dispatchEvent(new window.CustomEvent('rocketwars:restart-to-setup'));
+        },
+        // They may have left full screen to be asked
+        onStay: enterFullScreen,
         // Watching the last game again loses nothing
         asksFirst: !config.replay,
         reopenAs: 'players'

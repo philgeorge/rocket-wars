@@ -87,6 +87,14 @@ export function isTouchMainInput() {
 }
 
 /**
+ * Whether this is a phone, or another touch screen smaller than a tablet.
+ * @returns {boolean}
+ */
+export function isSmallTouchScreen() {
+    return isTouchMainInput() && getDeviceCategory() === DeviceCategory.MOBILE;
+}
+
+/**
  * Get device category based on size and capabilities
  * @returns {DeviceCategoryValue} Device category
  */
