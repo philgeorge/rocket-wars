@@ -21,8 +21,6 @@ Nothing at the moment.
 | Opponent ladder | A series of games against tougher and tougher CPU players. |
 | CPU personality | CPU players that teleport under fire, hold grudges and taunt in character. |
 | Daily challenge | The same landscape and opponents for everyone each day. |
-| [Zoom controls](features/Zoom.md#deferred-zoom-controls) | Pinch, or press `-`, `=` and `+`, to zoom. Deferred, as zooming to fit solves the main problem. |
-| Mini-map | A small overview of the whole landscape and where each base is. |
 | Cosmetic customisation | Custom base graphics and funny-looking weapons that are no more powerful. |
 | Balloons to avoid | A balloon that works against whoever touches it, such as one that makes your base two or three times as wide, and easier to hit, for a while. |
 
@@ -62,6 +60,8 @@ Nothing at the moment.
 | [Turn-by-turn play](features/RoundsAndTurns.md) | Two to four people taking turns on one device, replaced by plan-then-resolve rounds. |
 | Active player highlights | An arrow and a screen border in the active player's colour, no longer relevant now that nobody takes turns. |
 | [Chunked terrain](features/DestructibleTerrain.md) | A landscape made of 40px columns that explosions wore down, replaced by the smooth landscape. |
+| [Zoom controls](features/Zoom.md#decided-against-zoom-controls) | Pinching, or pressing keys, to zoom. Not needed now that the view fits the height of the world by itself. |
+| Mini-map | A small overview of the whole landscape and where each base is. Rotating a phone sideways now shows most of it. |
 | Smarter base suggestions | Rating base spots by wind exposure, elevation and slope. |
 | Fixed flat bases | Bases limited to pre-calculated flat areas, replaced by placing a base almost anywhere. |
 

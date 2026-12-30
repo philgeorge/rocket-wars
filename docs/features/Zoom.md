@@ -80,9 +80,6 @@ Nothing in the rules in `src/core` changes.
 - Whether bases and balloons are big enough to see and tap at 0.43x.
 - Whether the replay still feels exciting without moving in and out on every shot. If not, try a gentle move in as each one lands.
 
-## Deferred: zoom controls
+## Decided against: zoom controls
 
-Pinch, trackpad and the `-`, `=` and `+` keys were planned first. Fitting the height solves the main problem without anybody having to find a control, so they wait until players ask for them. If they are built:
-
-- **Pinch** needs `input.activePointers` set to 2, and has to cancel an aim picked up by its first finger, as rounds start centred on the player's base.
-- **Keys** should be plain `-`, `=` and `+`, including on the number pad, so check the character typed (`event.key`). Leave Ctrl - and Ctrl = to the browser, as people with low vision use them to enlarge text.
+Pinch, trackpad and keyboard zooming were planned first, then dropped. Fitting the height solves the main problem without anybody having to find a control, and rotating a phone already switches between a close view and a wide one. That wide view also does the job of a mini-map.
