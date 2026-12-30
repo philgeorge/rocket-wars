@@ -10,7 +10,9 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 ## Next up
 
-Nothing at the moment.
+| Feature | Description |
+|---------|-------------|
+| [Zoom](features/Zoom.md) | Pinch, or press `-` and `=`, to zoom out and see more of the landscape while planning. Aiming feels the same at every zoom. |
 
 ## Future
 
