@@ -6,6 +6,7 @@ import { BALLOON_COLOUR, drawBonusIcon } from '../bonusIcons.js';
 import { BONUS_KINDS } from '../core/bonusItems.js';
 import { addPanelButton, createPanel } from './panelFactory.js';
 import { soundButtonBottom } from './soundButton.js';
+import { hasSidePanels } from '../view.js';
 import { keepPlaced, topPanelsBottom } from './uiScene.js';
 
 const BONUS_COLORS = { fill: BALLOON_COLOUR, stroke: 0x777777, text: '#000000' };
@@ -20,7 +21,7 @@ const PAUSE_HOVER_COLORS = { fill: 0x555555, stroke: 0xaaaaaa, text: '#ffffff' }
  * @returns {TestPanel}
  */
 export function createTestPanel(scene, { onBonus, onPause }) {
-    /** Sizes in pixels, to fit one row across a phone. */
+    /** Sizes in pixels, to fit one row across a phone. On a short, wide screen it's a grid at the left. */
     const PADDING = 4;
     const BUTTON_SIZE = 36;
     const GAP = 3;
@@ -29,30 +30,31 @@ export function createTestPanel(scene, { onBonus, onPause }) {
 
     const panel = /** @type {TestPanel} */ (/** @type {any} */ (createPanel(scene)));
     const step = BUTTON_SIZE + GAP;
-    const width = PADDING * 2 + step * (BONUS_KINDS.length + 1) - GAP;
-    const height = PADDING * 2 + BUTTON_SIZE;
-    panel.updateSize(width, height);
+    const GRID_COLUMNS = 3;
+    /** @type {Phaser.GameObjects.Container[]} */
+    const buttons = [];
 
     // Clicks on the panel stop there
-    const backdrop = scene.add.zone(width / 2, height / 2, width, height).setInteractive();
+    const backdrop = scene.add.zone(0, 0, 1, 1).setOrigin(0).setInteractive();
     backdrop.on('pointerdown', () => scene.input.stopPropagation());
     panel.add(backdrop);
 
-    /** A button with a picture on it. @param {number} column @param {any} config */
-    const addButton = (column, config) => {
+    /** A button with a picture on it. @param {any} config */
+    const addButton = config => {
         const button = addPanelButton(scene, panel, {
-            x: PADDING + step * column, y: PADDING, width: BUTTON_SIZE, height: BUTTON_SIZE, text: '', fontSize: 14, ...config
+            x: 0, y: 0, width: BUTTON_SIZE, height: BUTTON_SIZE, text: '', fontSize: 14, ...config
         });
         const picture = scene.add.graphics();
         button.add(picture);
+        buttons.push(button);
         return picture;
     };
     const middle = BUTTON_SIZE / 2;
-    BONUS_KINDS.forEach((kind, i) => {
-        const picture = addButton(i, { colors: BONUS_COLORS, hoverColors: BONUS_HOVER_COLORS, onClick: () => onBonus(kind) });
+    BONUS_KINDS.forEach(kind => {
+        const picture = addButton({ colors: BONUS_COLORS, hoverColors: BONUS_HOVER_COLORS, onClick: () => onBonus(kind) });
         drawBonusIcon(picture, kind, middle, middle);
     });
-    const pausePicture = addButton(BONUS_KINDS.length, { colors: PAUSE_COLORS, hoverColors: PAUSE_HOVER_COLORS, onClick: onPause });
+    const pausePicture = addButton({ colors: PAUSE_COLORS, hoverColors: PAUSE_HOVER_COLORS, onClick: onPause });
 
     panel.showPaused = isPaused => {
         pausePicture.clear();
@@ -66,9 +68,17 @@ export function createTestPanel(scene, { onBonus, onPause }) {
     };
     panel.showPaused(false);
 
-    keepPlaced(scene, panel, screenWidth => {
+    keepPlaced(scene, panel, (screenWidth, screenHeight) => {
+        const isAtSide = hasSidePanels(screenWidth, screenHeight);
+        const columns = isAtSide ? GRID_COLUMNS : buttons.length;
+        buttons.forEach((button, i) => button.setPosition(PADDING + step * (i % columns), PADDING + step * Math.floor(i / columns)));
+        const width = PADDING * 2 + step * columns - GAP;
+        const height = PADDING * 2 + step * Math.ceil(buttons.length / columns) - GAP;
+        panel.updateSize(width, height);
+        backdrop.setSize(width, height);
         // Worked out here, as the top panels have just been placed too
-        panel.setPosition(Math.round((screenWidth - width) / 2), Math.max(topPanelsBottom(scene), soundButtonBottom(scene)) + MARGIN);
+        if (isAtSide) panel.setPosition(scene.environmentPanel.x, soundButtonBottom(scene) + MARGIN);
+        else panel.setPosition(Math.round((screenWidth - width) / 2), Math.max(topPanelsBottom(scene), soundButtonBottom(scene)) + MARGIN);
     });
     panel.setVisible(false);
     return panel;

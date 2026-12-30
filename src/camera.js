@@ -1,8 +1,13 @@
 // camera.js
 // Camera controls and operations for Rocket Wars
 
+import { dropAimDrag } from './aiming.js';
+import { WORLD_HEIGHT } from './constants.js';
+import { humanBase } from './humanPlayer.js';
 import { setupInputManager } from './input/inputManager.js';
+import { redrawLastShotPath } from './lastShotPath.js';
 import { info } from './logger.js';
+import { fittedZoom, spacePastWorld } from './view.js';
 
 /**
  * Camera controls object with methods and state
@@ -64,7 +69,7 @@ export function updateKeyboardCamera(scene) {
 }
 
 /**
- * Setup camera bounds and physics world bounds for the game
+ * Setup physics world bounds for the game. fitCamera sets the camera's.
  * @param {Phaser.Scene} scene - The Phaser scene
  * @param {number} worldWidth - World width in pixels
  * @param {number} worldHeight - World height in pixels
@@ -72,9 +77,46 @@ export function updateKeyboardCamera(scene) {
 export function setupWorldBounds(scene, worldWidth, worldHeight) {
     info(`Setting up world bounds: ${worldWidth}x${worldHeight}px`);
     
-    // Set camera bounds to the world size
-    scene.cameras.main.setBounds(0, 0, worldWidth, worldHeight);
-    
     // Set physics world bounds
     scene.physics.world.setBounds(0, 0, worldWidth, worldHeight);
+}
+
+/**
+ * Fit the camera to the screen: its size, the zoom that shows the full height of the world, and how far
+ * it can go. Called again whenever the screen changes size or is rotated, keeping
+ * the human's base in view if it was, or otherwise the middle.
+ * @param {Scene} scene
+ * @param {number} width - Of the screen
+ * @param {number} height
+ */
+export function fitCamera(scene, width, height) {
+    const camera = scene.cameras.main;
+    const { panEffect } = camera;
+    // Where it was going, if it was on its way somewhere
+    let middle = panEffect.isRunning ? panEffect.destination.x : camera.midPoint.x;
+    // Browser bars coming and going change only the height, and shouldn't interrupt an aim
+    if (width !== camera.width) {
+        dropAimDrag(scene);
+        // A narrower view could lose the human's base, so go to it if they could see it
+        const base = scene.bases && humanBase(scene);
+        if (base && !panEffect.isRunning && base.x >= camera.worldView.left && base.x <= camera.worldView.right) middle = base.x;
+    }
+    panEffect.reset();
+    camera.zoomEffect.reset();
+    camera.setSize(width, height);
+    camera.setBounds(0, 0, scene.terrain.width + spacePastWorld(width, height), WORLD_HEIGHT);
+    camera.setZoom(fittedZoom(height)).centerOn(middle, WORLD_HEIGHT / 2);
+    redrawLastShotPath(scene);
+}
+
+/**
+ * Go back to the zoom that fits the world's height, after the camera has been doing something else.
+ * @param {Phaser.Cameras.Scene2D.Camera} camera
+ * @param {number} [durationMs] - 0 to change at once
+ */
+export function resetZoom(camera, durationMs = 0) {
+    const zoom = fittedZoom(camera.height);
+    camera.zoomEffect.reset();
+    if (durationMs > 0) camera.zoomTo(zoom, durationMs, 'Sine.easeInOut');
+    else camera.setZoom(zoom);
 }

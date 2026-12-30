@@ -10,9 +10,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 ## Next up
 
-| Feature | Description |
-|---------|-------------|
-| [Zoom to fit](features/Zoom.md) | The full height of the world always fits on the screen, whatever its size or rotation, with a tip to rotate a phone to see more. |
+Nothing at the moment.
 
 ## Future
 
@@ -42,6 +40,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | [Player setup](features/PlayerSetup.md) | Enter your name and choose your base before the game starts. |
 | [Teleport](features/TurretTeleport.md) | Move your base to a new spot instead of firing. |
 | [Keyboard controls and instructions](features/Accessibility.md) | Choose a base, aim and fire with the keyboard, with instructions for each device. |
+| [Zoom to fit](features/Zoom.md) | The full height of the world always fits on the screen, whatever its size or rotation, with a tip to rotate a phone to see more. |
 | Opening sweep | Before round 1, the camera sweeps the landscape to show every base, with its player's name, and every balloon. |
 | Projectile flight | Rockets affected by gravity and wind, landing in the same place at any frame rate. |
 | Generated landscapes | Random flat stretches and mountains, with the world sized to how far a shot can reach. |

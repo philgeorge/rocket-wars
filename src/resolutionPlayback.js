@@ -11,6 +11,7 @@ import { STEP_SECONDS } from './core/trajectory.js';
 import { finishGroundMoves, moveGround, GROUND_MOVE_MS } from './landscape.js';
 import { createProjectile, drawMissile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
 import { popBalloon } from './balloons.js';
+import { resetZoom } from './camera.js';
 import { chooseFollowed, planFlights, planMoments, realTimeToLanding, replaySpeed, WHISTLE_SECONDS, whistleState } from './replayPlan.js';
 import { scaleLerp } from './frameTime.js';
 import { showBanner } from './ui/banner.js';
@@ -19,14 +20,12 @@ import { isTouchDevice } from './deviceDetection.js';
 import { GUN_BARREL_LENGTH, humanPlayerKey } from './core/players.js';
 import { clearLastShotPath, clearLastShotPathIfMoved, showLastShotPaths } from './lastShotPath.js';
 import { info, trace } from './logger.js';
+import { closeZoom, farZoom, fittedZoom } from './view.js';
 import { distantVolume } from './soundEffects.js';
 import { playSound, stopAllSound, stopWhistle, whistle } from './sound.js';
 
 /** Camera pan to a shooter before its shot. */
 const SHOOTER_PAN_MS = 500;
-
-/** How far the camera zooms out in the middle of a flight. */
-export const REPLAY_ZOOM = 0.6;
 
 /** How faded a destroyed base is until the round ends. */
 const DESTROYED_ALPHA = 0.35;
@@ -154,11 +153,14 @@ export async function playResolution(scene, events) {
     if (humanShots.length > 0) clearLastShotPath(scene);
     const isLeavingMarker = humanShots.some(shot => isFiredFrom(scene.teleportMarker, shot));
 
+    /** Going back to the usual zoom afterwards, in milliseconds. */
+    const ZOOM_BACK_MS = 400;
+
     try {
         for (const event of teleports) await playTeleport(playback, event, isLeavingMarker);
         if (shots.length > 0 && !scene.gameEnded) await playShots(playback, shots);
     } finally {
-        scene.cameras.main.setZoom(1);
+        resetZoom(scene.cameras.main, playback.skipped ? 0 : ZOOM_BACK_MS);
         finishGroundMoves(scene);
         scene.input.keyboard?.off('keydown', onSkip);
         scene.input.off('pointerdown', onSkip);
@@ -314,10 +316,10 @@ async function playShots(playback, shots) {
          */
         const onUpdate = (_time, delta) => {
             /** Camera zoom at launch and impact, and at the middle of a flight. */
-            const ZOOM_NEAR = 1;
-            const ZOOM_FAR = REPLAY_ZOOM;
+            const ZOOM_NEAR = fittedZoom(camera.height);
+            const ZOOM_FAR = farZoom(camera.height);
             /** While the shot on camera wins a balloon, or the human scores or is hit: any further out, high ones go behind the panels. */
-            const ZOOM_PICKUP = 1;
+            const ZOOM_PICKUP = closeZoom(camera.height);
             /** Share of the remaining zoom and distance the camera covers per 60fps frame. */
             const ZOOM_LERP = 0.06;
             const CAMERA_LERP = 0.08;

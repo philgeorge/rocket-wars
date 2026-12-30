@@ -16,10 +16,10 @@ const BARREL_LENGTH = 25;
 /** How far above the base's centre the barrel pivots, in pixels. */
 const PIVOT_HEIGHT = 5;
 
-/** How close to the base or its line a press has to be to move the aim, in pixels. */
+/** How close to the base or its line a press has to be to move the aim, in pixels on screen. */
 const GRAB_DISTANCE = 30;
 
-/** How far the pointer moves before a press becomes a drag, in pixels. */
+/** How far the pointer moves before a press becomes a drag, in pixels on screen. */
 const DRAG_THRESHOLD = 4;
 
 /**
@@ -37,7 +37,7 @@ const DRAG_THRESHOLD = 4;
  * @property {number} pointerId
  * @property {number} x - Pointer's screen position when the drag started
  * @property {number} y
- * @property {{x: number, y: number}} point - End of the aiming line then, relative to the pivot
+ * @property {{x: number, y: number}} point - End of the aiming line then, relative to the pivot, in pixels on screen
  * @property {boolean} onBase - The press was on the base itself
  * @property {boolean} moved - It has moved far enough to be a drag
  */
@@ -78,27 +78,33 @@ export function powerColour(power) {
  * @param {Phaser.GameObjects.Graphics} line
  * @param {{x: number, y: number}} from - The base's centre
  * @param {import('./core/aim.js').Aim} aim
- * @param {import('./core/aim.js').AimReach} reach
+ * @param {import('./core/aim.js').AimReach} reach - On screen
+ * @param {number} zoom - The camera's
  * @param {number} alpha
  */
-function drawAim(line, { x, y }, aim, reach, alpha) {
+function drawAim(line, { x, y }, aim, reach, zoom, alpha) {
+    /** How thick the line is on screen, in pixels. */
+    const THICKNESS = 3;
+
     const pivotY = y - PIVOT_HEIGHT;
     const end = aimToPoint(aim, reach);
-    line.lineStyle(3, powerColour(aim.power), alpha);
-    line.lineBetween(x + Math.cos(aim.angle) * BARREL_LENGTH, pivotY + Math.sin(aim.angle) * BARREL_LENGTH, x + end.x, pivotY + end.y);
+    line.lineStyle(THICKNESS / zoom, powerColour(aim.power), alpha);
+    line.lineBetween(x + Math.cos(aim.angle) * BARREL_LENGTH, pivotY + Math.sin(aim.angle) * BARREL_LENGTH, x + end.x / zoom, pivotY + end.y / zoom);
 }
 
 /**
- * How far the aiming line reaches, to suit the screen size.
+ * How far the aiming line reaches on screen, to suit its size. Apart from the barrel, which is part
+ * of the base, it is the same at any zoom, so the same drag always changes the power by as much.
  * @param {Scene} scene
  * @returns {import('./core/aim.js').AimReach}
  */
 function aimReach(scene) {
-    const { width, height } = scene.cameras.main;
+    const { width, height, zoom } = scene.cameras.main;
     const screenSize = Math.min(width, height);
+    const barrel = BARREL_LENGTH * zoom;
     return {
-        min: BARREL_LENGTH + Math.max(40, screenSize * 0.05),
-        max: BARREL_LENGTH + Math.max(120, screenSize * 0.3)
+        min: barrel + Math.max(40, screenSize * 0.05),
+        max: barrel + Math.max(120, screenSize * 0.3)
     };
 }
 
@@ -145,14 +151,15 @@ export function updateAiming(scene) {
 
     const { angle, power } = base.aim;
     const reach = aimReach(scene);
+    const { zoom } = scene.cameras.main;
     const fired = (scene.gameState.lockedActions[base.team] ?? []).flatMap(action => (action.type === 'fire' ? [action] : []));
-    const drawn = [angle, power, base.x, base.y, reach.min, reach.max, fired.length].join();
+    const drawn = [angle, power, base.x, base.y, reach.min, reach.max, zoom, fired.length].join();
     if (drawn === scene.aim.drawn) return;
     scene.aim.drawn = drawn;
 
     line.clear();
-    for (const shot of fired) drawAim(line, basePositionForSlot(scene.terrain, shot.fromSlot), shot, reach, FIRED_ALPHA);
-    drawAim(line, base, base.aim, reach, 0.9);
+    for (const shot of fired) drawAim(line, basePositionForSlot(scene.terrain, shot.fromSlot), shot, reach, zoom, FIRED_ALPHA);
+    drawAim(line, base, base.aim, reach, zoom, 0.9);
     base.setGunAngle(Phaser.Math.RadToDeg(angle));
     panel.updateDisplay(base.aim);
     aimReadout.updateDisplay(base.aim);
@@ -168,7 +175,8 @@ export function startAimDrag(scene, pointer) {
     const base = aimingBase(scene);
     if (!base) return false;
     const point = aimToPoint(base.aim, aimReach(scene));
-    const pressed = { x: pointer.worldX - base.x, y: pointer.worldY - base.y + PIVOT_HEIGHT };
+    const { zoom } = scene.cameras.main;
+    const pressed = { x: (pointer.worldX - base.x) * zoom, y: (pointer.worldY - base.y + PIVOT_HEIGHT) * zoom };
     const pivot = { x: 0, y: 0 };
     if (distanceToLine(pressed, pivot, point) > GRAB_DISTANCE) return false;
 
@@ -236,6 +244,14 @@ export function endAimDrag(scene, pointer) {
         info('↩️ Aim set back to the last shot');
         setAim(scene, base, base.lastShot ?? DEFAULT_AIM);
     }
+}
+
+/**
+ * Stop a drag in progress, as when the screen is rotated under it. The aim stays where it is.
+ * @param {Scene} scene
+ */
+export function dropAimDrag(scene) {
+    if (scene.aim) scene.aim.drag = null;
 }
 
 /**

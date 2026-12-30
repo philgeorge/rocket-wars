@@ -14,7 +14,7 @@ import { setSky } from './sky.js';
 import { initializeBaseSelection } from './baseSelection.js';
 import { WORLD_HEIGHT } from './constants.js';
 import { worldWidthFor } from './core/worldSize.js';
-import { setupCameraAndInput, updateKeyboardCamera, setupWorldBounds } from './camera.js';
+import { fitCamera, setupCameraAndInput, updateKeyboardCamera, setupWorldBounds } from './camera.js';
 import { logDeviceInfo } from './deviceDetection.js';
 import { info, error } from './logger.js';
 import { setFrameDelta } from './frameTime.js';
@@ -177,10 +177,10 @@ function preload() {
  * @this {Scene}
  */
 function create() {
-    // Set up world bounds (camera and physics)
+    // Set up world bounds
     setupWorldBounds(this, WORLD_WIDTH, WORLD_HEIGHT);
 
-    // Handle browser resize to show more/less of the world
+    // Handle browser resizes and rotation
     let resizeTimeout;
     const handleResize = () => {
         clearTimeout(resizeTimeout);
@@ -190,8 +190,8 @@ function create() {
             // Resize the game renderer. The UI scene moves its panels to suit.
             this.scale.resize(newWidth, newHeight);
 
-            // Update camera viewport size to show more/less of the world
-            this.cameras.main.setSize(newWidth, newHeight);
+            // Fit the world's height to it
+            fitCamera(this, newWidth, newHeight);
         }, 100); // Throttle resize events
     };
 
@@ -207,6 +207,7 @@ function create() {
     // Set up world landscape (generation, drawing, and boundaries)
     const { replay } = gameConfig;
     setupLandscape(this, WORLD_WIDTH, WORLD_HEIGHT, replay?.rounds[0].start.terrain);
+    fitCamera(this, this.scale.width, this.scale.height);
 
     // Set up camera controls and input BEFORE player setup so scrolling works during setup
     this.cameraControls = setupCameraAndInput(this, () => pressFire(this));

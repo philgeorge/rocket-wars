@@ -41,7 +41,7 @@ The **How to Play** button on the first page explains the rules, the bonuses and
 - **Mobile**: 
   - Drag from your base or its aiming line to aim, then tap FIRE
   - Single finger drag anywhere else for camera
-  - Two-finger pan for camera movement
+  - Rotate a phone sideways to see more of the landscape
 
 ## Development
 

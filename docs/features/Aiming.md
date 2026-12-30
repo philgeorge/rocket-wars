@@ -24,4 +24,4 @@ Players set an aim, adjust it as often as they like, then fire as a separate ste
 - `src/ui/aimReadout.js`: the large angle and power shown while dragging.
 - `fireAim` in `src/roundFlow.js`: locks in the shot.
 
-Drags are measured in screen pixels, so the camera moving doesn't change the aim. Only the finger that started a drag can move it.
+Drags are measured in screen pixels, so the camera moving doesn't change the aim, and the line is the same size on screen however far out the camera is (see [Zoom to fit](Zoom.md)). Only the finger that started a drag can move it.

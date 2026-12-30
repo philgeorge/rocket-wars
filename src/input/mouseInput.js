@@ -171,16 +171,19 @@ export function setupMouseInput(scene) {
         
         if (isPanning && activePointers.size >= 2) {
             // Multi-touch panning mode
-            const deltaX = pointer.x - panStartX;
-            const deltaY = pointer.y - panStartY;
+            const { zoom } = scene.cameras.main;
+            const deltaX = (pointer.x - panStartX) / zoom;
+            const deltaY = (pointer.y - panStartY) / zoom;
             
             scene.cameras.main.scrollX = panCameraStartX - deltaX;
             scene.cameras.main.scrollY = panCameraStartY - deltaY;
         } else if (isDragging && !isPanning && activePointers.size < 2) {
             // Camera panning mode (single touch/mouse drag)
             const currentTime = Date.now();
-            const deltaX = pointer.x - dragStartX;
-            const deltaY = pointer.y - dragStartY;
+            // Divided by the zoom, so the ground stays under the pointer
+            const { zoom } = scene.cameras.main;
+            const deltaX = (pointer.x - dragStartX) / zoom;
+            const deltaY = (pointer.y - dragStartY) / zoom;
             
             // Calculate velocity for momentum (pixels per millisecond)
             const timeDelta = currentTime - lastMoveTime;
@@ -248,7 +251,7 @@ export function setupMouseInput(scene) {
             momentumVelocityY = 0;
             
             // Use wheel delta for camera panning
-            const sensitivity = 2; // Adjust for desired pan speed
+            const sensitivity = 2 / scene.cameras.main.zoom; // Adjust for desired pan speed
             scene.cameras.main.scrollX += event.deltaX * sensitivity;
             scene.cameras.main.scrollY += event.deltaY * sensitivity;
         }
@@ -289,8 +292,8 @@ export function setupMouseInput(scene) {
     // Momentum update function (called from main update loop)
     const updateMomentum = () => {
         if (momentumActive && !isDragging && !isPanning && !scene.cameraControls?.followingProjectile) {
-            // Apply momentum velocity to camera (velocity is in pixels per 60fps frame)
-            const frameScale = getFrameScale();
+            // Apply momentum velocity to camera (velocity is in screen pixels per 60fps frame)
+            const frameScale = getFrameScale() / scene.cameras.main.zoom;
             scene.cameras.main.scrollX += momentumVelocityX * frameScale;
             scene.cameras.main.scrollY += momentumVelocityY * frameScale;
             

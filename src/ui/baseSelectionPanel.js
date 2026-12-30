@@ -5,7 +5,8 @@ import { getTeamColorName, getTeamColorCSS } from '../constants.js';
 import { info, trace } from '../logger.js';
 import { createPanel, addPanelText } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
-import { shouldUseMobilePositioning } from '../deviceDetection.js';
+import { isTouchMainInput, shouldUseMobilePositioning } from '../deviceDetection.js';
+import { hasSidePanels, rotateTip } from '../view.js';
 
 /**
  * Create a Phaser-based base selection panel for a specific player
@@ -15,6 +16,9 @@ import { shouldUseMobilePositioning } from '../deviceDetection.js';
  * @returns {Phaser.GameObjects.Container & {panelWidth?: number, panelHeight?: number}}
  */
 export function createBaseSelectionPanel(scene, currentPlayer, isTeleportMode = false) {
+    /** Space from each line of text to the next, in pixels. */
+    const LINE_HEIGHT = 22;
+
     info(`🎮 Creating base selection panel for ${currentPlayer.name}...`);
     
     // Get player-specific styling
@@ -22,6 +26,7 @@ export function createBaseSelectionPanel(scene, currentPlayer, isTeleportMode = 
     const playerColorCSS = getTeamColorCSS(currentPlayer.team);
 
     // Define text content for the panel
+    /** @type {Array<{key?: string, text: string, touchText?: string, style: Object}>} */
     const textItems = [
         {
             text: `${currentPlayer.name.toUpperCase()}`,
@@ -47,17 +52,29 @@ export function createBaseSelectionPanel(scene, currentPlayer, isTeleportMode = 
         }
     ];
     
+    // Only before the game, as there is a clock running when choosing where to teleport
+    const { width: startWidth, height: startHeight } = scene.scale;
+    const tip = !isTeleportMode && isTouchMainInput() ? rotateTip(startWidth, startHeight) : null;
+    if (tip) textItems.push({ key: 'tip', text: tip, style: { fontSize: '1rem', color: '#ffffff' } });
+
     // Create base panel
     const panel = createPanel(scene);
     
     // Add text content and auto-size panel
-    addPanelText(scene, panel, textItems, {
+    const texts = /** @type {Record<string, Phaser.GameObjects.Text>} */ (addPanelText(scene, panel, textItems, {
         minWidth: 280,
         maxWidth: 320,
-        lineHeight: 22
-    });
+        lineHeight: LINE_HEIGHT
+    }));
     
-    keepPlaced(scene, panel, width => positionBaseSelectionPanel(panel, width, isTeleportMode));
+    keepPlaced(scene, panel, (width, height) => {
+        // They have rotated it, so they know
+        if (texts.tip?.visible && (width > height) !== (startWidth > startHeight)) {
+            texts.tip.setVisible(false);
+            panel.updateSize(panel.panelWidth, panel.panelHeight - LINE_HEIGHT);
+        }
+        positionBaseSelectionPanel(panel, width, height, isTeleportMode);
+    });
     
     // Set panel depth and visibility
     panel.setDepth(1000);
@@ -73,9 +90,10 @@ export function createBaseSelectionPanel(scene, currentPlayer, isTeleportMode = 
  * Position the base selection panel on screen
  * @param {Object} panel - The panel object
  * @param {number} screenWidth - Current screen width
+ * @param {number} screenHeight
  * @param {boolean} [isTeleportMode] - Whether this is teleport mode (positions lower on mobile)
  */
-function positionBaseSelectionPanel(panel, screenWidth, isTeleportMode = false) {
+function positionBaseSelectionPanel(panel, screenWidth, screenHeight, isTeleportMode = false) {
     // Use the factory's positioning utility with custom positioning
     const panelWidth = /** @type {any} */ (panel).panelWidth || 280;
     const panelX = (screenWidth - panelWidth) / 2; // Center horizontally
@@ -83,7 +101,7 @@ function positionBaseSelectionPanel(panel, screenWidth, isTeleportMode = false) 
     // Adjust Y position based on mode and screen size
     let panelY = 20; // Default: 20px from top
     
-    if (isTeleportMode && shouldUseMobilePositioning()) {
+    if (isTeleportMode && shouldUseMobilePositioning() && !hasSidePanels(screenWidth, screenHeight)) {
         // On mobile devices during teleport, position lower to avoid overlap with environment panel
         panelY += 180; // Move down to avoid UI overlap
         trace(`📱 Positioning teleport panel lower for mobile (Y=${panelY})`);

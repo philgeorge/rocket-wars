@@ -263,7 +263,7 @@ function handleKeyboardAiming(scene, cursors, wasd, pressCount) {
  */
 function handleKeyboardCameraMovement(scene, cursors, wasd) {
     const camera = scene.cameras.main;
-    const speed = 5 * getFrameScale(); // 5 pixels per 60fps frame
+    const speed = 5 * getFrameScale() / camera.zoom; // 5 screen pixels per 60fps frame
     
     if (cursors.left.isDown || (wasd && wasd.A.isDown)) {
         camera.scrollX -= speed;

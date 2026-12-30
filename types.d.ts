@@ -176,6 +176,7 @@ declare global {
     // The human's last shot, drawn as a dotted line
     lastShotPath?: Phaser.GameObjects.Graphics | null;
     lastShotFrom?: { x: number; y: number } | null;
+    lastShots?: Array<{ playerKey: string; path: Array<{ x: number; y: number }> }> | null;
 
     // Teleporting
     teleportMarker?: BaseSprite | null; // Shows where the human will land

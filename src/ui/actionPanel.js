@@ -1,11 +1,13 @@
 // actionPanel.js
-// What the player can do while planning, at the bottom of the screen: teleport, or fire the aim it
+// What the player can do while planning, at the bottom of the screen (or its right-hand corner, in two
+// rows, on a short, wide one): teleport, or fire the aim it
 // shows. While they choose where to teleport to, it offers to cancel instead, and once they have
 // fired with a free teleport still to use, to finish without it.
 
 import { addPanelButton, createPanel } from './panelFactory.js';
 import { keepPlaced } from './uiScene.js';
 import { elevationDegrees } from '../core/aim.js';
+import { bottomPanelPosition, hasSidePanels, SIDE_ACTION_PANEL } from '../view.js';
 
 /** Firing is the main action, so it stands out: the same red as the timer bar's "FIRING!". */
 export const FIRE_COLORS = { fill: 0xcc0000, stroke: 0xff6666, text: '#ffffff' };
@@ -30,22 +32,27 @@ export function createActionPanel(scene, { onFire, onTeleport }) {
     const panel = /** @type {ActionPanel} */ (/** @type {any} */ (createPanel(scene)));
     const middle = PADDING + BUTTON_WIDTH;
     const fireX = middle + COLUMN_WIDTH * 2;
-    const width = fireX + BUTTON_WIDTH + PADDING;
-    const height = PADDING * 2 + BUTTON_HEIGHT;
-    panel.updateSize(width, height);
+    /** All in one row, or with the aim above the buttons. */
+    const oneRow = { width: fireX + BUTTON_WIDTH + PADDING, height: PADDING * 2 + BUTTON_HEIGHT };
+    const twoRows = SIDE_ACTION_PANEL;
+    let isTwoRows = false;
 
     // Clicks on the panel stop there, so a near miss doesn't choose the base behind it
-    const backdrop = scene.add.zone(width / 2, height / 2, width, height).setInteractive();
+    const backdrop = scene.add.zone(0, 0, oneRow.width, oneRow.height).setOrigin(0).setInteractive();
     backdrop.on('pointerdown', () => scene.input.stopPropagation());
     panel.add(backdrop);
 
     /** A small label with its value under it. @param {string} label @param {number} column */
     const addValue = (label, column) => {
-        const x = middle + COLUMN_WIDTH * (column + 0.5);
-        const title = scene.add.text(x, PADDING + 2, label, { fontSize: '0.75rem', color: '#aaaaaa' }).setOrigin(0.5, 0);
-        const value = scene.add.text(x, PADDING + BUTTON_HEIGHT, '', { fontSize: '1.3rem', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5, 1);
+        const title = scene.add.text(0, PADDING + 2, label, { fontSize: '0.75rem', color: '#aaaaaa' }).setOrigin(0.5, 0);
+        const value = scene.add.text(0, PADDING + BUTTON_HEIGHT, '', { fontSize: '1.3rem', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5, 1);
         panel.add([title, value]);
-        return { title, value };
+        const place = () => {
+            const x = isTwoRows ? twoRows.width * (column + 0.5) / 2 : middle + COLUMN_WIDTH * (column + 0.5);
+            title.setX(x);
+            value.setX(x);
+        };
+        return { title, value, place };
     };
     const angleText = addValue('ANGLE', 0);
     const powerText = addValue('POWER', 1);
@@ -64,8 +71,14 @@ export function createActionPanel(scene, { onFire, onTeleport }) {
     ]);
     panel.add(twoShotsBadge);
     /** Instead of the aim, when there is nothing to aim. */
-    const message = scene.add.text(0, height / 2, '', { fontSize: '1rem', color: '#ffffff' }).setOrigin(0.5);
+    const message = scene.add.text(0, PADDING + BUTTON_HEIGHT / 2, '', { fontSize: '1rem', color: '#ffffff' }).setOrigin(0.5);
     panel.add(message);
+
+    let isChoosing = false;
+    const placeMessage = () => {
+        if (isTwoRows) message.setX(twoRows.width / 2);
+        else message.setX(isChoosing ? (middle + oneRow.width) / 2 : (middle + fireX) / 2);
+    };
 
     panel.showActions = ({ choosing, special, left }) => {
         const { shots, shotNumber, shotCount, canTeleport, isTeleportFree } = left;
@@ -85,7 +98,8 @@ export function createActionPanel(scene, { onFire, onTeleport }) {
         doneButton.setVisible(!choosing && !canAim);
 
         message.setVisible(!canAim).setText(choosing ? 'Choose a new base' : 'Shot fired');
-        message.x = choosing ? (middle + width) / 2 : (middle + fireX) / 2;
+        isChoosing = choosing;
+        placeMessage();
         for (const part of [angleText.title, angleText.value, powerText.title, powerText.value]) part.setVisible(canAim);
     };
 
@@ -95,7 +109,21 @@ export function createActionPanel(scene, { onFire, onTeleport }) {
     };
 
     keepPlaced(scene, panel, (screenWidth, screenHeight) => {
-        panel.setPosition(Math.round((screenWidth - width) / 2), screenHeight - height - 20);
+        isTwoRows = hasSidePanels(screenWidth, screenHeight);
+        const { width, height } = isTwoRows ? twoRows : oneRow;
+        panel.updateSize(width, height);
+        backdrop.setSize(width, height);
+        const buttonY = height - PADDING - BUTTON_HEIGHT;
+        const rightX = width - PADDING - BUTTON_WIDTH;
+        teleportButton.setY(buttonY);
+        fireButton.setPosition(rightX, buttonY);
+        doneButton.setPosition(rightX, buttonY);
+        twoShotsBadge.setPosition(rightX + BUTTON_WIDTH - 2, buttonY - 4);
+        angleText.place();
+        powerText.place();
+        placeMessage();
+        const { x, y } = bottomPanelPosition(screenWidth, screenHeight, width, height);
+        panel.setPosition(x, y);
     });
     panel.setVisible(false);
     return panel;

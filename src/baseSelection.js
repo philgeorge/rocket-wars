@@ -157,8 +157,8 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
         // Track down position to detect drags vs taps and compute hover cursor/preview
         let downX = 0, downY = 0;
         let dragging = false;
-        const DRAG_THRESHOLD = 10; // pixels
-        const ACCEPT_RADIUS = 35; // around base preview position
+        const DRAG_THRESHOLD = 10; // pixels on screen
+        const acceptRadius = () => 35 / cam.zoom; // around base preview position: 35 pixels on screen
 
         pointerMoveHandler = (pointer) => {
             if (!isSelectionActive) return;
@@ -168,10 +168,7 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
             const worldX = pointer.worldX ?? (pointer.x + cam.scrollX);
             const worldY = pointer.worldY ?? (pointer.y + cam.scrollY);
             // Determine if this is a drag
-            if (downX !== 0 || downY !== 0) {
-                const moved = Math.hypot((pointer.worldX ?? (pointer.x + cam.scrollX)) - downX, (pointer.worldY ?? (pointer.y + cam.scrollY)) - downY);
-                dragging = moved > DRAG_THRESHOLD;
-            }
+            dragging = pointer.isDown && Math.hypot(pointer.x - downX, pointer.y - downY) > DRAG_THRESHOLD;
             if (dragging) {
                 // While dragging (scrolling), preview the center slot
                 const centerX = cam.midPoint.x;
@@ -195,7 +192,7 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
                 if (idxForCursor !== -1 && availableSet.has(idxForCursor)) {
                     const pos = basePositionForSlot(terrain, idxForCursor);
                     const dist = Math.hypot(worldX - pos.x, worldY - pos.y);
-                    if (dist <= ACCEPT_RADIUS) {
+                    if (dist <= acceptRadius()) {
                         scene.input.setDefaultCursor('pointer');
                     } else {
                         scene.input.setDefaultCursor('default');
@@ -210,9 +207,9 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
         pointerDownHandler = (pointer) => {
             if (!isSelectionActive) return;
             bumpSuppress(150);
-            // record world coordinates to detect drag distances
-            downX = pointer.worldX ?? (pointer.x + cam.scrollX);
-            downY = pointer.worldY ?? (pointer.y + cam.scrollY);
+            // Where it is on screen, as the world moves with a drag
+            downX = pointer.x;
+            downY = pointer.y;
             dragging = false;
         };
         pointerUpHandler = (pointer) => {
@@ -221,7 +218,7 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
             const upX = pointer.worldX ?? (pointer.x + cam.scrollX);
             const upY = pointer.worldY ?? (pointer.y + cam.scrollY);
             // If pointer moved too much, treat as drag/scroll: do not place
-            if (Math.hypot(upX - downX, upY - downY) > DRAG_THRESHOLD) {
+            if (Math.hypot(pointer.x - downX, pointer.y - downY) > DRAG_THRESHOLD) {
                 trace('🖱️ Drag detected during base selection; not placing base');
                 dragging = false;
                 return;
@@ -235,7 +232,7 @@ function startSinglePlayerSlotSelection(scene, playerKey, availableSlots, callba
             const pos = basePositionForSlot(terrain, idx);
             // Require tap near where base would be drawn
             const dist = Math.hypot(upX - pos.x, upY - pos.y);
-            if (dist <= ACCEPT_RADIUS) {
+            if (dist <= acceptRadius()) {
                 finalize(idx);
             } else {
                 trace(`🚫 Tap (${upX.toFixed(1)},${upY.toFixed(1)}) too far from base position (${pos.x.toFixed(1)},${pos.y.toFixed(1)}) (d=${dist.toFixed(1)})`);

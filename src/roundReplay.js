@@ -8,6 +8,7 @@ import { alivePlayerKeys, humanPlayerKey } from './core/players.js';
 import { copyTerrain } from './core/terrain.js';
 import { endRound, resolveRound } from './core/rounds.js';
 import { updateBalloonSprites } from './balloons.js';
+import { resetZoom } from './camera.js';
 import { showResults } from './gameLifecycle.js';
 import { humanBase } from './humanPlayer.js';
 import { setGround } from './landscape.js';
@@ -121,7 +122,7 @@ function setUpGame(scene, { gameState, terrain }) {
     if (move) markTeleport(scene, move.slot, gameState[key].freeTeleports > 0);
     const home = humanBase(scene) ?? scene.bases[0];
     scene.cameras.main.panEffect.reset();
-    scene.cameras.main.setZoom(1);
+    resetZoom(scene.cameras.main);
     if (home) scene.cameras.main.centerOn(home.x, home.y);
     showTotalsNow(scene);
     updateGameUI(scene, scene.gameState);

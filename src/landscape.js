@@ -41,19 +41,23 @@ export function setupLandscape(scene, worldWidth, worldHeight, terrain = undefin
 }
 
 /**
- * Draw the ground as one shape, from its line down to the bottom of the world.
+ * Draw the ground as one shape, from its line down to past the bottom of the world, so that it also fills
+ * the bottom of a screen that shows more than the world's height.
  * @param {Scene} scene
  */
 export function drawLandscape(scene) {
+    /** How far past the bottom of the world, in pixels. */
+    const EXTRA_DEPTH = 4000;
 
     const { heights, spacing, width, height } = scene.terrain;
+    const bottom = height + EXTRA_DEPTH;
     const graphics = scene.landscapeGraphics;
     graphics.clear();
     graphics.fillStyle(GROUND_COLOUR, 1);
     graphics.beginPath();
-    graphics.moveTo(0, height);
+    graphics.moveTo(0, bottom);
     heights.forEach((/** @type {number} */ y, /** @type {number} */ i) => graphics.lineTo(i * spacing, y));
-    graphics.lineTo(width, height);
+    graphics.lineTo(width, bottom);
     graphics.closePath();
     graphics.fillPath();
 }
