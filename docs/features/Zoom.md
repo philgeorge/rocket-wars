@@ -1,96 +1,82 @@
-# Zoom
+# Zoom to fit
 
 Status: planned. See the [feature index](../Features.md).
 
-Players can zoom out to see more of the landscape while they plan, by pinching on a touch screen or with the keyboard or trackpad on a computer. Aiming feels the same at every zoom level.
+The camera zooms out by itself so that the full height of the world always fits on the screen. It is worked out again whenever the screen changes size or is rotated. There are no zoom controls.
 
 ## Why
 
-A friend playing on an unfolded folding iPhone tried to pinch to zoom out before anything else. They got used to the normal view and enjoyed several games, so this is worthwhile rather than urgent.
+- A friend playing on an unfolded folding iPhone tried to pinch to zoom out before anything else.
+- On a Pixel 10 held sideways, the view is nicely wide but less than half the world's height fits, so it is hard to see over mountains or judge a shot. Dragging up and down helps, but isn't ideal.
 
-- The world is about 2,800 to 4,200 pixels wide, depending on the number of players, so even a tablet-sized screen shows only part of it.
-- The opening sweep and the replay camera already zoom out to 0.6x, so the landscape and bases are already seen at that size.
-- It may remove much of the need for the mini-map on the Future list.
+The world is always 800 pixels tall, so the zoom is the screen's height divided by 800, and never more than 1x. For a world 3,480 pixels wide (four players):
 
-Seeing the shooter and target together makes distance easier to judge. That seems acceptable, as players can already pan to see everything.
+| Screen | Typical size | Width seen today | Zoom | Width seen when it fits |
+|---|---|---|---|---|
+| Phone upright | 412 x 780 | 12% | 0.98x | 12% |
+| Phone sideways | 915 x 340 | 26% | 0.43x | 62% |
+| Tablet sideways | 1180 x 750 | 34% | 0.94x | 36% |
+| Laptop | 1440 x 800 or taller | 41% | 1x | 41% |
+
+So this mostly changes phones held sideways. An upright phone already shows nearly the full height, and rotating it is the way to see more.
 
 ## How it works for the player
 
-- **Range:** from 1x, today's view, out to 0.6x, which shows about 1.7 times as much in each direction. There is no zooming in past 1x unless players on small phones ask for it.
-- **When:** while choosing a base, aiming or choosing where to teleport. The opening sweep and replay keep control of their own camera.
-- **It stays where it is put:** each planning phase goes back to the zoom the player last chose. A new game starts at 1x.
+- **Every phase fits the height:** choosing a base, planning, teleporting and the opening sweep.
+- **Rotating or resizing** changes the zoom straight away and keeps the middle of the view where it was. An aim being dragged is let go, staying as it is.
+- **Looking around is only sideways,** as there is nothing more to see above or below.
 - **The panels don't change size,** as they are in their own scene.
+- **High shots still leave the top of the screen.** At 45 degrees they do from about 70% power, and at 60 degrees from about 55%. That is the same on a laptop today.
 
-| Device | Control |
-|---|---|
-| Touch screen | Pinch. Moving both fingers together pans. |
-| Keyboard | `-` zooms out, and `=` or `+` zooms in, a step at a time. The number pad's `-` and `+` work too. No Ctrl or Cmd. |
-| Trackpad | Pinch. |
-| Mouse | Ctrl + wheel, which browsers report in the same way as a trackpad pinch. The wheel alone still pans. |
+### Rotate tip
 
-Touch and trackpad zoom keep the point under the fingers or pointer still. Keyboard zoom keeps the centre of the view still.
+On touch screens, a short tip shows while choosing a base, before the planning clock matters: "Rotate to see more" when held upright, and "Rotate to zoom in" when held sideways. Show it only if rotating would change the width seen by at least half, so it doesn't appear on nearly square screens such as an unfolded phone. It goes away once the player rotates or places their base.
 
-### Why not Ctrl - and Ctrl =
+## The action panel
 
-A page can normally intercept these (Cmd on a Mac) by calling `preventDefault()` on the key press. The game should leave them alone:
+Tried in a browser at 915 x 340: the bases and flat ground end up about 50 pixels from the bottom of the screen, which is **behind the action panel**. A base in the middle of the screen, where each round starts, would be hidden.
 
-- They are how people with low vision enlarge text. The panels don't follow the game's zoom, so taking these keys over would remove an easy way to make them bigger.
-- They already do something useful. Browser zoom gives the game a larger or smaller space in CSS pixels, so Ctrl - shows more of the world, but shrinks the panels as well.
-- Interception would be incomplete, as the browser's menu would still zoom the page.
-
-Plain `-`, `=` and `+` are the same keys without the modifier, so they are easy to remember, and the game doesn't use them for anything else. Check the character typed (`event.key`) rather than the key code, as the number pad's keys have different codes. That also covers Shift and `=`, and keyboards with `+` somewhere else. The game must ignore them when Ctrl, Cmd or Alt is held.
-
-Trackpad pinch and Ctrl + wheel are different: the game already intercepts them over the canvas, where they pan, so changing them to zoom takes nothing away.
+On short screens, move the panel from the bottom middle to the bottom right corner, within reach of a thumb. If the player's base is so near the right end of the world that it would be under the panel there, use the left corner instead. Anything else behind the panel can be seen by dragging sideways.
 
 ## Aiming
 
-The aiming line stays **the same size on screen** at every zoom level, so the same finger movement always changes the power by the same amount.
+The aiming line stays the same size on screen at every zoom, so the same finger movement always changes the power by the same amount. If it shrank with the world, the same movement on a sideways phone would change the power more than twice as much.
 
-| Option | Effect at 0.6x |
-|---|---|
-| **Constant on screen (chosen)** | Drags feel the same. The line looks longer beside the smaller bases, but it has never been a prediction of the shot. |
-| Scales with the world | The line shrinks to 60%, so the same finger movement changes the power about 1.7 times as much, and aiming gets fiddlier. |
-| No change to the code | The line shrinks but drags are still measured in screen pixels, so its tip lags behind the finger. The area that can be grabbed shrinks too. |
-
-In `src/aiming.js`, distances that should be constant on screen are divided by the camera's zoom to turn them into world distances:
+In `src/aiming.js`, divide these by the camera's zoom to turn screen distances into world distances:
 
 - the reach of the line, apart from the gun barrel, which belongs to the base and scales with it
 - how far a drag has moved, before adding it to the end of the line
 - `GRAB_DISTANCE`, and the thickness of the line
 
-`DRAG_THRESHOLD` already compares screen pixels, so it stays as it is. The line is redrawn only when something changes, so zoom has to be part of that check. Angle, power, shot physics and everything else in `src/core` stay the same.
+`DRAG_THRESHOLD` already compares screen pixels. The line is redrawn only when something changes, so zoom has to be part of that check. Nothing in the rules in `src/core` changes.
 
-## Touch gestures
+## Camera and drawing
 
-- **Tracking two fingers:** Phaser tracks one touch by default and the game doesn't change that, so a second finger is ignored today. Set `input.activePointers` to 2 in `src/main.js`.
-- **Replacing the two-finger pan:** the code in `src/input/mouseInput.js` can't run on touch screens today. It also measures either finger's movement from where the second one landed, so the view would jump between them. Work from both fingers instead: the change in distance between them sets the zoom, and their midpoint sets the pan.
-- **Pinching over the base:** each round starts centred on the player's base, so the first finger of a pinch can easily pick up the aim. If a second finger lands within about 150 ms, or before the drag has moved, cancel the drag, put the aim back as it was, including whether it had been set this round, and pinch instead. After that, other fingers are still ignored while aiming.
-- **Ending a pinch:** lifting one finger must not make the view jump, start momentum, or count as a tap that places a base or teleports.
-
-## Camera
-
-- **Panning:** divide drag, momentum, wheel and keyboard scrolling by the zoom, so the ground stays under the finger and scrolling looks equally fast at any zoom.
-- **Keeping within the world:** keep the scroll position within the camera's limits for the current zoom, so there is no dead stretch when dragging back from an edge.
-- **Below the ground:** the world is 800 pixels tall, so at 0.6x any screen taller than 480 pixels shows empty space under it. Draw the ground deeper than the world, in `src/landscape.js`. This is only drawing: the terrain and what shots hit don't change.
-- **Replay and opening sweep:** both finish by setting the zoom to 1. Keep the player's zoom separately, and return to it smoothly as planning starts. The replay should start from the player's zoom without a jump.
-- **Tapping to place a base or teleport:** these use world coordinates, which already allow for zoom, but the distances that tell a tap from a drag should be measured on screen.
+- **One place for the zoom:** a function that gives the fitted zoom for a screen height, without Phaser so it can be tested. Use it where the zoom is set to 1 now: the end of the opening sweep, the end of the playback, and setting up a replay.
+- **Resizing:** `handleResize` in `src/main.js` sets the zoom as well as the camera's size.
+- **Replay camera:** it goes between 1x and `REPLAY_ZOOM` (0.6x) now. Start and end each flight at the fitted zoom, and go out to 0.6x or the fitted zoom, whichever is further out. On a sideways phone it then stays at the fitted zoom, apart from moving in for balloons and hits. The opening sweep uses the same limit.
+- **Panning:** divide drag, momentum, wheel and keyboard scrolling by the zoom, so the ground stays under the finger.
+- **Tapping to place a base or teleport:** measure the distances that tell a tap from a drag on screen.
+- **Small details:** the dots of the last shot's path and the names in the opening sweep need to stay readable at 0.43x.
+- **Taller screens:** draw the ground deeper than the world, in `src/landscape.js`, so there is no empty space below it on screens over 800 pixels tall, or when the replay zooms out. This is only drawing: what shots hit doesn't change.
 
 ## Steps
 
-1. **Zoom and camera:** the player's zoom, its limits, panning at any zoom, the deeper ground, and returning to it after the replay. Add the `-`, `=` and `+` keys, which make this easy to try.
-2. **Aiming:** the constant-size line, drags and grab distance.
-3. **Trackpad and mouse wheel.** Safari on a Mac reports trackpad pinches with its own gesture events, so it may need separate handling.
-4. **Pinch,** including pinching over the base.
-5. **Instructions:** add zoom to the Controls page of [How to Play](HowToPlay.md), and update [Aiming](Aiming.md) and the feature index.
+1. **Fitted zoom:** the zoom, resizing and rotating, panning, and the deeper ground.
+2. **Aiming and the action panel,** which make it playable on a sideways phone.
+3. **Replay and opening sweep.**
+4. **Rotate tip.**
+5. **Instructions:** update [Aiming](Aiming.md) and the feature index, and remove the two-finger pan from the README, as Phaser tracks one touch by default and it has never worked on touch screens.
 
 ## Testing
 
-- **Unit tests:** put the zoom sums (limits, and keeping a point still) in a module without Phaser so they can be tested in Node.
-- **In a browser:** at 1x and 0.6x, check that the tip of the line follows the pointer and that the same drag gives the same power. Check phone, unfolded phone and desktop sizes, that `-`, `=` and `+` work from the main keys and the number pad, and that Ctrl - and Ctrl = still zoom the page.
-- **On real devices:** pinching, especially over the base, on an iPhone and an Android phone, and on the folding iPhone if possible. Simulated touches won't show whether it feels right.
+- **Unit tests:** the fitted zoom, and when to show the rotate tip.
+- **In a browser:** the sizes in the table and an unfolded phone, rotating while planning, while dragging the aim and during a replay. Check that the tip of the line follows the finger, and that the player's base is never behind the action panel.
+- **On a real phone:** whether bases and balloons are big enough to see and tap at 0.43x, and whether the replay still feels exciting without moving in and out.
 
-## To decide by playing
+## Deferred: zoom controls
 
-- Whether 0.6x is far enough on a large screen, or too small to tap accurately on a small phone.
-- Whether seeing more makes the game too easy.
-- Whether the mini-map is still worth building.
+Pinch, trackpad and the `-`, `=` and `+` keys were planned first. Fitting the height solves the main problem without anybody having to find a control, so they wait until players ask for them. If they are built:
+
+- **Pinch** needs `input.activePointers` set to 2, and has to cancel an aim picked up by its first finger, as rounds start centred on the player's base.
+- **Keys** should be plain `-`, `=` and `+`, including on the number pad, so check the character typed (`event.key`). Leave Ctrl - and Ctrl = to the browser, as people with low vision use them to enlarge text.

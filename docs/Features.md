@@ -12,7 +12,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 
 | Feature | Description |
 |---------|-------------|
-| [Zoom](features/Zoom.md) | Pinch, or press `-`, to zoom out and see more of the landscape while planning. Aiming feels the same at every zoom. |
+| [Zoom to fit](features/Zoom.md) | The full height of the world always fits on the screen, whatever its size or rotation, with a tip to rotate a phone to see more. |
 
 ## Future
 
@@ -23,6 +23,7 @@ Every feature of Rocket Wars, built or not, in one line each. A feature gets its
 | Opponent ladder | A series of games against tougher and tougher CPU players. |
 | CPU personality | CPU players that teleport under fire, hold grudges and taunt in character. |
 | Daily challenge | The same landscape and opponents for everyone each day. |
+| [Zoom controls](features/Zoom.md#deferred-zoom-controls) | Pinch, or press `-`, `=` and `+`, to zoom. Deferred, as zooming to fit solves the main problem. |
 | Mini-map | A small overview of the whole landscape and where each base is. |
 | Cosmetic customisation | Custom base graphics and funny-looking weapons that are no more powerful. |
 | Balloons to avoid | A balloon that works against whoever touches it, such as one that makes your base two or three times as wide, and easier to hit, for a while. |
