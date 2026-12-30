@@ -40,16 +40,17 @@ So on short, wide screens (wider than tall, and less than about 500 pixels tall)
 
 | Side | Panels |
 |---|---|
-| Left | Round, wind and timer, with the sound button below, as now |
+| Left | Round, wind and timer, with the sound button below, as now. In test mode, the bonus buttons go below that |
 | Right | Players at the top, as now, and the action panel at the bottom, under a thumb |
 
 - **The action panel becomes two rows:** angle and power above, TELEPORT and FIRE below. That is about 190 x 110 pixels, instead of 316 x 70. It fits under the player panel even with six players (which ends 155 pixels down) on screens at least 300 pixels tall. The buttons stay the same size.
+- **The test mode panel becomes a grid.** Its eight bonuses and pause button make three rows of three, about 122 pixels square instead of one row 356 wide. Below the sound button it ends about 285 pixels down, so it fits, and is narrower than the round panel above it. The buttons stay the same size.
 - **The panels still sit over the landscape,** rather than the landscape being squeezed between them, which would lose about a third of the width that zooming out gains.
 - **Nothing is stuck behind the action panel:** let the camera scroll past the right end of the world by the panel's width, so a base there can be brought into the clear. The start of a round does this by itself.
 - **Everything else in the middle** (banners, the large angle and power, base selection, the results) keeps its place, but check that each fits between the sides.
 - **Other screens keep today's layout.** Rotating switches between the two.
 
-Panels are already placed again on every resize by `keepPlaced` in `src/ui/uiScene.js`. The action panel also needs to rearrange what is inside it.
+Panels are already placed again on every resize by `keepPlaced` in `src/ui/uiScene.js`. The action panel and `src/ui/testPanel.js` also need to rearrange what is inside them.
 
 ## Aiming
 
@@ -84,7 +85,7 @@ In `src/aiming.js`, divide these by the camera's zoom to turn screen distances i
 ## Testing
 
 - **Unit tests:** the fitted zoom, and when to show the rotate tip.
-- **In a browser:** the sizes in the table and an unfolded phone, rotating while planning, while dragging the aim and during a replay. Check that the tip of the line follows the finger, and that the player's base is never behind the action panel, with two players and with six.
+- **In a browser:** the sizes in the table and an unfolded phone, rotating while planning, while dragging the aim and during a replay. Check that the tip of the line follows the finger, and that the player's base is never behind the action panel, with two players and with six, and with test mode on and off.
 - **On a real phone:** whether bases and balloons are big enough to see and tap at 0.43x, and whether the replay still feels exciting without moving in and out.
 
 ## Deferred: zoom controls
