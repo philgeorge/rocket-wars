@@ -6,14 +6,13 @@
 import fs from 'node:fs';
 import { buildImportMap, writeImportMap } from './scripts/importMap.js';
 
-// Generate timestamp-based version (YYYYMMDD-HHMM format)
-const now = new Date();
-const year = now.getFullYear();
-const month = String(now.getMonth() + 1).padStart(2, '0');
-const day = String(now.getDate()).padStart(2, '0');
-const hour = String(now.getHours()).padStart(2, '0');
-const minute = String(now.getMinutes()).padStart(2, '0');
-const version = `${year}${month}${day}-${hour}${minute}`;
+// Generate timestamp-based version (YYYYMMDD-HHMM format), in Sydney and Melbourne time wherever this runs.
+// Swedish dates are already in that order: 2026-12-31 10:57
+const version = new Date()
+    .toLocaleString('sv-SE', { timeZone: 'Australia/Sydney', dateStyle: 'short', timeStyle: 'short' })
+    .replaceAll('-', '')
+    .replaceAll(':', '')
+    .replace(' ', '-');
 
 console.log(`🔄 Updating cache-busting version to: ${version}`);
 

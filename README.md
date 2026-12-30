@@ -73,7 +73,7 @@ This automatically updates `index.html`:
 - `src/style.css?v=TIMESTAMP` and `src/main.js?v=TIMESTAMP`
 - An import map giving every other module an address ending in a hash of its contents, so browsers download a module again exactly when it has changed
 
-It also stamps `GAME_VERSION` in `src/constants.js`. `npm run check` fails if a module is missing from the import map.
+It also stamps `GAME_VERSION` in `src/constants.js`. The version is the date and time in Sydney and Melbourne, wherever the command runs. `npm run check` fails if a module is missing from the import map.
 
 #### Deployment Workflow
 
