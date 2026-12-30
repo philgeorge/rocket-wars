@@ -32,11 +32,24 @@ So this mostly changes phones held sideways. An upright phone already shows near
 
 On touch screens, a short tip shows while choosing a base, before the planning clock matters: "Rotate to see more" when held upright, and "Rotate to zoom in" when held sideways. Show it only if rotating would change the width seen by at least half, so it doesn't appear on nearly square screens such as an unfolded phone. It goes away once the player rotates or places their base.
 
-## The action panel
+## Panels at the sides
 
 Tried in a browser at 915 x 340: the bases and flat ground end up about 50 pixels from the bottom of the screen, which is **behind the action panel**. A base in the middle of the screen, where each round starts, would be hidden.
 
-On short screens, move the panel from the bottom middle to the bottom right corner, within reach of a thumb. If the player's base is so near the right end of the world that it would be under the panel there, use the left corner instead. Anything else behind the panel can be seen by dragging sideways.
+So on short, wide screens (wider than tall, and less than about 500 pixels tall) the panels go down the sides and leave the middle clear:
+
+| Side | Panels |
+|---|---|
+| Left | Round, wind and timer, with the sound button below, as now |
+| Right | Players at the top, as now, and the action panel at the bottom, under a thumb |
+
+- **The action panel becomes two rows:** angle and power above, TELEPORT and FIRE below. That is about 190 x 110 pixels, instead of 316 x 70. It fits under the player panel even with six players (which ends 155 pixels down) on screens at least 300 pixels tall. The buttons stay the same size.
+- **The panels still sit over the landscape,** rather than the landscape being squeezed between them, which would lose about a third of the width that zooming out gains.
+- **Nothing is stuck behind the action panel:** let the camera scroll past the right end of the world by the panel's width, so a base there can be brought into the clear. The start of a round does this by itself.
+- **Everything else in the middle** (banners, the large angle and power, base selection, the results) keeps its place, but check that each fits between the sides.
+- **Other screens keep today's layout.** Rotating switches between the two.
+
+Panels are already placed again on every resize by `keepPlaced` in `src/ui/uiScene.js`. The action panel also needs to rearrange what is inside it.
 
 ## Aiming
 
@@ -63,7 +76,7 @@ In `src/aiming.js`, divide these by the camera's zoom to turn screen distances i
 ## Steps
 
 1. **Fitted zoom:** the zoom, resizing and rotating, panning, and the deeper ground.
-2. **Aiming and the action panel,** which make it playable on a sideways phone.
+2. **Aiming and the panels at the sides,** which make it playable on a sideways phone.
 3. **Replay and opening sweep.**
 4. **Rotate tip.**
 5. **Instructions:** update [Aiming](Aiming.md) and the feature index, and remove the two-finger pan from the README, as Phaser tracks one touch by default and it has never worked on touch screens.
@@ -71,7 +84,7 @@ In `src/aiming.js`, divide these by the camera's zoom to turn screen distances i
 ## Testing
 
 - **Unit tests:** the fitted zoom, and when to show the rotate tip.
-- **In a browser:** the sizes in the table and an unfolded phone, rotating while planning, while dragging the aim and during a replay. Check that the tip of the line follows the finger, and that the player's base is never behind the action panel.
+- **In a browser:** the sizes in the table and an unfolded phone, rotating while planning, while dragging the aim and during a replay. Check that the tip of the line follows the finger, and that the player's base is never behind the action panel, with two players and with six.
 - **On a real phone:** whether bases and balloons are big enough to see and tap at 0.43x, and whether the replay still feels exciting without moving in and out.
 
 ## Deferred: zoom controls
