@@ -185,6 +185,19 @@ describe('chooseFollowed', () => {
     });
 });
 
+describe('a hit the human scores', () => {
+    it('stays on camera for long enough to read the damage, however small, even as another shot flies', () => {
+        const flights = planFlights([shot('player1', { effects: [{ type: 'damage', playerKey: 'player2', amount: 3, points: 3 }] }), shot('player3', { steps: 600 })], 'player1');
+        const moments = planMoments(flights, 'player1');
+        flights[0].state = 'landed';
+        flights[0].landedAt = landing(flights[0]);
+        flights[1].state = 'flying';
+        const followed = { flight: flights[0], moment: null };
+        assert.equal(chooseFollowed(flights, moments, landing(flights[0]) + 1200, followed).flight, flights[0]);
+        assert.equal(chooseFollowed(flights, moments, landing(flights[0]) + 1400, followed).flight, flights[1]);
+    });
+});
+
 describe('cluster shots in the replay', () => {
     /** A cluster shot: the main missile, then two that leave it half way. */
     function cluster(playerKey, { wins = [], outcome = 'terrain' } = {}) {

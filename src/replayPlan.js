@@ -12,6 +12,8 @@ const PICKUP_TAIL_MS = 900;
 
 /** The camera moves to a hit the human scores or takes from this long before it lands: time to get there from anywhere. */
 const HIT_LEAD_MS = 800;
+/** ...and stays until this long after: time to read the damage, which for a fall comes once the ground has sunk. */
+const HIT_TAIL_MS = 1300;
 
 /** The camera stays on each impact this long before following the next shot. */
 export const IMPACT_HOLD_MS = 700;
@@ -74,7 +76,7 @@ const harmTo = ({ effects }, humanKey) => effects
 function mustShow(flight, pickups, humanKey) {
     const isMost = (/** @type {(piece: Flight) => number} */ amountOf) => amountOf(flight) > 0
         && flight === flight.pieces.reduce((a, b) => (amountOf(b) > amountOf(a) ? b : a));
-    const landing = { from: landsAt(flight) - HIT_LEAD_MS, to: landsAt(flight) + IMPACT_HOLD_MS };
+    const landing = { from: landsAt(flight) - HIT_LEAD_MS, to: landsAt(flight) + HIT_TAIL_MS };
 
     /** @type {Showing[]} */
     const times = [];
@@ -254,7 +256,7 @@ function soonestToLand(flights) {
  */
 export function chooseFollowed(flights, moments, clock, followed) {
     const moment = moments
-        .filter(({ flight, from, to, isOnBase }) => clock >= from && clock <= to && (isOnBase || flight.state === 'flying'))
+        .filter(({ flight, from, to, isOnBase }) => clock >= from && clock <= to && (isOnBase || flight.state !== 'waiting'))
         .sort((a, b) => Number(b.isHumans) - Number(a.isHumans) || a.from - b.from)[0];
     if (moment) return { flight: moment.flight, moment };
 

@@ -83,7 +83,7 @@ Two shots touched the same balloon in 4% of wins. In about a fifth of those, the
 ### On screen
 
 - **Balloon:** cream, a colour no player uses, with the bonus's icon on it and a small crate below. The icons are a red heart (health), a gold star (points, smaller for 10 points), a purple lightning bolt (drain opponents) and a black bomb (heavy shot). It bobs slightly, just for show: shots are checked against its true position.
-- **Won:** the balloon pops, and text such as "+25 health" floats up from it, green for something good for the winner and red for draining opponents. Draining also shows the usual damage number over each base.
+- **Won:** the balloon pops, and text such as "+25 health" floats up from it, green for something good for the winner and red for draining opponents. Draining also shows the usual damage number over each base. The text stays on screen as the camera follows the missile, so a fast shot doesn't leave it behind.
 - **Drift:** balloons glide to their new places as planning starts. New ones rise into view, and lost ones fade out.
 - **Lean:** balloons lean downwind with the crate trailing behind, more in stronger wind. This shows the current wind, which affects shots, where the drift follows the wind of the round just played. Moving balloons during planning or playback was considered and left out: when a shot launches in the playback depends on everyone else's, so nobody could judge where a moving balloon would be.
 - **Heavy shot loaded:** the FIRE button says HEAVY instead. The missile and its trail are drawn bigger, which leaves room for a cluster shot to look like several missiles in stage 2.

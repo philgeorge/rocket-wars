@@ -646,7 +646,8 @@ export function showBonusMessage(scene, event, from) {
             health: `+${event.amount} health`, points, smallPoints: points, drain: 'Drain opponents', teleportLeader: 'Teleport the leader',
             heavy: 'Heavy shot loaded', cluster: 'Cluster shot loaded', twoShots: 'Two shots loaded', freeTeleport: 'Free teleport loaded'
         }[event.kind];
-    floatText(scene, from, message, ['drain', 'teleportLeader'].includes(event.kind) ? HARM : GOOD);
+    const text = floatText(scene, from, message, ['drain', 'teleportLeader'].includes(event.kind) ? HARM : GOOD);
+    keepOnScreen(scene, text);
 }
 
 /**
@@ -712,15 +713,18 @@ function floatTextOver(scene, playerKey, message, color, above, durationMs) {
 }
 
 /**
- * Text that floats up from a place and fades. It is kept within the sides of the screen.
+ * Text that floats up from a place, stays long enough to read and then fades. It starts within the sides of the screen.
  * @param {Scene} scene
  * @param {{x: number, y: number}} from
  * @param {string} message
  * @param {string} color
  * @param {number} [durationMs]
+ * @returns {Phaser.GameObjects.Text}
  */
-function floatText(scene, { x, y }, message, color, durationMs = 1200) {
+function floatText(scene, { x, y }, message, color, durationMs = 2200) {
     const RISE = 40;
+    /** Share of the time it takes to fade, at the end. */
+    const FADE_SHARE = 0.35;
     /** Space left at each side of the screen, in pixels. */
     const MARGIN = 8;
 
@@ -743,9 +747,38 @@ function floatText(scene, { x, y }, message, color, durationMs = 1200) {
     scene.tweens.add({
         targets: text,
         y: text.y - RISE,
-        alpha: 0,
         duration: durationMs,
         ease: 'Cubic.easeOut',
         onComplete: () => text.destroy()
     });
+    scene.tweens.add({ targets: text, alpha: 0, duration: durationMs * FADE_SHARE, delay: durationMs * (1 - FADE_SHARE) });
+    return text;
+}
+
+/**
+ * Keep floating text on screen while the camera moves on, as it does after a fast missile, if that is where it started.
+ * @param {Scene} scene
+ * @param {Phaser.GameObjects.Text} text
+ */
+function keepOnScreen(scene, text) {
+    /** Space left at each side for the panels in the top corners, unless the screen is too narrow for it, in pixels. */
+    const PANEL_ROOM = 200;
+    const MARGIN = 8;
+
+    const camera = scene.cameras.main;
+    const { x } = text;
+    if (!camera.worldView.contains(x, text.y)) return;
+    const follow = () => {
+        const { zoom } = camera;
+        // Worked out here, as the camera's worldView is still the last frame's
+        const centre = camera.scrollX + camera.width / 2;
+        const halfView = camera.width / zoom / 2;
+        const half = text.displayWidth / 2;
+        const room = Math.min(PANEL_ROOM / zoom, Math.max(MARGIN / zoom, halfView / 2 - half));
+        const reach = Math.max(0, halfView - half - room);
+        text.x = Phaser.Math.Clamp(x, centre - reach, centre + reach);
+    };
+    // After the camera has moved for this frame
+    scene.events.on('prerender', follow);
+    text.once('destroy', () => scene.events.off('prerender', follow));
 }
