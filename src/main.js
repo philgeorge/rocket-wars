@@ -79,12 +79,16 @@ function useConfig(config) {
  * The size of the game container, which is the whole page. Sizing the canvas to this avoids the browser
  * scaling it to fit. The panels keep clear of the phone's camera by themselves (see safeArea.js).
  * Falls back to the window size if the container is hidden or not yet laid out.
+ * In full screen it is never more than the screen: Chrome on Android can go on allowing for the address
+ * bar it has just hidden, which would put the bottom panels off the screen.
  * @returns {{width: number, height: number}}
  */
 function getGameViewportSize() {
     const container = document.getElementById('game-container');
     if (container && container.clientWidth > 0 && container.clientHeight > 0) {
-        return { width: container.clientWidth, height: container.clientHeight };
+        const { clientWidth: width, clientHeight: height } = container;
+        if (!document.fullscreenElement) return { width, height };
+        return { width: Math.min(width, window.screen.width), height: Math.min(height, window.screen.height) };
     }
     return { width: window.innerWidth, height: window.innerHeight };
 }
@@ -142,7 +146,7 @@ function startGame() {
         },
         scale: {
             mode: Phaser.Scale.NONE,
-            // The page's CSS centres it: doing it here as well would push it to one side
+            // It fills its container, so centring it could only push it to one side
             autoCenter: Phaser.Scale.NO_CENTER
         },
         // Our own sounds don't use Phaser's (see sound.js)
@@ -202,11 +206,18 @@ function create() {
 
     // Listen for window resize events
     window.addEventListener('resize', handleResize);
+    // The space for the game can change without one, as when the address bar goes on entering full screen
+    const containerObserver = new window.ResizeObserver(handleResize);
+    const container = document.getElementById('game-container');
+    if (container) containerObserver.observe(container);
+    document.addEventListener('fullscreenchange', handleResize);
     // Turning a phone right over keeps the same size, but moves its camera to the other side
     window.addEventListener('orientationchange', handleResize);
     // Ensure we remove the listener when the scene shuts down (on game destroy)
     const stopListening = () => {
         clearTimeout(resizeTimeout);
+        containerObserver.disconnect();
+        document.removeEventListener('fullscreenchange', handleResize);
         window.removeEventListener('resize', handleResize);
         window.removeEventListener('orientationchange', handleResize);
     };
