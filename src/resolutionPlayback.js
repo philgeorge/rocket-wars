@@ -761,9 +761,10 @@ function floatText(scene, { x, y }, message, color, durationMs = 2200) {
  * @param {Phaser.GameObjects.Text} text
  */
 function keepOnScreen(scene, text) {
-    /** Space left at each side for the panels in the top corners, unless the screen is too narrow for it, in pixels. */
+    /** Space left at each side for the panels in the top corners, in pixels. On a narrow screen, messages are mostly below them. */
     const PANEL_ROOM = 200;
     const MARGIN = 8;
+    const NARROW = 700;
 
     const camera = scene.cameras.main;
     const { x } = text;
@@ -772,10 +773,8 @@ function keepOnScreen(scene, text) {
         const { zoom } = camera;
         // Worked out here, as the camera's worldView is still the last frame's
         const centre = camera.scrollX + camera.width / 2;
-        const halfView = camera.width / zoom / 2;
-        const half = text.displayWidth / 2;
-        const room = Math.min(PANEL_ROOM / zoom, Math.max(MARGIN / zoom, halfView / 2 - half));
-        const reach = Math.max(0, halfView - half - room);
+        const room = camera.width < NARROW ? MARGIN : PANEL_ROOM;
+        const reach = Math.max(0, (camera.width / 2 - room) / zoom - text.displayWidth / 2);
         text.x = Phaser.Math.Clamp(x, centre - reach, centre + reach);
     };
     // After the camera has moved for this frame
