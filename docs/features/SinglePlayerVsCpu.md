@@ -107,7 +107,7 @@ The world is sized by how far a shot can reach, not by a fixed amount per player
 1. **Teleports first**: every locked-in teleport happens before any shot, so a teleport works as a dodge against shots aimed at your old position.
 2. **Then shots, one at a time, in lock-in order**: whoever locked in first fires first, which rewards decisiveness and adds tension to planning (ties, which are unlikely, go in player order). Each shot flies from its base with the locked-in angle and power, the round's wind, and the terrain as earlier shots in the order have left it.
 3. The camera follows each shot, then pauses briefly on the impact.
-4. **Floating damage numbers** (such as "−24") appear over bases as they're hit. When the human scores or takes the hit, however small, the camera stays 1.3 seconds so it can be read.
+4. **Floating damage numbers** (such as "−24") appear over bases as they're hit. A base only ever has one: further damage while it is showing, such as from the fall after a blast, is added to it. When the human scores or takes the hit, however small, the camera stays 1.3 seconds so it can be read.
 5. Base falls and collapses are applied after each impact, as today.
 6. **Every locked-in shot fires**, even if its player is destroyed by an earlier shot in the same resolution. Everyone committed at the same time, so it's fairest, and it allows dramatic last shots.
 7. At the end, a summary of up to three lines: who destroyed whom, then the other hits, with the points earned, for example "Hal🤖 destroyed Ava🤖: +56 points" and "Pat hit Hal🤖 from distance: +18 points". Lines about the human are always kept. It shows for 1 second plus 1 second per line, then the next round's planning starts.

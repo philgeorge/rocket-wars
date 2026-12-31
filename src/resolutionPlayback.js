@@ -688,14 +688,33 @@ function showLongShot(scene, playerKey, multiplier) {
 }
 
 /**
- * A damage number (such as "−24") that floats up from a base and fades.
+ * The damage number floating over each base, and how much it shows. Text that has faded is no longer active.
+ * @type {WeakMap<object, {text: Phaser.GameObjects.Text, total: number}>}
+ */
+const damageNumbers = new WeakMap();
+
+/**
+ * A damage number (such as "−24") that floats up from a base and fades. There is only ever one over a base: more
+ * damage while it is showing, such as from the fall after a blast, is added to it.
  * @param {Scene} scene
  * @param {string} playerKey
  * @param {number} amount
  */
 function showDamageNumber(scene, playerKey, amount) {
-    const rounded = Math.round(amount);
-    if (rounded > 0) floatTextOver(scene, playerKey, `−${rounded}`, HARM, 30);
+    /** How much further it rises when more is added, in pixels. */
+    const EXTRA_RISE = 20;
+
+    const base = baseOf(scene, playerKey);
+    if (!base || Math.round(amount) <= 0) return;
+    const showing = damageNumbers.get(base);
+    if (showing?.text.active) {
+        showing.total += amount;
+        showing.text.setText(`−${Math.round(showing.total)}`).setAlpha(1);
+        floatAway(scene, showing.text, EXTRA_RISE);
+        return;
+    }
+    const text = floatText(scene, { x: base.x, y: base.y - 30 }, `−${Math.round(amount)}`, HARM);
+    damageNumbers.set(base, { text, total: amount });
 }
 
 /**
@@ -721,10 +740,8 @@ function floatTextOver(scene, playerKey, message, color, above, durationMs) {
  * @param {number} [durationMs]
  * @returns {Phaser.GameObjects.Text}
  */
-function floatText(scene, { x, y }, message, color, durationMs = 2200) {
+function floatText(scene, { x, y }, message, color, durationMs) {
     const RISE = 40;
-    /** Share of the time it takes to fade, at the end. */
-    const FADE_SHARE = 0.35;
     /** Space left at each side of the screen, in pixels. */
     const MARGIN = 8;
 
@@ -744,15 +761,24 @@ function floatText(scene, { x, y }, message, color, durationMs = 2200) {
         const reach = text.displayWidth / 2 + MARGIN / zoom;
         text.x = Phaser.Math.Clamp(x, worldView.left + reach, worldView.right - reach);
     }
-    scene.tweens.add({
-        targets: text,
-        y: text.y - RISE,
-        duration: durationMs,
-        ease: 'Cubic.easeOut',
-        onComplete: () => text.destroy()
-    });
-    scene.tweens.add({ targets: text, alpha: 0, duration: durationMs * FADE_SHARE, delay: durationMs * (1 - FADE_SHARE) });
+    floatAway(scene, text, RISE, durationMs);
     return text;
+}
+
+/**
+ * Have text rise, stay long enough to read, then fade and go. Replaces any rise and fade it had already started.
+ * @param {Scene} scene
+ * @param {Phaser.GameObjects.Text} text
+ * @param {number} rise - In pixels
+ * @param {number} [durationMs]
+ */
+function floatAway(scene, text, rise, durationMs = 2200) {
+    /** Share of the time it takes to fade, at the end. */
+    const FADE_SHARE = 0.35;
+
+    scene.tweens.killTweensOf(text);
+    scene.tweens.add({ targets: text, y: text.y - rise, duration: durationMs, ease: 'Cubic.easeOut', onComplete: () => text.destroy() });
+    scene.tweens.add({ targets: text, alpha: 0, duration: durationMs * FADE_SHARE, delay: durationMs * (1 - FADE_SHARE) });
 }
 
 /**
