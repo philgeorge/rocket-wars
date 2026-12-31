@@ -74,11 +74,38 @@ describe("the human's scoring hits", () => {
         assert.equal(chooseFollowed(flights, planMoments(flights, 'player1'), landing(flights[1]) - 100, followed).flight, flights[1]);
     });
 
-    it("leave the timing alone for other players' hits, and for a miss", () => {
-        const plain = planFlights([shot('player2'), shot('player1')], 'player1');
-        const hit = planFlights([shot('player2', HIT), shot('player1')], 'player1');
+    it("leave the timing alone for other players' hits", () => {
+        const plain = planFlights([shot('player2'), shot('player3')], 'player1');
+        const hit = planFlights([shot('player2', HIT), shot('player3')], 'player1');
         assert.deepEqual(hit.map(f => f.launchAt), plain.map(f => f.launchAt));
         assert.deepEqual(planMoments(hit, 'player1'), []);
+    });
+});
+
+describe("the human's misses", () => {
+    it('are shown as they land, whatever the order, but not close up', () => {
+        for (const outcome of ['terrain', 'out-of-bounds']) {
+            for (const order of [[0, 1, 2], [1, 0, 2], [2, 1, 0]]) {
+                const shots = [shot('player1', { outcome }), shot('player2', { steps: 150 }), shot('player3', { steps: 200 })];
+                const flights = planFlights(order.map(i => shots[i]), 'player1');
+                const mine = flights.find(f => f.shot.playerKey === 'player1');
+                const moments = planMoments(flights, 'player1');
+                assert.deepEqual(moments.map(({ flight, isMiss, isOnBase }) => [flight, isMiss, isOnBase]), [[mine, true, false]]);
+                for (const flight of flights) flight.state = 'flying';
+                assert.equal(chooseFollowed(flights, moments, landing(mine) - 50, { flight: null, moment: null }).flight, mine);
+                for (const other of flights.filter(f => f !== mine)) {
+                    const gap = landing(other) - landing(mine);
+                    assert.ok(gap <= -1499 || gap >= 699, `order ${order}: lands ${gap}ms from the miss`);
+                }
+            }
+        }
+    });
+
+    it('are shown once for a cluster shot, by its main missile', () => {
+        const side = shot('player1', { from: 600, steps: 120 });
+        side.shot.splitStep = 120;
+        const flights = planFlights([shot('player1'), side, side], 'player1');
+        assert.deepEqual(planMoments(flights, 'player1').map(({ flight }) => flight), [flights[0]]);
     });
 });
 
@@ -111,8 +138,11 @@ describe('hits the human takes', () => {
 
     it('are kept apart from a balloon the human wins', () => {
         const flights = planFlights([shot('player1', { wins: [[1, 200]] }), shot('player2', OUCH)], 'player1');
-        const [pickup, hit] = planMoments(flights, 'player1');
-        assert.ok(hit.from >= pickup.to - 0.01 || hit.to <= pickup.from + 0.01);
+        const moments = planMoments(flights, 'player1');
+        const hit = moments.find(({ isOnBase }) => isOnBase);
+        const mine = moments.filter(moment => moment !== hit);
+        assert.deepEqual(mine.map(({ isMiss }) => !!isMiss), [false, true]);
+        for (const { from, to } of mine) assert.ok(hit.from >= to - 0.01 || hit.to <= from + 0.01);
     });
 
     it('follow the shot itself when the human hits themselves while scoring', () => {
@@ -141,7 +171,8 @@ describe('planMoments', () => {
 
     it("always has the human's, wherever they are", () => {
         const moments = planMoments(planFlights([shot('player2'), shot('player1', { from: 3000, wins: [[1, 100]] })], 'player1'), 'player1');
-        assert.deepEqual(moments.map(m => m.isHumans), [true]);
+        // The balloon, then where the shot lands
+        assert.deepEqual(moments.map(m => [m.isHumans, !!m.isMiss]), [[true, false], [true, true]]);
     });
 });
 

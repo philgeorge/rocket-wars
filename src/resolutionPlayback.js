@@ -346,7 +346,7 @@ async function playShots(playback, shots) {
             for (const flight of flights) updateWhistle(playback, flight, clock);
             if (followed.flight !== wasOn.flight || !!followed.moment?.isOnBase !== !!wasOn.moment?.isOnBase) logCamera(followed, clock);
             const focus = followed.moment?.isOnBase ? baseOf(scene, humanKey) ?? cameraFocus(flights, followed.flight) : cameraFocus(flights, followed.flight);
-            const targetZoom = followed.moment ? ZOOM_PICKUP
+            const targetZoom = followed.moment && !followed.moment.isMiss ? ZOOM_PICKUP
                 : followed.flight?.state === 'flying'
                     ? ZOOM_NEAR - (ZOOM_NEAR - ZOOM_FAR) * Math.sin(Math.PI * flightProgress(followed.flight, clock))
                     : ZOOM_NEAR;
@@ -377,7 +377,7 @@ async function playShots(playback, shots) {
  */
 function logCamera({ flight, moment }, clock) {
     if (!flight) return;
-    const reason = moment?.isOnBase ? 'hit_on_human' : moment ? 'moment' : 'next_to_land';
+    const reason = moment?.isOnBase ? 'hit_on_human' : moment?.isMiss ? 'human_miss' : moment ? 'moment' : 'next_to_land';
     info(`TLM CAMERA t=${Math.round(clock)} player=${flight.shot.playerKey} lands=${Math.round(flight.launchAt + flight.duration)} reason=${reason}`);
 }
 

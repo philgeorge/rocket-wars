@@ -10,9 +10,9 @@ import { STEP_SECONDS } from './core/trajectory.js';
 const PICKUP_LEAD_MS = 1200;
 const PICKUP_TAIL_MS = 900;
 
-/** The camera moves to a hit the human scores or takes from this long before it lands: time to get there from anywhere. */
+/** The camera moves to the human's shot, or a hit on them, from this long before it lands: time to get there from anywhere. */
 const HIT_LEAD_MS = 800;
-/** ...and stays until this long after: time to read the damage, which for a fall comes once the ground has sunk. */
+/** ...and stays on a hit until this long after: time to read the damage, which for a fall comes once the ground has sunk. */
 const HIT_TAIL_MS = 1300;
 
 /** The camera stays on each impact this long before following the next shot. */
@@ -35,12 +35,13 @@ export const IMPACT_HOLD_MS = 700;
 
 /**
  * A time the camera has to be on something. isOnBase: it waits at the human's base for a hit on them,
- * which can start before the shot has launched, rather than following the shot.
- * @typedef {{ from: number, to: number, isOnBase: boolean }} Showing
+ * which can start before the shot has launched, rather than following the shot. isMiss: the human's shot
+ * lands without hurting anyone, so there is nothing to see close up.
+ * @typedef {{ from: number, to: number, isOnBase: boolean, isMiss?: boolean }} Showing
  */
 
 /**
- * A time when the camera should be on a particular shot, as it wins a balloon or somebody is hit.
+ * A time when the camera should be on a particular shot, as it wins a balloon or lands.
  * isHumans: it matters to the human, so it always counts.
  * @typedef {Showing & { flight: Flight, isHumans: boolean }} Moment
  */
@@ -66,8 +67,8 @@ const harmTo = ({ effects }, humanKey) => effects
     .reduce((sum, event) => sum + (event.type === 'damage' && event.playerKey === humanKey ? event.amount : 0), 0);
 
 /**
- * The times the camera has to be on a shot: as one of the human's wins each balloon or lands and scores, and
- * as anybody's hits the human. For a cluster shot, that is the missile that does most, as they land close together.
+ * The times the camera has to be on a shot: as one of the human's wins each balloon or lands, and as anybody's
+ * hits the human. For a cluster shot, that is the missile that does most, or the main one, as they land close together.
  * @param {Flight} flight
  * @param {number[]} pickups - When it wins each balloon, on the replay's clock
  * @param {string|null} humanKey
@@ -86,6 +87,8 @@ function mustShow(flight, pickups, humanKey) {
         if (isMost(pointsOf)) return [...times, { ...landing, isOnBase: false }];
     }
     if (isMost(piece => harmTo(piece, humanKey))) times.push({ ...landing, isOnBase: true });
+    const isMiss = flight.shot.playerKey === humanKey && flight.pieces.every(piece => pointsOf(piece) === 0 && harmTo(piece, humanKey) === 0);
+    if (isMiss && flight === flight.pieces[0]) times.push({ ...landing, to: landsAt(flight) + IMPACT_HOLD_MS, isOnBase: false, isMiss });
     return times;
 }
 
@@ -102,7 +105,7 @@ function positionAt({ shot, launchAt }, clock) {
 
 /**
  * Work out when each shot launches. They overlap, to keep the replay moving, except that nothing
- * else lands around the time the human wins a balloon, scores a hit or is hit, so the camera is free to show it.
+ * else lands around the time the human wins a balloon, has their shot land or is hit, so the camera is free to show it.
  * @param {Array<{shot: any, effects: any[]}>} shots - In the order they were worked out
  * @param {string|null} humanKey
  * @returns {Flight[]}
@@ -196,7 +199,7 @@ function clashDelay(flight, earlier, humanKey) {
 }
 
 /**
- * When the camera should be on a shot winning a balloon, or on a hit the human scores or takes. The human's
+ * When the camera should be on a shot winning a balloon, on the human's as it lands, or on a hit they take. The human's
  * always count. Other players' balloons only do when nothing else is happening, and the camera is near enough to look and get back in time.
  * @param {Flight[]} flights
  * @param {string|null} humanKey
@@ -245,7 +248,7 @@ function soonestToLand(flights) {
  */
 
 /**
- * Choose which shot the camera follows: the human winning a balloon, scoring a hit or being hit first, then the shot it is
+ * Choose which shot the camera follows: the human winning a balloon, their shot landing or them being hit first, then the shot it is
  * already on until that lands and its impact has been seen, then the one that lands next. Staying
  * with one shot until it lands keeps the camera from swinging about as others launch.
  * @param {Flight[]} flights
