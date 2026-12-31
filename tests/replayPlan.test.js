@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseFollowed, planFlights, planMoments, realTimeToLanding, replaySpeed, whistleState } from '../src/replayPlan.js';
+import { chooseFollowed, planFlights, planMoments, whistleState } from '../src/replayPlan.js';
 
 /** A shot flying right in a straight line: 1 step is 1/120 second. */
 function shot(playerKey, { from = 0, speed = 5, steps = 240, wins = [], missed = [], outcome = 'terrain', effects = [] } = {}) {
@@ -185,21 +185,6 @@ describe('chooseFollowed', () => {
     });
 });
 
-describe('replaySpeed', () => {
-    it('slows down around a pickup, a direct hit and a knockout, but not an ordinary impact', () => {
-        const plan = options => planFlights([shot('player2', options)], 'player1')[0];
-        const winner = plan({ wins: [[1, 120]] });
-        assert.ok(replaySpeed(winner, winner.pickups[0]) < 0.5);
-        assert.equal(replaySpeed(winner, winner.pickups[0] - 600), 1);
-        assert.equal(replaySpeed(winner, landing(winner)), 1);
-        const hit = plan({ outcome: 'base' });
-        assert.ok(replaySpeed(hit, landing(hit) - 50) < 0.5);
-        const knockout = plan({ effects: [{ type: 'eliminated' }] });
-        assert.ok(replaySpeed(knockout, landing(knockout) - 50) < 0.5);
-        assert.equal(replaySpeed(null, 100), 1);
-    });
-});
-
 describe('cluster shots in the replay', () => {
     /** A cluster shot: the main missile, then two that leave it half way. */
     function cluster(playerKey, { wins = [], outcome = 'terrain' } = {}) {
@@ -231,37 +216,6 @@ describe('cluster shots in the replay', () => {
         const none = { flight: null, moment: null };
         assert.equal(chooseFollowed(flights, moments, 100, none).flight, flights[0]);
         assert.equal(chooseFollowed(flights, moments, flights[1].pickups[0], none).flight, flights[1]);
-    });
-
-    it('slows down when any of them hits a base', () => {
-        const flights = planFlights(cluster('player2', { outcome: 'base' }), 'player1');
-        assert.ok(replaySpeed(flights[0], landing(flights[1]) - 100) < 0.5);
-    });
-});
-
-describe('realTimeToLanding', () => {
-    it('is the time left on the clock when nothing slows the replay down', () => {
-        const [flight] = planFlights([shot('player2')], 'player1');
-        assert.ok(Math.abs(realTimeToLanding(flight, 500, flight, []) - 1500) < 1);
-        assert.equal(realTimeToLanding(flight, landing(flight), flight, []), 0);
-    });
-
-    it('is longer by the slow motion before a direct hit', () => {
-        const [flight] = planFlights([shot('player2', { outcome: 'base' })], 'player1');
-        // Playing it frame by frame has to take as long as it says
-        let clock = 0;
-        let played = 0;
-        const expected = realTimeToLanding(flight, 0, flight, []);
-        for (; clock < landing(flight); played++) clock += replaySpeed(flight, clock);
-        assert.ok(expected > 2400, `${expected}`);
-        assert.ok(Math.abs(expected - played) < 10, `${expected}, played in ${played}`);
-    });
-
-    it('counts slow motion for the shot the camera is on, not the one that is landing', () => {
-        const [first, second] = planFlights([shot('player2', { outcome: 'base' }), shot('player3')], 'player1');
-        const left = landing(second) - 1500;
-        assert.ok(realTimeToLanding(second, 1500, first, []) > left + 400);
-        assert.ok(Math.abs(realTimeToLanding(second, 1500, second, []) - left) < 1);
     });
 });
 

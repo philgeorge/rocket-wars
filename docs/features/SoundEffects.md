@@ -65,7 +65,7 @@ The ticks are a little quieter than the other sounds. They stop as soon as the p
 
 ## During the replay
 
-- **Slow motion:** sounds start when their moment is seen, and play at normal speed. The whistle goes by real time, so it always lasts 2 seconds, or the whole of a shorter flight, and ends at the impact, as if the missile flew at full speed. A rising one gets to its top note just before the impact, so the explosion doesn't cut it short.
+- **Timing:** sounds start when their moment is seen. The whistle always lasts 2 seconds, or the whole of a shorter flight, and ends at the impact. A rising one gets to its top note just before the impact, so the explosion doesn't cut it short.
 - **Several missiles at once:** every missile has its launch, whistle and explosion, which adds to the sense of action. The ones the camera isn't following sound at most half as loud, fading to a fifth as loud from 2,000 pixels away. That is about a third of the volume and less, as halving the volume only makes something sound a little quieter. A whistle's volume changes smoothly if the camera moves to or from its missile.
 - **Cluster shots:** one whoosh at launch, the crackle as it splits, one whistle for the whole cluster, as three nearly the same would clash, and an explosion for each piece. Any that land together are played very slightly apart, so three are heard.
 - **Base destroyed:** the notes start half a second after the explosion, as the base fades and any fall ends.
@@ -81,7 +81,7 @@ Leaving a game, or switching to another tab or app, stops all sound.
 - **`src/soundEffects.js`**: how each sound is made from oscillators and noise. Any sound can be played deeper, longer or louder, which is how heavy shots are made from the normal ones.
 - **`src/sound.js`**: turns sound on and off, plays a sound by name, runs the whistles, and stops everything. It is the only code that touches the browser's audio. There is one audio context for the whole visit, created by the first tap, click or key press after sound is on, as browsers require. A limiter keeps several sounds at once from distorting. It needs about 0.2 seconds to settle after audio starts, so the first sound waits for that.
 - **`src/core/settings.js`:** a `sound` setting, off by default, saved by `src/storage.js` like the others.
-- **`src/replayPlan.js`:** works out the real time until a missile lands, slow motion included, for the whistle. It has no Phaser, so it can be tested.
+- **`src/replayPlan.js`:** works out how far through its whistle a missile is. It has no Phaser, so it can be tested.
 - **`src/resolutionPlayback.js`:** plays each sound where it already shows that moment.
 - **`src/clockSounds.js`:** which sound the clock makes, if any. The ticks are worked out each frame from the planning time left, not scheduled in advance, so they stay right when test mode pauses the clock or sound is turned on part way through.
 - **Phaser's own audio** is turned off with `audio: { noAudio: true }`. We don't use it, and it could log a harmless "AudioContext closed" error when a game was closed.
@@ -94,7 +94,7 @@ To compare options, add each one to `SOUND_EFFECTS` in `src/soundEffects.js` wit
 
 ## Checking it
 
-- **Unit tests:** the saved setting, which ticks play when, and the time until a missile lands, with and without slow motion.
+- **Unit tests:** the saved setting, which ticks play when, and how far through its whistle a missile is.
 - **In the browser, at phone and desktop sizes:** both buttons, skipping, leaving a game part way through, and Watch Last Game.
 - **By ear, on a laptop and an Android phone:** the balance between sounds, and whether any gets tiresome over a whole game.
 

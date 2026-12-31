@@ -4,7 +4,7 @@
 /**
  * Game version - updated automatically by update-version.js
  */
-export const GAME_VERSION = '20261231-1330';
+export const GAME_VERSION = '20261231-1358';
 
 /**
  * Team/Player color definitions: one per player, up to MAX_PLAYERS in core/settings.js

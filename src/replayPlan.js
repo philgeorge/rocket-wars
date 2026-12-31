@@ -1,8 +1,8 @@
 // replayPlan.js
-// Decides how a round's replay runs: when each shot launches, which one the camera follows and when
-// to slow down. resolutionPlayback.js draws it. No Phaser here, so it can be unit tested in Node.
+// Decides how a round's replay runs: when each shot launches, and which one the camera follows.
+// resolutionPlayback.js draws it. No Phaser here, so it can be unit tested in Node.
 //
-// All times are in milliseconds of playback time, which runs slower than real time in slow motion.
+// All times are in milliseconds since the shots started.
 
 import { STEP_SECONDS } from './core/trajectory.js';
 
@@ -267,32 +267,6 @@ export function chooseFollowed(flights, moments, clock, followed) {
     return { flight: soonestToLand(flights.filter(({ state }) => state === 'flying')), moment: null };
 }
 
-/**
- * How fast the replay runs: slower around anything notable the shot on camera does, which is winning
- * a balloon, hitting a base directly or destroying one.
- * @param {Flight|null} flight - The shot the camera is following
- * @param {number} clock
- * @returns {number} 1 is normal speed
- */
-export function replaySpeed(flight, clock) {
-    const SLOWEST = 0.35;
-    /** Slow from this long before to this long after a pickup, and just before an impact. */
-    const PICKUP_SLOW = { before: 200, after: 250 };
-    const IMPACT_SLOW = { before: 250, after: 0 };
-    /** Time taken to slow down and speed up again. */
-    const EASE_MS = 120;
-
-    if (!flight) return 1;
-    const windows = flight.pickups.map(at => ({ at, ...PICKUP_SLOW }));
-    for (const piece of flight.pieces) {
-        const isBigHit = piece.shot.outcome === 'base' || piece.effects.some(event => event.type === 'eliminated');
-        if (isBigHit) windows.push({ at: landsAt(piece), ...IMPACT_SLOW });
-    }
-    // How far the time is outside the nearest window
-    const outside = Math.min(...windows.map(({ at, before, after }) => Math.max(0, at - before - clock, clock - at - after)));
-    return SLOWEST + (1 - SLOWEST) * Math.min(1, outside / EASE_MS);
-}
-
 /** How long a missile whistles for before it lands, in seconds, or for its whole flight if that is shorter. */
 export const WHISTLE_SECONDS = 2;
 
@@ -317,27 +291,4 @@ export function whistleState(path, secondsLeft) {
     const [start, end] = [heightOf(seconds), heightOf(0)];
     const progress = Math.min(1, (1 - secondsLeft / seconds) / (end > start ? RISE_SHARE : 1));
     return { progress, height: heightOf((1 - progress) * seconds) - Math.min(start, end), seconds };
-}
-
-/**
- * How long until a missile lands, as the player sees it, with any slow motion on the way.
- * @param {Flight} flight
- * @param {number} clock
- * @param {Flight|null} following - The shot the camera is on now
- * @param {Moment[]} moments
- * @returns {number} In real milliseconds
- */
-export function realTimeToLanding(flight, clock, following, moments) {
-    const SLICE_MS = 10;
-
-    // The camera's shot is where the slow motion comes from. It stays on one until it has landed, and
-    // is then most likely to come to this one.
-    const followedAt = (/** @type {number} */ time) =>
-        moments.find(({ isHumans, from, to }) => isHumans && time >= from && time <= to)?.flight
-        ?? (following && time < landsAt(following) + IMPACT_HOLD_MS ? following : flight);
-    let total = 0;
-    for (let time = clock; time < landsAt(flight); time += SLICE_MS) {
-        total += Math.min(SLICE_MS, landsAt(flight) - time) / replaySpeed(followedAt(time), time);
-    }
-    return total;
 }

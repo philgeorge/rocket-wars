@@ -12,7 +12,7 @@ import { finishGroundMoves, moveGround, GROUND_MOVE_MS } from './landscape.js';
 import { createProjectile, drawMissile, updateProjectileTrail, drawProjectileTrail, cleanupProjectile, createExplosion } from './projectile.js';
 import { popBalloon } from './balloons.js';
 import { resetZoom } from './camera.js';
-import { chooseFollowed, planFlights, planMoments, realTimeToLanding, replaySpeed, WHISTLE_SECONDS, whistleState } from './replayPlan.js';
+import { chooseFollowed, planFlights, planMoments, whistleState } from './replayPlan.js';
 import { scaleLerp } from './frameTime.js';
 import { showBanner } from './ui/banner.js';
 import { updateGameUI } from './ui/updateUI.js';
@@ -269,8 +269,7 @@ function fade(playback, base, alpha) {
 
 /**
  * Fly every shot along its recorded path, with launches overlapping. The camera zooms out mid-flight
- * and back in for the impact, and the replay slows down for the notable moments. When shots launch,
- * which one the camera follows and when to slow down are all decided in replayPlan.js.
+ * and back in for the impact. When shots launch and which one the camera follows are decided in replayPlan.js.
  * @param {Playback} playback
  * @param {Array<{shot: any, effects: any[]}>} shots
  * @returns {Promise<void>}
@@ -324,7 +323,7 @@ async function playShots(playback, shots) {
             const ZOOM_LERP = 0.06;
             const CAMERA_LERP = 0.08;
 
-            clock += delta * replaySpeed(followed.flight, clock);
+            clock += delta;
             for (const flight of flights) {
                 if (flight.state === 'waiting' && clock >= flight.launchAt) {
                     aimBarrel(scene, flight.shot);
@@ -344,7 +343,7 @@ async function playShots(playback, shots) {
             const wasOn = followed;
             followed = chooseFollowed(flights, moments, clock, followed);
             playback.following = followed.flight;
-            for (const flight of flights) updateWhistle(playback, flight, clock, moments);
+            for (const flight of flights) updateWhistle(playback, flight, clock);
             if (followed.flight !== wasOn.flight || !!followed.moment?.isOnBase !== !!wasOn.moment?.isOnBase) logCamera(followed, clock);
             const focus = followed.moment?.isOnBase ? baseOf(scene, humanKey) ?? cameraFocus(flights, followed.flight) : cameraFocus(flights, followed.flight);
             const targetZoom = followed.moment ? ZOOM_PICKUP
@@ -497,22 +496,19 @@ function playExplosion(flight, { kind }, volume) {
 }
 
 /**
- * Have a shot whistle as it is about to land. It goes by real time, so slow motion doesn't stretch it:
- * it sounds as if the missile flew at full speed. A cluster shot has one, as three so alike would clash.
+ * Have a shot whistle as it is about to land. A cluster shot has one, as three so alike would clash.
  * @param {Playback} playback
  * @param {Flight} flight
  * @param {number} clock
- * @param {import('./replayPlan.js').Moment[]} moments
  */
-function updateWhistle(playback, flight, clock, moments) {
+function updateWhistle(playback, flight, clock) {
     /** Share of a change in volume made per 60fps frame. */
     const VOLUME_LERP = 0.1;
 
     const { shot, launchAt, duration, state, pieces } = flight;
     const hits = shot.outcome === 'terrain' || shot.outcome === 'base';
-    if (state !== 'flying' || !hits || flight !== pieces[0] || launchAt + duration - clock > WHISTLE_SECONDS * 1000) return;
-    const secondsLeft = realTimeToLanding(flight, clock, playback.following, moments) / 1000;
-    const whistling = whistleState(shot.path, secondsLeft);
+    if (state !== 'flying' || !hits || flight !== pieces[0]) return;
+    const whistling = whistleState(shot.path, (launchAt + duration - clock) / 1000);
     if (!whistling) return;
     // The camera can move to it from far away, so the volume catches up rather than jumping
     const volume = volumeOf(playback, flight);

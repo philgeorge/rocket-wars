@@ -63,6 +63,7 @@ Nothing at the moment.
 | [Chunked terrain](features/DestructibleTerrain.md) | A landscape made of 40px columns that explosions wore down, replaced by the smooth landscape. |
 | [Zoom controls](features/Zoom.md#decided-against-zoom-controls) | Pinching, or pressing keys, to zoom. Not needed now that the view fits the height of the world by itself. |
 | Mini-map | A small overview of the whole landscape and where each base is. Rotating a phone sideways now shows most of it. |
+| Slow motion in the replay | The replay slowed down for balloons won, direct hits and knockouts. It made the arc of a shot harder to judge, and looked as if balloons were pulling missiles in. |
 | Smarter base suggestions | Rating base spots by wind exposure, elevation and slope. |
 | Fixed flat bases | Bases limited to pre-calculated flat areas, replaced by placing a base almost anywhere. |
 
