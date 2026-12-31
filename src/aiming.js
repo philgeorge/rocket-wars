@@ -3,7 +3,7 @@
 // keys, as often as they like. Letting go only sets it; firing is separate (see fireAim in
 // roundFlow.js). The aim carries over from round to round on the base.
 
-import { aimToPoint, clampAim, DEFAULT_AIM, distanceToLine, pointToAim } from './core/aim.js';
+import { aimToPoint, clampAim, continueAimMove, DEFAULT_AIM, distanceToLine, startAimMove } from './core/aim.js';
 import { humanPlayerKey } from './core/players.js';
 import { actionsLeft } from './core/rounds.js';
 import { basePositionForSlot } from './core/terrain.js';
@@ -19,8 +19,11 @@ const PIVOT_HEIGHT = 5;
 /** How close to the base or its line a press has to be to move the aim, in pixels on screen. */
 const GRAB_DISTANCE = 30;
 
-/** How far the pointer moves before a press becomes a drag, in pixels on screen. */
-const DRAG_THRESHOLD = 4;
+/**
+ * How far the end of the aiming line moves for each pixel a finger does. Fingers wobble, and the line is short on
+ * a phone. A mouse is steadier, so the line keeps up with it.
+ */
+const TOUCH_SENSITIVITY = 0.5;
 
 /**
  * @typedef {Object} AimState
@@ -35,11 +38,8 @@ const DRAG_THRESHOLD = 4;
 /**
  * @typedef {Object} AimDrag
  * @property {number} pointerId
- * @property {number} x - Pointer's screen position when the drag started
- * @property {number} y
- * @property {{x: number, y: number}} point - End of the aiming line then, relative to the pivot, in pixels on screen
+ * @property {import('./core/aim.js').AimMove} move - In pixels on screen
  * @property {boolean} onBase - The press was on the base itself
- * @property {boolean} moved - It has moved far enough to be a drag
  */
 
 /**
@@ -183,8 +183,9 @@ export function startAimDrag(scene, pointer) {
     // The camera may still be moving to the base at the start of the round
     scene.cameras.main.panEffect.reset();
     scene.aim.drag = {
-        pointerId: pointer.id, x: pointer.x, y: pointer.y, point,
-        onBase: distanceToLine(pressed, pivot, pivot) <= GRAB_DISTANCE, moved: false
+        pointerId: pointer.id,
+        move: startAimMove(pointer, base.aim, pointer.wasTouch ? TOUCH_SENSITIVITY : 1),
+        onBase: distanceToLine(pressed, pivot, pivot) <= GRAB_DISTANCE
     };
     return true;
 }
@@ -204,12 +205,12 @@ export function isDraggingAim(scene) {
  * @returns {boolean}
  */
 export function isMovingAim(scene) {
-    return !!scene.aim?.drag?.moved;
+    return !!scene.aim?.drag?.move.changing;
 }
 
 /**
- * Move the aim with the pointer. The end of the line moves as far as the pointer does, wherever on
- * the line or base it was picked up, so every drag carries on from the last.
+ * Move the aim with the pointer (see continueAimMove in core/aim.js). It can be picked up anywhere on
+ * the line or base, and every drag carries on from the last.
  * @param {Scene} scene
  * @param {Phaser.Input.Pointer} pointer
  */
@@ -223,10 +224,10 @@ export function moveAimDrag(scene, pointer) {
         scene.aim.drag = null;
         return;
     }
-    const dx = pointer.x - drag.x;
-    const dy = pointer.y - drag.y;
-    drag.moved ||= Math.hypot(dx, dy) >= DRAG_THRESHOLD;
-    if (drag.moved) setAim(scene, base, pointToAim({ x: drag.point.x + dx, y: drag.point.y + dy }, aimReach(scene)));
+    const aim = continueAimMove(drag.move, pointer, aimReach(scene));
+    if (!drag.move.changing) return;
+    setAim(scene, base, aim);
+    scene.ui.aimReadout.showChanging(drag.move.changing);
 }
 
 /**
@@ -240,7 +241,7 @@ export function endAimDrag(scene, pointer) {
     if (!drag || pointer.id !== drag.pointerId) return;
     scene.aim.drag = null;
     const base = aimingBase(scene);
-    if (base && drag.onBase && !drag.moved) {
+    if (base && drag.onBase && !drag.move.changing) {
         info('↩️ Aim set back to the last shot');
         setAim(scene, base, base.lastShot ?? DEFAULT_AIM);
     }

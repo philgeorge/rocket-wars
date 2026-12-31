@@ -15,7 +15,7 @@
   <title>Rocket Wars</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='7' y='4' width='2' height='8' fill='%23cccccc'/%3E%3Cpath d='M8 2 L6 4 L10 4 Z' fill='%23ff4444'/%3E%3Crect x='6' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='9' y='10' width='1' height='2' fill='%234444ff'/%3E%3Crect x='7.5' y='6' width='1' height='1' fill='%2366ccff'/%3E%3Cpath d='M7.5 12 L8 14 L8.5 12 Z' fill='%23ff8800'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="src/style.css?v=20261231-1116">
+  <link rel="stylesheet" href="src/style.css?v=20261231-1330">
   <!-- Phaser.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js"></script>
   <style>
@@ -131,7 +131,7 @@
         <h2>Aiming</h2>
         <canvas data-picture="aim" role="img" aria-label="Dragging the end of the aiming line changes the angle and power. Dots show where the last shot went"></canvas>
         <ul>
-          <li>Drag from your base or its aiming line to set the angle and power.</li>
+          <li>Drag from your base or its aiming line to set the angle and power. Drag along the line to change only the power, or across it to change only the angle.</li>
           <li>The dots show where your last shot went. <span class="mouse-word">Click</span> your base to repeat its aim.</li>
           <li class="keyboard-only">Keyboard: Enter to start aiming, <span class="keys">↑ ↓ ← →</span> to adjust, Enter to fire. Esc to scroll with the keys again.</li>
         </ul>
@@ -210,7 +210,7 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/aiming.js": "./src/aiming.js?v=3a542850",
+      "./src/aiming.js": "./src/aiming.js?v=d1c0b24c",
       "./src/balloons.js": "./src/balloons.js?v=a0fa77c9",
       "./src/base.js": "./src/base.js?v=cd9a4dda",
       "./src/baseSelection.js": "./src/baseSelection.js?v=35a0c37d",
@@ -218,8 +218,8 @@
       "./src/camera.js": "./src/camera.js?v=ab8de7b0",
       "./src/canvasGraphics.js": "./src/canvasGraphics.js?v=ba0cd84b",
       "./src/clockSounds.js": "./src/clockSounds.js?v=cfddc1a3",
-      "./src/constants.js": "./src/constants.js?v=e3c67193",
-      "./src/core/aim.js": "./src/core/aim.js?v=3f3b8faa",
+      "./src/constants.js": "./src/constants.js?v=aa13429e",
+      "./src/core/aim.js": "./src/core/aim.js?v=9fdcb724",
       "./src/core/bonusItems.js": "./src/core/bonusItems.js?v=06cfd452",
       "./src/core/cluster.js": "./src/core/cluster.js?v=7a7517a4",
       "./src/core/cpu.js": "./src/core/cpu.js?v=b320e92a",
@@ -268,7 +268,7 @@
       "./src/storage.js": "./src/storage.js?v=ced33242",
       "./src/testMode.js": "./src/testMode.js?v=d0cbc1de",
       "./src/ui/actionPanel.js": "./src/ui/actionPanel.js?v=94dae1d9",
-      "./src/ui/aimReadout.js": "./src/ui/aimReadout.js?v=96bbe400",
+      "./src/ui/aimReadout.js": "./src/ui/aimReadout.js?v=0a6ce0e9",
       "./src/ui/banner.js": "./src/ui/banner.js?v=22399c7f",
       "./src/ui/baseSelectionPanel.js": "./src/ui/baseSelectionPanel.js?v=f893dc7c",
       "./src/ui/environmentPanel.js": "./src/ui/environmentPanel.js?v=ed59f192",
@@ -285,6 +285,6 @@
     }
   }
   </script>
-  <script type="module" src="src/main.js?v=20261231-1116"></script>
+  <script type="module" src="src/main.js?v=20261231-1330"></script>
 </body>
 </html>

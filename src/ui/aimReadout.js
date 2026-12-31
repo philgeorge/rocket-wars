@@ -39,6 +39,13 @@ export function createAimReadout(scene) {
         powerText.setText(`${Math.round(power * 100)}%`);
     };
 
+    /** Dim whichever is holding still. @param {import('../core/aim.js').AimPart} changing */
+    panel.showChanging = changing => {
+        const HELD_ALPHA = 0.4;
+        angleText.setAlpha(changing === 'power' ? HELD_ALPHA : 1);
+        powerText.setAlpha(changing === 'angle' ? HELD_ALPHA : 1);
+    };
+
     keepPlaced(scene, panel, screenWidth => {
         const x = Math.round((screenWidth - width) / 2);
         // Between the top panels on a wide screen, or below them on a phone

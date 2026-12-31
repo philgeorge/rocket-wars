@@ -122,6 +122,7 @@ declare global {
   // The angle and power, in large numbers, while dragging the aim
   interface AimReadout extends Phaser.GameObjects.Container {
     updateDisplay: (aim: import('./src/core/aim.js').Aim) => void;
+    showChanging: (changing: import('./src/core/aim.js').AimPart) => void;
     updateSize: (width: number, height: number) => void;
   }
 
